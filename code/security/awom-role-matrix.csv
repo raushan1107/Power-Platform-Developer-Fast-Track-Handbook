@@ -1,0 +1,40 @@
+Table,LogicalName,Privilege,AWOM Field Technician,AWOM Planner,AWOM Approver,AWOM Administrator,Notes
+Location,cu_location,Create,None,None,None,Organization,Reference data maintained by admins
+Location,cu_location,Read,Organization,Organization,Organization,Organization,Everyone needs the site list
+Location,cu_location,Write,None,None,None,Organization,
+Location,cu_location,Delete,None,None,None,Organization,
+Location,cu_location,Append,None,Organization,None,Organization,
+Location,cu_location,Append To,Organization,Organization,Organization,Organization,Assets link to locations
+Location,cu_location,Assign,None,None,None,Organization,
+Location,cu_location,Share,None,None,None,Organization,
+Asset,cu_asset,Create,None,Business Unit,None,Organization,Planners register assets in their region
+Asset,cu_asset,Read,Business Unit,Parent: Child Business Units,Parent: Child Business Units,Organization,Technicians see own region only
+Asset,cu_asset,Write,Business Unit,Business Unit,None,Organization,Technicians update last inspection date / health score
+Asset,cu_asset,Delete,None,None,None,Organization,Assets are retired not deleted
+Asset,cu_asset,Append,Business Unit,Business Unit,None,Organization,
+Asset,cu_asset,Append To,Business Unit,Parent: Child Business Units,Parent: Child Business Units,Organization,Needed to raise WOs and inspections against an asset
+Asset,cu_asset,Assign,None,Business Unit,None,Organization,
+Asset,cu_asset,Share,None,None,None,Organization,
+Work Order,cu_workorder,Create,User,Business Unit,None,Organization,Technicians raise WOs from inspections
+Work Order,cu_workorder,Read,Business Unit,Parent: Child Business Units,Parent: Child Business Units,Organization,
+Work Order,cu_workorder,Write,User,Business Unit,Parent: Child Business Units,Organization,Approver writes cu_status (Approved/Rejected)
+Work Order,cu_workorder,Delete,None,None,None,Organization,Use Cancelled status instead of delete
+Work Order,cu_workorder,Append,User,Business Unit,Parent: Child Business Units,Organization,
+Work Order,cu_workorder,Append To,User,Business Unit,Parent: Child Business Units,Organization,
+Work Order,cu_workorder,Assign,None,Business Unit,None,Organization,Planners assign to crews / teams
+Work Order,cu_workorder,Share,None,Business Unit,None,Organization,
+Inspection,cu_inspection,Create,User,None,None,Organization,
+Inspection,cu_inspection,Read,Business Unit,Parent: Child Business Units,Parent: Child Business Units,Organization,
+Inspection,cu_inspection,Write,User,None,None,Organization,
+Inspection,cu_inspection,Delete,User,None,None,Organization,Own drafts only
+Inspection,cu_inspection,Append,User,None,None,Organization,
+Inspection,cu_inspection,Append To,User,Business Unit,None,Organization,
+Inspection,cu_inspection,Assign,None,None,None,Organization,
+Inspection,cu_inspection,Share,None,None,None,Organization,
+Integration Log,cu_integrationlog,Create,Organization,Organization,Organization,Organization,Organization-owned table: only None or Organization are valid
+Integration Log,cu_integrationlog,Read,None,Organization,None,Organization,
+Integration Log,cu_integrationlog,Write,None,None,None,Organization,
+Integration Log,cu_integrationlog,Delete,None,None,None,Organization,Retention job runs as application user
+Column security,cu_workorder.cu_estimatedcost,Read,No,Yes,Yes,Yes,Column security profile AWOM Cost Visibility (assign to Planner / Approver / Admin teams)
+Column security,cu_workorder.cu_estimatedcost,Create,No,Yes,No,Yes,
+Column security,cu_workorder.cu_estimatedcost,Update,No,Yes,No,Yes,

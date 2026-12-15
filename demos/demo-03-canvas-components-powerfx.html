@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D3 · Components, Power Fx &amp; model-driven</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D3</div>
+<span class="kicker">Demo D3 · supports Module 03</span>
+<h1>Components, Power Fx &amp; Model-Driven</h1>
+<p class="lead">In Demo D2 we built the AWOM data model and filled it with assets, inspections and work orders. Right now, though, only Dev can see that data, through the maker portal and a terminal. Priya needs a phone app she can use at a pump station with one bar of signal; Marcus needs a back office where he can review and submit work orders in bulk. This demo gives them both, and shows you how to build it so the tenth app is as consistent as the first. We'll build the <i>AWOM UI Kit</i> component library, use it in the <i>AWOM Field Inspector</i> with named formulas, user-defined functions and an <code>IfError</code> save pattern, then switch to the <i>AWOM Back Office</i> to add a table-scoped business rule and a modern command written in Power Fx.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Show reuse (component library, App.Formulas), robust saves (IfError) and server-side vs UI logic in model-driven apps.</div>
+  <div><b>You will show</b><code>cmpHeader</code> with input/output/event properties · library update flow · App.Formulas · IfError + Error() · Entity-scope business rule · Power Fx command.</div>
+  <div><b>Where you work</b>make.powerapps.com, environment <code>Contoso-AWOM-Dev</code>, solution <code>ContosoAWOM</code> (seeded in D2)</div>
+  <div><b>Ready-made assets</b><a href="../code/powerfx/README.md">code/powerfx</a>: <a href="../code/powerfx/App.Formulas.fx">App.Formulas.fx</a> · <a href="../code/powerfx/AWOM-UI-Kit.components.fx">AWOM-UI-Kit.components.fx</a> · <a href="../code/powerfx/FieldInspector.screens.fx">FieldInspector.screens.fx</a> · <a href="../code/powerfx/ErrorHandling.fx">ErrorHandling.fx</a> · <a href="../code/powerfx/BackOffice.commands.fx">BackOffice.commands.fx</a> · <a href="../code/powerfx/App.Properties.fx">App.Properties.fx</a></div>
+  <div><b>Fallback</b>Pre-built copies of both apps and the library exported in a solution zip; import into a spare environment and walk through the finished formulas.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 194" role="img" aria-label="Demo D3 route: 5 parts">
+    <rect x="10" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">Component</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">library:</text><text x="24" y="116" font-size="12" font-weight="700" class="s-ink">cmpHeader</text><text x="24" y="132" font-size="12" font-weight="700" class="s-ink">properties</text><path d="M160 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M169 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="173" y="20" width="149" height="154" rx="12" class="s-teal-soft"/><circle cx="197" cy="46" r="14" class="s-teal"/><text x="197" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="219" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="187" y="84" font-size="12" font-weight="700" class="s-ink">Use it in Field</text><text x="187" y="100" font-size="12" font-weight="700" class="s-ink">Inspector with</text><text x="187" y="116" font-size="12" font-weight="700" class="s-ink">App.Formulas</text><path d="M323 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M332 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="336" y="20" width="149" height="154" rx="12" class="s-blue-soft"/><circle cx="360" cy="46" r="14" class="s-blue"/><text x="360" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="382" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="350" y="84" font-size="12" font-weight="700" class="s-ink">IfError and</text><text x="350" y="100" font-size="12" font-weight="700" class="s-ink">Error() on save</text><path d="M485 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M494 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="498" y="20" width="149" height="154" rx="12" class="s-amber-soft"/><circle cx="522" cy="46" r="14" class="s-amber"/><text x="522" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="544" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="512" y="84" font-size="12" font-weight="700" class="s-ink">Model-driven form</text><text x="512" y="100" font-size="12" font-weight="700" class="s-ink">and a</text><text x="512" y="116" font-size="12" font-weight="700" class="s-ink">table-scoped</text><text x="512" y="132" font-size="12" font-weight="700" class="s-ink">business rule</text><path d="M648 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M657 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="661" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="685" cy="46" r="14" class="s-brand"/><text x="685" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="707" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="675" y="84" font-size="12" font-weight="700" class="s-ink">Modern command in</text><text x="675" y="100" font-size="12" font-weight="700" class="s-ink">Power Fx</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D3.</b> 5 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D3.1</span>Before class</h2>
+<p>Nobody wants to watch me drag thirty labels onto a screen. So I build the skeletons before class and leave the parts that teach something, the custom properties, the named formulas, the error handling, the business rule and the command, to do live.</p>
+<ol class="steps">
+  <li><b>Data (nothing to do if D2 is done).</b> <code>Contoso-AWOM-Dev</code> has the AWOM tables and seed data (Demo D2). Flow <i>WO | Approval on Submit</i> is <b>off</b> unless you want approvals to fire.</li>
+  <li><b>Studio settings.</b> In any canvas app: <span class="ui">Settings → Updates</span>. Confirm user-defined functions and modern controls are available; turn on <i>Enhanced component properties</i> if the <i>Event</i> property kind is not offered. Note which items are preview in your version.</li>
+  <li><b>Component library skeleton.</b> In <span class="ui">Solutions → ContosoAWOM → + New → App → Canvas app → Component library</span> (wording varies; or <span class="ui">Apps → Component libraries → + New component library</span> then add it to the solution). Name <b>AWOM UI Kit</b>. Build <code>cmpStatusChip</code> and <code>cmpConfirmDialog</code> fully from <code>AWOM-UI-Kit.components.fx</code>. Create <code>cmpHeader</code> with the container and controls (<code>cntHeader</code>, <code>icoBack</code>, <code>lblTitle</code>, <code>lblSubtitle</code>, <code>lblOffline</code>) but <b>no custom properties</b> yet: you add them live. Publish.</li>
+  <li><b>Field Inspector skeleton.</b> New canvas app (phone) <b>AWOM Field Inspector</b> in the solution. Add data sources: Assets, Locations, Inspections, Work Orders, Integration Logs, Users, Environment Variable Definitions, Environment Variable Values. Create screens <code>scrHome</code>, <code>scrInspection</code>, <code>scrWorkOrder</code> with the controls named in <code>FieldInspector.screens.fx</code> (names match the Test Engine plan in <code>code/testing</code>). Paste the gallery and inspection formulas. Leave <code>App.Formulas</code> empty and <code>btnSubmitWorkOrder.OnSelect</code> as <code>Patch(...)</code> without error handling.</li>
+  <li><b>Back Office.</b> Model-driven app <b>AWOM Back Office</b> with pages Work Orders, Assets, Inspections, Locations, Integration Logs. Create a quick view form <i>Asset Summary</i> on Asset (Asset Status, Criticality, Health Score). Publish.</li>
+  <li><b>Fallback zip.</b> After a full dry run, <span class="ui">Solutions → ContosoAWOM → Export → Unmanaged</span>. Keep the zip on the desktop.</li>
+  <li><b>Terminal.</b> PowerShell with <code>Connect-AzAccount</code> done, for the server-side business rule proof in Part D.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D3.2</span>The demo, step by step</h2>
+<p>The thread through this demo is "where does this logic belong?" We start with the smallest reusable piece, a header component, put it into Priya's app, make her save robust, then cross over to Marcus's back office and finish with rules and commands that hold no matter which app touches the data.</p>
+
+<div class="demo-part"><span class="k">Part A</span>Component library: cmpHeader properties</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Contoso will end up with more than one canvas app; they always do. If every app copies its own header, in a year you'll have five slightly different purples and three ways of showing "offline". So before we touch Priya's app, we build the header once, in a library. A component is a contract: inputs come in, outputs and events go out, and nothing else crosses the boundary. That's loose coupling at control level, and it's why we keep Access app scope off.</p></div>
+<ol class="steps">
+  <li>Open <b>AWOM UI Kit</b> → <span class="ui">Components</span> tab → <code>cmpHeader</code>. Show the tree: <code>cntHeader</code> with four controls. Say: "Right now it has controls but no contract. Let's give it one."</li>
+  <li>In the right pane, <span class="ui">+ New custom property</span>, five times:
+    <ul>
+      <li><code>Title</code> · Input · Text · default <code>"AWOM"</code></li>
+      <li><code>Subtitle</code> · Input · Text · default <code>""</code></li>
+      <li><code>ShowBack</code> · Input · Boolean · default <code>false</code></li>
+      <li><code>IsOnline</code> · Input · Boolean · default <code>true</code></li>
+      <li><code>Theme</code> · Input · Record · default: the record from <code>AWOM-UI-Kit.components.fx</code> (defines the schema)</li>
+    </ul></li>
+  <li>Add the event and the output:
+    <ul>
+      <li><code>OnBack</code> · <b>Event</b> (behaviour) · default <code>false</code></li>
+      <li><code>ContentTop</code> · <b>Output</b> · Number</li>
+    </ul></li>
+  <li>Wire the inner controls (paste from the file):
+<div class="code" data-title="code/powerfx/AWOM-UI-Kit.components.fx (excerpt)"><pre><code>// === icoBack.Visible ===
+cmpHeader.ShowBack
+// === icoBack.OnSelect ===
+cmpHeader.OnBack()
+// === icoBack.AccessibleLabel ===
+"Back"
+// === lblTitle.Text ===
+cmpHeader.Title
+// === cntHeader.Fill ===
+cmpHeader.Theme.Primary
+// === lblOffline.Visible ===
+!cmpHeader.IsOnline
+// === cmpHeader.Height ===
+If(cmpHeader.IsOnline, 72, 100)
+// === cmpHeader.ContentTop (Output) ===
+cmpHeader.Height + 8</code></pre></div>
+<dl class="read-like">
+  <dt>cmpHeader.OnBack()</dt><dd>The icon raises the event; the host app decides what happens (<code>Back()</code>, a confirm dialog, or navigate home).</dd>
+  <dt>cmpHeader.Theme.Primary</dt><dd>Colour comes in through the Theme record. The app passes <code>nfTheme</code>, so one change in App.Formulas restyles every header.</dd>
+  <dt>ContentTop</dt><dd>An output the host reads to place its body below the header, which grows when the offline banner shows.</dd>
+</dl></li>
+  <li>Show the component's <span class="ui">Access app scope</span> setting: <b>Off</b>. Toggle <code>IsOnline</code> to <code>false</code> in the preview to show the banner, then back.</li>
+  <li><span class="ui">Save</span> → <span class="ui">Publish</span>. Say: "this is version 2 of the library; apps will be offered the update."</li>
+</ol>
+<div class="expect">cmpHeader shows title, subtitle, back icon and an offline banner driven entirely by its properties. Seven custom properties listed in the right pane.</div>
+<div class="shot"><b>Screenshot slot · cmpHeader with custom properties pane</b>Replace with your tenant screenshot: AWOM UI Kit → Components → cmpHeader → Properties (custom properties list)</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Think of a component library the way you think of a reusable Nintex workflow action or a shared SharePoint web part: build it once, version it, and let every consumer pick up the improvement. The event property is the important bit. The header doesn't decide what "back" means; the host app does. That's separation of concerns at the smallest scale you'll see all week.</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Use it in Field Inspector with App.Formulas</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>We have a published header with a clean contract. Now let's put it where Priya will see it. But a component needs something to plug into: a theme, an online flag, a few rules. The app gets one home for all of that: App.Formulas. Then the components plug into it. No OnStart full of Set() calls that nobody dares touch.</p></div>
+<ol class="steps">
+  <li>Open <b>AWOM Field Inspector</b>. Tree view → <span class="ui">App</span> → property dropdown <span class="ui">Formulas</span>. Paste all of <a href="../code/powerfx/App.Formulas.fx">App.Formulas.fx</a>.
+<div class="code" data-title="code/powerfx/App.Formulas.fx (excerpt)"><pre><code>nfTheme = { Primary: ColorValue("#5B2A86"), OnPrimary: Color.White, … };
+nfIsOnline = Connection.Connected;
+
+fxResultNeedsWO(result: Text): Boolean = result = "Major Issue" || result = "Fail";
+
+fxLastInspectedText(d: Date): Text =
+    With({ days: fxDaysSince(d) },
+        If(days &lt; 0, "Never inspected", days = 0, "Inspected today",
+           days = 1, "Inspected yesterday", "Inspected " &amp; days &amp; " days ago"));</code></pre></div></li>
+  <li>Show that <code>App.OnStart</code> contains only <code>Set(gblSessionId, Text(GUID()))</code>, and set <code>App.StartScreen</code> from <a href="../code/powerfx/App.Properties.fx">App.Properties.fx</a>.</li>
+  <li><span class="ui">Insert → Get more components</span> → <b>AWOM UI Kit</b> → select all three → <span class="ui">Import</span>. They appear under <span class="ui">Insert → Library components</span>.</li>
+  <li>On <code>scrInspection</code>, insert <code>cmpHeader</code>, rename to <code>cmpHeaderInspection</code>, and set:
+<div class="code" data-title="cmpHeaderInspection properties"><pre><code>Title    = "Inspect · " &amp; locAsset.Name
+Subtitle = locAsset.'Asset Number' &amp; " · " &amp; locAsset.Location.Name
+ShowBack = true
+IsOnline = nfIsOnline
+Theme    = nfTheme
+OnBack   = Back()</code></pre></div></li>
+  <li>Set <code>cntInspectionBody.Y</code> to <code>cmpHeaderInspection.ContentTop</code>. Insert <code>cmpStatusChip</code> as <code>cmpStatusChipAsset</code>: Status <code>Text(locAsset.'Asset Status')</code>, Kind <code>"Asset"</code>, Theme <code>nfTheme</code>.</li>
+  <li>Show the gallery label on <code>scrHome</code> using the UDF: <code>lblAssetMeta.Text = ThisItem.'Asset Number' &amp; " · " &amp; ThisItem.Location.Name &amp; " · " &amp; fxLastInspectedText(ThisItem.'Last Inspection Date')</code>.</li>
+  <li><b>Show the update flow:</b> go back to the library, change <code>cmpStatusChip</code> width formula (e.g. add 4 px padding), publish. Re-open Field Inspector: banner <span class="ui">Updates available → Review → Update</span>.</li>
+  <li>Change <code>nfTheme.Primary</code> to <code>ColorValue("#0F5E9C")</code>: every header recolours. Change it back. Say: "One line, every screen. That's what DRY looks like in a canvas app."</li>
+</ol>
+<div class="expect">Play the app (F5): Home lists assets ordered by oldest inspection, each with "Inspected N days ago". Selecting <span class="ui">Inspect</span> opens the inspection screen with the header, subtitle and an <i>Asset Status</i> chip. The back icon returns to Home.</div>
+<div class="shot"><b>Screenshot slot · Field Inspector inspection screen with cmpHeader and status chip</b>Replace with your tenant screenshot: AWOM Field Inspector → Play → Inspect "Raw Water Intake Pump P2"</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Named formulas are declarative: they recalculate when their inputs change, and they don't depend on the order things ran at start-up. That's why OnStart shrinks to one line. A user-defined function like <code>fxResultNeedsWO</code> means the "Major Issue or Fail" rule from R-07 lives in exactly one place in the app. And the library update banner you just saw is how a fix reaches every app without anyone opening them one by one.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Where would you put a rule that changes the chip colour for a new status 'Awaiting Parts'?" (In the component's <code>ChipColour</code> output, once. Every app gets it on the next update.)</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>IfError and Error() on save</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Priya's app looks right now. But looking right isn't the same as behaving right. The moment she raises a work order from a failed inspection, something can go wrong: a title that's too short, a value the server rejects, a dropped connection. Errors are values. We handle the ones we expect next to the action, and let App.OnError catch and log the rest. Priya always gets a message she can act on, not a red banner full of jargon.</p></div>
+<ol class="steps">
+  <li>On <code>scrWorkOrder</code>, show the current naive <code>btnSubmitWorkOrder.OnSelect</code> (plain <code>Patch</code>). Set <code>txtWoTitle.MaxLength</code> to 0 (no limit), play, paste a 250-character title and submit. Show the default red banner with a technical message.</li>
+  <li>Replace the formula with the pattern from <a href="../code/powerfx/FieldInspector.screens.fx">FieldInspector.screens.fx</a>:
+<div class="code" data-title="code/powerfx/FieldInspector.screens.fx · btnSubmitWorkOrder.OnSelect"><pre><code>Set(
+    gblLastWorkOrder,
+    IfError(
+        If(
+            Len(Trim(txtWoTitle.Text)) &lt; 5,
+            Error({ Kind: ErrorKind.Validation, Message: "Give the work order a title of at least 5 characters." }),
+            Patch('Work Orders', Defaults('Work Orders'), {
+                Title:       Trim(txtWoTitle.Text),
+                Asset:       locAsset,
+                Priority:    drpPriority.Selected.Value,
+                'WO Status': 'WO Status (Work Orders)'.Submitted,
+                'Due Date':  dteDue.SelectedDate,
+                Description: txtWoDescription.Text &amp; Char(10) &amp; "Raised from inspection " &amp; locInspection.Name
+            })
+        ),
+        Notify(FirstError.Message, NotificationType.Error);
+        Blank()
+    )
+);
+If(!IsBlank(gblLastWorkOrder),
+   Notify("Work order " &amp; gblLastWorkOrder.'WO Number' &amp; " submitted", NotificationType.Success))</code></pre></div></li>
+  <li>Play: (1) title "Fix" → validation message; (2) 250-character title → the server's length error, shown once, cleanly; (3) a normal title → success with the new <code>WO-0000nn</code> number.</li>
+  <li>Paste <code>App.OnError</code> from <a href="../code/powerfx/App.Properties.fx">App.Properties.fx</a>. Open <span class="ui">Advanced tools → Monitor</span>, trigger an unhandled error (e.g. a temporary button with <code>Patch(Locations, Defaults(Locations), {Name: Blank()})</code>) and show the <code>Trace</code> event with the session ID.</li>
+</ol>
+<div class="expect">Validation and server errors appear as one friendly notification each; success shows the autonumber. Monitor shows a Trace row "Unhandled error in …" for the unhandled case.</div>
+<div class="shot"><b>Screenshot slot · Monitor showing the Trace event from App.OnError</b>Replace with your tenant screenshot: Field Inspector studio → Advanced tools → Monitor → filter Category = Trace</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>This is the difference between an app that works in a demo and an app your support team can live with. Expected errors are handled next to the action, with a message in Priya's language. Unexpected ones go through App.OnError into Trace, with a session ID, so when a ticket comes in you can find the exact moment it failed. If you've ever been on the receiving end of a "the app just doesn't work" ticket with no detail, you'll appreciate that session ID.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Which validation did we put in the app, and which did the server enforce on its own?" (The 5-character rule is ours; the length limit is Dataverse's. That distinction leads straight into Part D.)</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>Model-driven form and a table-scoped business rule</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Priya's side is done for now. Let's cross over to Marcus. Same data, different app. In the Back Office we configure rather than code. And we just saw that some rules live in the app and some on the server. So here's the question for this part: when we add a rule, does it hold only on this form, or everywhere the data is touched?</p></div>
+<ol class="steps">
+  <li><b>Form tidy-up.</b> <span class="ui">Solutions → ContosoAWOM → Tables → Work Order → Forms → Information (Main)</span>. Create tab <b>Summary</b> with section <i>General</i>: Title, Asset, Priority, WO Status, Due Date, Estimated Cost, Approval Required. Add the quick view <i>Asset Summary</i> (<span class="ui">Components → Quick view</span>, lookup Asset). Move Maximo WO Number and Description to a <b>Details</b> tab. <span class="ui">Save and publish</span>.</li>
+  <li><b>Business rule.</b> <span class="ui">Tables → Work Order → Business rules → + New business rule</span>. In the designer:
+    <ul>
+      <li>Name: <b>WO | Completed requires Completed On</b></li>
+      <li>Condition: <i>WO Status</i> <b>Equals</b> <i>Completed</i> <b>AND</b> <i>Completed On</i> <b>Does not contain data</b></li>
+      <li>Action (true branch): <b>Show error message</b> on <i>Completed On</i>: "Enter the completion date before setting the status to Completed."</li>
+      <li>Top right <span class="ui">Scope</span>: <b>Entity</b> (shown as Table in some versions)</li>
+      <li><span class="ui">Save</span> → <span class="ui">Activate</span></li>
+    </ul></li>
+  <li>In <b>AWOM Back Office</b>, open an In Progress WO (e.g. "Recalibrate PRV3 pilot valve"), set WO Status = Completed, save → the error shows on the form.</li>
+  <li><b>Prove it is server-side.</b> From the terminal, try the same update through the Web API (no form involved):
+<div class="code" data-title="PowerShell 7 · server-side proof"><pre><code>$t  = (Get-AzAccessToken -ResourceUrl $env).Token
+if ($t -is [securestring]) { $t = [System.Net.NetworkCredential]::new('', $t).Password }
+$h  = @{ Authorization = "Bearer $t"; 'Content-Type' = 'application/json' }
+$wo = (Invoke-RestMethod "$env/api/data/v9.2/cu_workorders?`$select=cu_workorderid&`$filter=cu_title eq 'Recalibrate PRV3 pilot valve'" -Headers $h).value[0]
+# 415200006 = Completed (7th option, prefix 41520)
+Invoke-RestMethod -Method Patch -Uri "$env/api/data/v9.2/cu_workorders($($wo.cu_workorderid))" -Headers $h -Body '{"cu_status":415200006}'</code></pre></div></li>
+</ol>
+<div class="expect">The API call fails with HTTP 400 and the business rule's message. Change the scope to the Information form only, repeat the call, and it succeeds: that is the difference between Entity and form scope. (Set it back to Entity and reset the WO status afterwards.)</div>
+<div class="shot"><b>Screenshot slot · business rule designer with Scope = Entity</b>Replace with your tenant screenshot: Tables → Work Order → Business rules → WO | Completed requires Completed On</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Scope is everything. A form-scoped rule is a UI convenience; an Entity-scoped rule is a server-side guarantee that holds for the API, imports and every app. If you've built Maximo application designer conditions, you know the trap: the rule looks enforced until data arrives through MIF and skips the screen entirely. We just proved, with a raw API call, that this rule doesn't have that hole.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Why is the approval threshold not a business rule too?" (Business rules cannot read environment variables, so 5000 would be hard-coded and duplicated. Plug-in in <a href="demo-05-dataverse-plugin.html">D5</a>, ADR-0004 in D1.)</p></div>
+
+<div class="demo-part"><span class="k">Part E</span>Modern command in Power Fx</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>The Back Office now protects the data. The last thing Marcus asks for is speed: on a Monday morning he has a dozen Draft work orders to submit, and opening each one is painful. So we give him a button on the grid, written in the same Power Fx you just used in Priya's app. Same language, different host.</p></div>
+<ol class="steps">
+  <li>Open <b>AWOM Back Office</b> in the app designer. In <span class="ui">Pages</span>, select <b>Work Orders</b> → <span class="ui">…</span> → <span class="ui">Edit command bar</span> → <b>Main grid</b> → <span class="ui">Edit</span>.</li>
+  <li><span class="ui">+ New → Command</span>. Label <b>Submit for approval</b>, icon <i>Send</i>. Action: <b>Run formula</b>. The first time, the designer creates the app's command component library; open <span class="ui">Data</span> in the designer and add <b>Work Orders</b>.</li>
+  <li>Paste the OnSelect and the Visible formula (Visibility: <i>Show on condition from formula</i>):
+<div class="code" data-title="code/powerfx/BackOffice.commands.fx · Main grid"><pre><code>// Visible
+!IsEmpty(Self.Selected.AllItems) &amp;&amp;
+IsEmpty(Filter(Self.Selected.AllItems, 'WO Status' &lt;&gt; 'WO Status (Work Orders)'.Draft))
+
+// OnSelect
+ForAll(
+    Self.Selected.AllItems,
+    Patch('Work Orders', ThisRecord, { 'WO Status': 'WO Status (Work Orders)'.Submitted })
+);
+Notify(CountRows(Self.Selected.AllItems) &amp; " work order(s) submitted for approval", NotificationType.Success)</code></pre></div></li>
+  <li><span class="ui">Save and publish</span>. Play the app, open the Work Orders view, select the two Draft WOs for MX-100116 and MX-100125: the button appears. Add a Submitted row to the selection: it disappears. Click it with only Drafts selected.</li>
+  <li>Optional: add the form command <b>Mark completed</b> from the same file. Point out that it sets <i>Completed On</i>, so the business rule from Part D passes.</li>
+</ol>
+<div class="expect">Notification "2 work order(s) submitted for approval"; after refresh both rows show WO Status = Submitted. If D4's flow is on, approvals start.</div>
+<div class="shot"><b>Screenshot slot · command designer with Power Fx formula bar</b>Replace with your tenant screenshot: AWOM Back Office → Work Orders → Edit command bar → Main grid → Submit for approval</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Notice what the command does not do: it doesn't send emails, start approvals or call Maximo. It only changes the status to Submitted. Everything that should happen because of that change belongs on the server, where it runs no matter which app, import or integration made the change. That's the hand-off to the next demo.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"If we'd put the approval email inside this command, what would happen when Priya submits from her phone?" (Nothing: the email would only fire from the Back Office. Logic in the UI layer again.)</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D3.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>No "Event" option for a custom property</td><td>Enhanced component properties off</td><td><span class="ui">Settings → Updates</span> in the library; turn it on, save, reload</td></tr>
+<tr><td>Theme property error "incompatible type" in the app</td><td><code>nfTheme</code> fields differ from the component's Theme default record</td><td>Keep both records with identical field names (see the file header)</td></tr>
+<tr><td>UDF definition shows an error</td><td>UDFs not available in this studio version, or a typo in a type name</td><td>Check <span class="ui">Settings → Updates</span>; types are <code>Text</code>, <code>Number</code>, <code>Boolean</code>, <code>Date</code>, <code>Color</code></td></tr>
+<tr><td><code>'WO Status (Work Orders)'</code> not recognised</td><td>Display name differs (e.g. column still called "Status")</td><td>Rename display name to <i>WO Status</i> or use the name IntelliSense offers</td></tr>
+<tr><td>"Updates available" does not appear</td><td>Library not published, or app opened before publish</td><td>Publish the library, close and reopen the app; or <span class="ui">Insert → Get more components</span></td></tr>
+<tr><td>Business rule does not fire through the API</td><td>Scope not Entity, or rule not activated</td><td>Set Scope = Entity, Activate</td></tr>
+<tr><td>Command button never appears</td><td>Visible formula references a table not added to the command library; app not published</td><td>Add Work Orders under Data in the command designer; save and publish; hard-refresh the browser</td></tr>
+<tr><td>Grid does not show new status after the command</td><td>Grid not refreshed</td><td>Click <span class="ui">Refresh</span>; mention it in the talk track</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D3.4</span>Debrief: connect back to the concepts</h2>
+<p>Priya now has a phone app with a consistent header, an honest offline banner and a save that tells her what went wrong. Marcus has a back office where a rule holds even through the API, and a button that submits a batch of work orders in one click. Underneath, we kept asking one question: where does this logic belong? Here's the summary:</p>
+<ul>
+  <li><b>Reusability and loose coupling:</b> the component library is a versioned contract (inputs, outputs, events); App.Formulas is the app's single home for theme and rules (Module 03.4–03.5).</li>
+  <li><b>DRY:</b> <code>fxResultNeedsWO</code> and <code>nfTheme</code> are defined once and used everywhere.</li>
+  <li><b>Robustness:</b> <code>IfError</code> + <code>Error()</code> handle expected failures; <code>App.OnError</code> + <code>Trace</code> make unexpected ones visible (Module 03.6).</li>
+  <li><b>Separation of concerns:</b> the Entity-scope business rule held for the API call; a form-scoped one did not. The canvas app sets neither cost nor approval flag: the server owns those rules.</li>
+  <li>The command only changes data; the process (flow D4, plug-in D5) reacts on the server.</li>
+</ul>
+<div class="callout trainer"><div class="label">Discussion questions</div>
+<ol>
+  <li>Your team supports many canvas apps with copied headers and colour formulas. What would a migration to a shared component library look like, and how would you roll out updates safely?</li>
+  <li>In Maximo, which of your current conditional UI rules (application designer, conditional expressions) would become Entity-scope business rules, which would need a plug-in, and which are purely UI?</li>
+</ol></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D3.5</span>Clean-up</h2>
+<ul>
+  <li>Reset the WOs you changed (status of "Recalibrate PRV3 pilot valve" back to In Progress; the two submitted Drafts back to Draft) or re-run <code>Import-AwomSeedData.ps1</code> after deleting work orders.</li>
+  <li>Remove the temporary error button from Field Inspector; restore <code>txtWoTitle.MaxLength</code> to 200.</li>
+  <li>Keep the library, apps, business rule and command: D9 (delegation) and D12 (checker, accessibility) reuse them.</li>
+</ul>
+<p>In the next demo, Marcus's "Submit for approval" button finally does something. We build the flow <i>WO | Approval on Submit</i> that wakes up when a work order reaches Submitted, asks Elena for approval through a child flow, and handles failures honestly with Try, Catch and Finally.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

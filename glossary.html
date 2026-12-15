@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · Power Platform Solution Architecture &amp; Development</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="index.html">Handbook</a> / Part III · Keep / Glossary</div>
+<span class="kicker">Reference · 106 terms</span>
+<h1>Glossary</h1>
+<p class="lead">Short, plain definitions of the terms used in this handbook, A to Z. Each term has a stable anchor (for example <code>glossary.html#security-role</code>) so other pages can link straight to it. Where a module explains the term in depth, follow the "More" link.</p>
+
+<p>Every platform comes with its own vocabulary, and Power Platform renames things more often than most. I've collected the terms I use throughout the book and written each one the way I'd explain it to a colleague over coffee. If you come from Maximo, Nintex or .NET, you'll find many of them are old friends with new names. When a word in a module stops you, look here first.</p>
+
+<div class="callout plain"><div class="label">In plain words</div><p>Definitions describe Power Platform as it works at the time of writing (late 2026). Names in the admin center change; the concept usually does not. Numbers marked "verify on Learn" change more often.</p></div>
+<p class="meta-row"><a class="pill" href="#letter-a">A</a> <a class="pill" href="#letter-b">B</a> <a class="pill" href="#letter-c">C</a> <a class="pill" href="#letter-d">D</a> <a class="pill" href="#letter-e">E</a> <a class="pill" href="#letter-f">F</a> <a class="pill" href="#letter-h">H</a> <a class="pill" href="#letter-i">I</a> <a class="pill" href="#letter-k">K</a> <a class="pill" href="#letter-l">L</a> <a class="pill" href="#letter-m">M</a> <a class="pill" href="#letter-n">N</a> <a class="pill" href="#letter-o">O</a> <a class="pill" href="#letter-p">P</a> <a class="pill" href="#letter-r">R</a> <a class="pill" href="#letter-s">S</a> <a class="pill" href="#letter-t">T</a> <a class="pill" href="#letter-u">U</a> <a class="pill" href="#letter-w">W</a> <a class="pill" href="#letter-x">X</a></p>
+
+<h2 id="letter-a">A</h2>
+<dl class="glossary">
+  <dt id="access-level"><b>Access level</b></dt><dd>How far a security-role privilege reaches: None, User (Basic), Business Unit (Local), Parent: Child Business Units (Deep) or Organization (Global). Relative to the row owner's business unit. <a href="modules/08-security-governance.html#s2">More →</a></dd>
+  <dt id="access-team"><b>Access team</b></dt><dd>A system-managed team created per row from an access team template. Grants record-level rights to people working on that row. Cannot own rows or hold security roles. <a href="modules/08-security-governance.html#s3">More →</a></dd>
+  <dt id="adr"><b>ADR</b></dt><dd>Architecture Decision Record. A short, dated, immutable note of one design decision: context, options, decision, consequences. <a href="modules/01-design-principles.html#s4">More →</a></dd>
+  <dt id="advanced-connector-policies"><b>Advanced connector policies</b></dt><dd>Allow-list connector governance (default deny) for certified connectors, set per environment or environment group. Runs in mixed mode with classic data policies (most restrictive wins) or ACP-only mode. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="alm"><b>ALM</b></dt><dd>Application lifecycle management. Governing how solutions move from development to production: solutions, source control, pipelines, testing and release. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="alternate-key"><b>Alternate key</b></dt><dd>One or more columns that uniquely identify a row besides its GUID, enabling upsert from external systems. Contoso: cu_maximoassetid on cu_asset.</dd>
+  <dt id="app-checker"><b>App Checker</b></dt><dd>Power Apps Studio tool that lists formula errors, runtime issues, accessibility and performance warnings in a canvas app. <a href="modules/08-security-governance.html#s8">More →</a></dd>
+  <dt id="app-opener"><b>App Opener</b></dt><dd>A minimal predefined security role with just enough privileges to open apps. A tighter starting point than Basic User for least-privilege custom roles.</dd>
+  <dt id="append-append-to"><b>Append / Append To</b></dt><dd>Two privileges for relationships. Append on the child lets you set its lookup; Append To on the parent lets other rows be linked to it. <a href="modules/08-security-governance.html#s2">More →</a></dd>
+  <dt id="application-user"><b>Application user</b></dt><dd>A Dataverse user backed by a Microsoft Entra ID app registration (service principal). Authenticates without a person, needs no user licence, gets security roles. <a href="modules/08-security-governance.html#s5">More →</a></dd>
+  <dt id="approvals-connector"><b>Approvals connector</b></dt><dd>Power Automate connector that creates approval requests delivered in Teams, Outlook and the Power Automate app, and records the outcome.</dd>
+  <dt id="autonumber-column"><b>Autonumber column</b></dt><dd>A text column Dataverse fills with a formatted sequence, for example AST-{SEQNUM:6}.</dd>
+  <dt id="azure-functions"><b>Azure Functions</b></dt><dd>Serverless compute in Azure. Contoso hosts the Asset Risk API and the Maximo integration in func-contoso-awom-dev (.NET 8 isolated). <a href="modules/05-extensibility.html">More →</a></dd>
+  <dt id="azure-service-bus"><b>Azure Service Bus</b></dt><dd>Enterprise message broker with queues and topics. Decouples Dataverse from Maximo so outages do not block users. <a href="modules/05-extensibility.html">More →</a></dd>
+</dl>
+
+<h2 id="letter-b">B</h2>
+<dl class="glossary">
+  <dt id="basic-user"><b>Basic User</b></dt><dd>Predefined security role with the core privileges a user needs to run apps. Commonly copied as the starting point for custom roles. <a href="modules/08-security-governance.html#s2">More →</a></dd>
+  <dt id="business-dlp-group"><b>Business (DLP group)</b></dt><dd>The data policy group for connectors allowed to share organisational data with each other. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="business-process-flow"><b>Business process flow</b></dt><dd>A guided, staged process bar on model-driven forms that standardises how users move a record through stages.</dd>
+  <dt id="business-rule"><b>Business rule</b></dt><dd>No-code Dataverse logic (show/hide, require, set value, validate). With table scope it runs on the server for every client. <a href="modules/04-automate-dataverse-best-practices.html">More →</a></dd>
+  <dt id="business-unit"><b>Business unit</b></dt><dd>A Dataverse security boundary. Users, teams and rows belong to a business unit; access levels are measured against it. <a href="modules/08-security-governance.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-c">C</h2>
+<dl class="glossary">
+  <dt id="canvas-app"><b>Canvas app</b></dt><dd>A Power Apps app designed pixel by pixel with Power Fx, suited to task-focused, mobile and offline experiences. <a href="modules/03-power-apps-best-practices.html">More →</a></dd>
+  <dt id="cascade-behaviour"><b>Cascade behaviour</b></dt><dd>Relationship settings that decide what happens to child rows when the parent is deleted, assigned, shared or reparented (Parental, Referential, Restrict, Custom).</dd>
+  <dt id="child-flow"><b>Child flow</b></dt><dd>A cloud flow called from another flow with typed inputs and outputs. The low-code unit of reuse. Must be in a solution. <a href="modules/04-automate-dataverse-best-practices.html">More →</a></dd>
+  <dt id="coe"><b>CoE</b></dt><dd>Centre of Excellence. The team and operating model that governs, nurtures and enables Power Platform adoption. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="coe-starter-kit"><b>CoE Starter Kit</b></dt><dd>Open-source collection of apps, flows and dashboards for inventory, governance, nurture and innovation backlog. No longer actively maintained (2026); its core scenarios now live in the admin center (Inventory, Usage, Monitor, Actions). <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="column-security-profile"><b>Column security profile</b></dt><dd>Defines Read, Create and Update permission on secured columns for the users and teams added to it. Contoso: AWOM Cost Visibility. <a href="modules/08-security-governance.html#s4">More →</a></dd>
+  <dt id="component-library"><b>Component library</b></dt><dd>A container of reusable canvas components shared across apps, with update notifications. Contoso: AWOM UI Kit. <a href="modules/03-power-apps-best-practices.html">More →</a></dd>
+  <dt id="connection-reference"><b>Connection reference</b></dt><dd>A solution component that points a flow or app at a connection, so the connection can be set per environment during deployment. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="connector"><b>Connector</b></dt><dd>A wrapper around an API that exposes actions and triggers to apps, flows and agents. Standard, premium or custom.</dd>
+  <dt id="connector-action-control"><b>Connector action control</b></dt><dd>A data policy option that blocks specific actions of an otherwise allowed connector. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="copilot-studio"><b>Copilot Studio</b></dt><dd>The Microsoft tool for building agents (copilots) with topics, knowledge, actions and channels.</dd>
+  <dt id="custom-connector"><b>Custom connector</b></dt><dd>A connector you define from an OpenAPI description for your own or a third-party API. Contoso: Contoso Asset Risk API. <a href="modules/05-extensibility.html">More →</a></dd>
+  <dt id="customer-managed-key"><b>Customer-managed key</b></dt><dd>Encryption of environment data with a key you control in Azure Key Vault. Requires Managed Environments. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+</dl>
+
+<h2 id="letter-d">D</h2>
+<dl class="glossary">
+  <dt id="data-policy-dlp"><b>Data policy (DLP)</b></dt><dd>Data loss prevention policy that classifies connectors as Business, Non-business or Blocked, at tenant or environment level. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="dataverse"><b>Dataverse</b></dt><dd>The Power Platform data service: relational tables, security, audit, business logic and APIs.</dd>
+  <dt id="default-environment"><b>Default environment</b></dt><dd>The environment every licensed user can make in by default. Reserve it for personal productivity. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="delegation"><b>Delegation</b></dt><dd>Pushing a query's filter and sort to the data source so it works over all rows. Non-delegable queries only process the first N rows (default 500, max 2,000). <a href="modules/06-scale-performance.html">More →</a></dd>
+  <dt id="developer-environment"><b>Developer environment</b></dt><dd>A single-owner environment for building and testing. Since late 2026 only <i>managed</i> developer environments are supported (one per user, premium licence needed to run assets); unmanaged ones are deprecated.</dd>
+  <dt id="dry"><b>DRY</b></dt><dd>Don't Repeat Yourself. Every rule, value or formula has one authoritative home. <a href="modules/01-design-principles.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-e">E</h2>
+<dl class="glossary">
+  <dt id="endpoint-filtering"><b>Endpoint filtering</b></dt><dd>Data policy rules that allow or deny specific endpoints (hosts, environments) for connectors such as HTTP, SQL Server and Dataverse. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="entra-id-group-team"><b>Entra ID group team</b></dt><dd>A Dataverse team linked to a Microsoft Entra ID security or Microsoft 365 group. Membership is managed in Entra ID; roles are assigned to the team. <a href="modules/08-security-governance.html#s3">More →</a></dd>
+  <dt id="environment"><b>Environment</b></dt><dd>A container for apps, flows, data and settings with its own security and region. The unit of isolation and deployment. <a href="modules/02-solution-architecture.html">More →</a></dd>
+  <dt id="environment-group"><b>Environment group</b></dt><dd>A set of environments managed together with shared rules (sharing, solution checker, backup, AI settings).</dd>
+  <dt id="environment-routing"><b>Environment routing</b></dt><dd>Tenant setting that routes new makers into their own developer environment instead of the Default environment. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="environment-variable"><b>Environment variable</b></dt><dd>A solution component holding a configuration value (text, number, JSON, data source or secret) that can differ per environment. <a href="modules/07-alm-devops.html">More →</a></dd>
+</dl>
+
+<h2 id="letter-f">F</h2>
+<dl class="glossary">
+  <dt id="fakexrmeasy"><b>FakeXrmEasy</b></dt><dd>An open-source in-memory fake of Dataverse for unit testing plug-ins and other code using IOrganizationService. <a href="modules/08-security-governance.html#s9">More →</a></dd>
+  <dt id="fetchxml"><b>FetchXML</b></dt><dd>Dataverse's XML query language, used by views, reports and the SDK.</dd>
+  <dt id="flow-checker"><b>Flow checker</b></dt><dd>The Power Automate designer tool that lists errors and warnings in a cloud flow before save. <a href="modules/08-security-governance.html#s8">More →</a></dd>
+  <dt id="formula-column"><b>Formula column</b></dt><dd>A Dataverse column calculated with Power Fx on read.</dd>
+  <dt id="fusion-team"><b>Fusion team</b></dt><dd>A delivery team combining business makers, professional developers and IT operations on one solution. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+</dl>
+
+<h2 id="letter-h">H</h2>
+<dl class="glossary">
+  <dt id="hierarchy-security"><b>Hierarchy security</b></dt><dd>Gives managers access to their reports' rows through the manager or position hierarchy, up to a configured depth. <a href="modules/08-security-governance.html#s4">More →</a></dd>
+  <dt id="http-connector"><b>HTTP connector</b></dt><dd>Premium connector for calling any HTTP endpoint. Treat as an unvetted integration: classify carefully in data policies and use endpoint filtering. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+</dl>
+
+<h2 id="letter-i">I</h2>
+<dl class="glossary">
+  <dt id="iorganizationservice"><b>IOrganizationService</b></dt><dd>The core Dataverse SDK interface for Create, Retrieve, Update, Delete, Associate and Execute. Plug-ins obtain it from the service provider.</dd>
+  <dt id="ip-firewall"><b>IP firewall</b></dt><dd>Managed Environment feature that restricts Dataverse access to approved IP ranges. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+</dl>
+
+<h2 id="letter-k">K</h2>
+<dl class="glossary">
+  <dt id="key-vault"><b>Key Vault</b></dt><dd>Azure service for secrets, keys and certificates. Secret-type environment variables can reference it.</dd>
+  <dt id="kiss"><b>KISS</b></dt><dd>Keep It Simple. Prefer out-of-box, then configuration, then low-code, then pro-code. <a href="modules/01-design-principles.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-l">L</h2>
+<dl class="glossary">
+  <dt id="logic-apps"><b>Logic Apps</b></dt><dd>Azure's workflow service, sharing the connector model with Power Automate. Suited to IT-owned, high-volume integration. <a href="modules/05-extensibility.html">More →</a></dd>
+  <dt id="loose-coupling"><b>Loose coupling</b></dt><dd>Components depend on stable contracts, not on each other's internals. <a href="modules/01-design-principles.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-m">M</h2>
+<dl class="glossary">
+  <dt id="managed-environment"><b>Managed Environment</b></dt><dd>A set of premium governance features enabled per environment: sharing limits, usage digest, solution checker enforcement, IP firewall and more. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="managed-solution"><b>Managed solution</b></dt><dd>A locked, versioned solution for deployment to downstream environments. Can be upgraded or removed as a unit. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="maximo"><b>Maximo</b></dt><dd>IBM Maximo, an enterprise asset management system. Contoso's system of record for assets and work orders. <a href="case-study.html#s1">More →</a></dd>
+  <dt id="member-s-privilege-inheritance"><b>Member&#x27;s privilege inheritance</b></dt><dd>Security-role setting deciding whether team members get User-level privileges directly or only through team ownership. <a href="modules/08-security-governance.html#s2">More →</a></dd>
+  <dt id="model-driven-app"><b>Model-driven app</b></dt><dd>A Power Apps app generated from Dataverse metadata: forms, views, dashboards and business process flows. <a href="modules/03-power-apps-best-practices.html">More →</a></dd>
+  <dt id="modern-business-units"><b>Modern business units</b></dt><dd>Record ownership across business units: users can hold roles from other BUs and rows can belong to a BU other than the owner's. <a href="modules/08-security-governance.html#s3">More →</a></dd>
+  <dt id="modularity"><b>Modularity</b></dt><dd>Splitting a solution into self-contained units with clear interfaces. <a href="modules/01-design-principles.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-n">N</h2>
+<dl class="glossary">
+  <dt id="named-formula"><b>Named formula</b></dt><dd>A declarative Power Fx formula in App.Formulas, recalculated automatically and evaluated lazily. <a href="modules/03-power-apps-best-practices.html">More →</a></dd>
+  <dt id="non-business-dlp-group"><b>Non-business (DLP group)</b></dt><dd>The data policy group for connectors that may share data only with each other, not with Business connectors. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+</dl>
+
+<h2 id="letter-o">O</h2>
+<dl class="glossary">
+  <dt id="openapi"><b>OpenAPI</b></dt><dd>A standard description format for REST APIs. Custom connectors are defined from OpenAPI 2.0 (Swagger) definitions.</dd>
+  <dt id="organization-owned-table"><b>Organization-owned table</b></dt><dd>A table whose rows have no owner. Only None or Organization access levels apply. Contoso: cu_integrationlog.</dd>
+  <dt id="owner-team"><b>Owner team</b></dt><dd>A Dataverse team that can own rows and hold security roles. <a href="modules/08-security-governance.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-p">P</h2>
+<dl class="glossary">
+  <dt id="pac-cli"><b>PAC CLI</b></dt><dd>Power Platform CLI. Command-line tool for auth, solutions, PCF, plug-ins, pipelines, tests and more (pac ...). <a href="cheat-sheet.html#s5">More →</a></dd>
+  <dt id="parental-relationship"><b>Parental relationship</b></dt><dd>A cascade configuration where actions on the parent (delete, assign, share) cascade to children. Contoso: Asset to Inspection.</dd>
+  <dt id="pcf"><b>PCF</b></dt><dd>Power Apps component framework. Build code components in TypeScript for model-driven apps, canvas apps and Power Pages. Contoso: Contoso.HealthGauge. <a href="modules/05-extensibility.html">More →</a></dd>
+  <dt id="pipelines-power-platform"><b>Pipelines (Power Platform)</b></dt><dd>In-product deployment pipelines configured in a host environment, deploying managed solutions to Managed Environment targets. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="playwright"><b>Playwright (Power Platform samples)</b></dt><dd>Microsoft's open-source browser automation framework. The Power Platform Playwright samples add a TypeScript toolkit (AppProvider, CanvasAppPage, ModelDrivenAppPage) for end-to-end tests of canvas and model-driven apps; the recommended replacement for Test Engine. <a href="modules/08-security-governance.html#s9">More →</a></dd>
+  <dt id="plug-in"><b>Plug-in</b></dt><dd>A .NET class registered on a Dataverse message and stage that runs server-side, synchronously or asynchronously. <a href="modules/04-automate-dataverse-best-practices.html">More →</a></dd>
+  <dt id="plug-in-registration-tool"><b>Plug-in Registration Tool</b></dt><dd>Tool to register plug-in assemblies, steps, images and service endpoints. Launch with pac tool prt.</dd>
+  <dt id="power-fx"><b>Power Fx</b></dt><dd>The low-code formula language of Power Apps, also used in Dataverse formula columns and Copilot Studio.</dd>
+  <dt id="power-pages"><b>Power Pages</b></dt><dd>Power Platform service for secure external-facing websites on Dataverse. Contoso: Contractor Portal.</dd>
+  <dt id="power-platform-requests"><b>Power Platform requests</b></dt><dd>The licence-based daily entitlement of API requests per user or flow, measured over 24 hours. Verify current figures on Learn. <a href="modules/06-scale-performance.html">More →</a></dd>
+  <dt id="preoperation"><b>PreOperation</b></dt><dd>Plug-in stage 20, inside the database transaction and before the main operation; ideal for validating or changing the Target.</dd>
+  <dt id="principalobjectaccess-poa"><b>PrincipalObjectAccess (POA)</b></dt><dd>The Dataverse table that stores record shares. Heavy sharing makes it large and slows queries. <a href="modules/08-security-governance.html#s4">More →</a></dd>
+  <dt id="publisher"><b>Publisher</b></dt><dd>Owner identity of a solution, with a customisation prefix (cu) and choice value prefix (41,520).</dd>
+</dl>
+
+<h2 id="letter-r">R</h2>
+<dl class="glossary">
+  <dt id="restrict-delete"><b>Restrict delete</b></dt><dd>Relationship behaviour that prevents deleting a parent while child rows exist. Contoso: Asset to Work Order.</dd>
+  <dt id="run-after"><b>Run after</b></dt><dd>Flow action setting that runs an action when the previous one succeeded, failed, was skipped or timed out. The basis of Try/Catch/Finally. <a href="modules/04-automate-dataverse-best-practices.html">More →</a></dd>
+</dl>
+
+<h2 id="letter-s">S</h2>
+<dl class="glossary">
+  <dt id="scope-flow"><b>Scope (flow)</b></dt><dd>A container action grouping steps; used with run-after to build Try, Catch and Finally blocks. <a href="modules/04-automate-dataverse-best-practices.html">More →</a></dd>
+  <dt id="sdd"><b>SDD</b></dt><dd>Solution Design Document. The architecture-level description of a solution: requirements, components, data, security, ALM and decisions. <a href="modules/01-design-principles.html#s4">More →</a></dd>
+  <dt id="security-role"><b>Security role</b></dt><dd>A matrix of privileges and access levels per table, plus miscellaneous privileges. Roles are additive. <a href="modules/08-security-governance.html#s2">More →</a></dd>
+  <dt id="separation-of-concerns"><b>Separation of concerns</b></dt><dd>Each part of a solution handles one concern (presentation, logic, data, integration). <a href="modules/01-design-principles.html#s3">More →</a></dd>
+  <dt id="service-endpoint"><b>Service endpoint</b></dt><dd>A Dataverse registration that posts the execution context to Azure Service Bus, Event Hubs or a webhook when a step fires. <a href="modules/05-extensibility.html">More →</a></dd>
+  <dt id="service-principal"><b>Service principal</b></dt><dd>The identity of an app registration in a tenant. In Dataverse it appears as an application user. <a href="modules/08-security-governance.html#s5">More →</a></dd>
+  <dt id="service-protection-limits"><b>Service protection limits</b></dt><dd>Per-user throttling of Dataverse API calls: at time of writing 6,000 requests, 20 minutes combined execution time per 5-minute window, and 52 concurrent requests per web server. Verify on Learn. <a href="modules/06-scale-performance.html">More →</a></dd>
+  <dt id="sharing-limits"><b>Sharing limits</b></dt><dd>Managed Environment setting that restricts sharing canvas apps (and some other assets) with security groups or more than N people. <a href="modules/08-security-governance.html#s7">More →</a></dd>
+  <dt id="solution"><b>Solution</b></dt><dd>The container that transports customisations between environments. Unmanaged in development, managed downstream. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="solution-checker"><b>Solution Checker</b></dt><dd>Static analysis of a solution against Microsoft best-practice rules. Runs in the portal, via pac solution check, in pipelines and as Managed Environment import enforcement. <a href="modules/08-security-governance.html#s8">More →</a></dd>
+  <dt id="solution-segmentation"><b>Solution segmentation</b></dt><dd>Splitting a solution into layers (Core, Apps, Automation, Integration) that can be released separately. <a href="modules/02-solution-architecture.html">More →</a></dd>
+  <dt id="source-control"><b>Source control</b></dt><dd>Storing unpacked solution files and code in Git so changes are versioned, reviewed and built automatically. <a href="modules/07-alm-devops.html">More →</a></dd>
+</dl>
+
+<h2 id="letter-t">T</h2>
+<dl class="glossary">
+  <dt id="tenant-isolation"><b>Tenant isolation</b></dt><dd>A tenant setting that restricts connector connections to or from other Microsoft Entra tenants. <a href="modules/08-security-governance.html#s6">More →</a></dd>
+  <dt id="test-engine"><b>Test Engine</b></dt><dd>Power Apps Test Engine: YAML test plans with Power Fx steps run via pac test run. Deprecated by Microsoft in April 2026; use the Power Platform Playwright samples for new tests. <a href="modules/08-security-governance.html#s9">More →</a></dd>
+  <dt id="test-studio"><b>Test Studio</b></dt><dd>The older in-studio test recorder for canvas apps; treat as legacy for new work. <a href="modules/08-security-governance.html#s9">More →</a></dd>
+  <dt id="trace-log"><b>Trace log</b></dt><dd>Plug-in trace logging (ITracingService) written to the Plug-in Trace Log table for diagnostics.</dd>
+</dl>
+
+<h2 id="letter-u">U</h2>
+<dl class="glossary">
+  <dt id="uat"><b>UAT</b></dt><dd>User acceptance testing: business users verify the solution against requirements before production sign-off. <a href="modules/08-security-governance.html#s9">More →</a></dd>
+  <dt id="unmanaged-solution"><b>Unmanaged solution</b></dt><dd>An editable solution used in development; source of truth when exported and unpacked to source control. <a href="modules/07-alm-devops.html">More →</a></dd>
+  <dt id="user-defined-function-udf"><b>User-defined function (UDF)</b></dt><dd>A named, typed Power Fx function declared in App.Formulas, for example fxPriorityColour(p: Text): Color. <a href="modules/01-design-principles.html#s3">More →</a></dd>
+</dl>
+
+<h2 id="letter-w">W</h2>
+<dl class="glossary">
+  <dt id="web-api"><b>Web API</b></dt><dd>Dataverse's OData v4 REST endpoint.</dd>
+  <dt id="well-architected-power-platform"><b>Well-Architected (Power Platform)</b></dt><dd>Microsoft's framework of pillars (reliability, security, operational excellence, performance efficiency, experience optimisation) for workload design. <a href="references.html">More →</a></dd>
+</dl>
+
+<h2 id="letter-x">X</h2>
+<dl class="glossary">
+  <dt id="xrmtoolbox"><b>XrmToolBox</b></dt><dd>Community Windows tool hosting plug-ins for Dataverse administration and development (metadata browsing, FetchXML builder and more).</dd>
+</dl>
+
+<div class="callout tip"><div class="label">Tip</div><p>Missing a term? The <a href="cheat-sheet.html">architect's cheat sheet</a> has the decision tables and limits, and <a href="references.html">References</a> lists the Microsoft Learn pages where each area is documented.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+{
+  "flowName": "CHILD | Request Approval",
+  "description": "Requests a first-to-respond approval for a work order and returns the outcome. Called by WO | Approval on Submit. Solution-aware; connections embedded (not provided by run-only user).",
+  "connectionReferences": [ "cu_CR_Approvals" ],
+  "trigger": {
+    "designerName": "Manually trigger a flow",
+    "type": "Request",
+    "kind": "Button",
+    "inputs": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "WorkOrderId",
+            "type": "string",
+            "description": "cu_workorderid (GUID) of the work order",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_1": {
+            "title": "WorkOrderNumber",
+            "type": "string",
+            "description": "cu_wonumber, e.g. WO-000123",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_2": {
+            "title": "Title",
+            "type": "string",
+            "description": "cu_title of the work order",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_3": {
+            "title": "AssetName",
+            "type": "string",
+            "description": "cu_name of the related asset",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "number": {
+            "title": "EstimatedCost",
+            "type": "number",
+            "description": "cu_estimatedcost as a decimal number",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "NUMBER"
+          },
+          "text_4": {
+            "title": "ApproverEmail",
+            "type": "string",
+            "description": "Approver or approvals mailbox, normally from env var cu_ApprovalsTeamEmail",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_5": {
+            "title": "CorrelationId",
+            "type": "string",
+            "description": "Correlation id created by the parent (WO number | parent run id)",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          }
+        },
+        "required": [ "text", "text_1", "text_2", "number", "text_4", "text_5" ]
+      }
+    }
+  },
+  "response": {
+    "designerName": "Respond to a PowerApp or flow",
+    "type": "Response",
+    "kind": "PowerApp",
+    "inputs": {
+      "statusCode": 200,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "title": "outcome",
+            "type": "string",
+            "description": "Approve or Reject",
+            "x-ms-content-hint": "TEXT",
+            "x-ms-dynamically-added": true
+          },
+          "approveremail": {
+            "title": "approverEmail",
+            "type": "string",
+            "description": "Email of the person who responded",
+            "x-ms-content-hint": "TEXT",
+            "x-ms-dynamically-added": true
+          },
+          "comments": {
+            "title": "comments",
+            "type": "string",
+            "description": "Approver comments (may be empty)",
+            "x-ms-content-hint": "TEXT",
+            "x-ms-dynamically-added": true
+          }
+        },
+        "additionalProperties": {}
+      }
+    }
+  },
+  "settings": {
+    "startAndWaitForAnApproval": {
+      "approvalType": "Approve/Reject - First to respond",
+      "actionTimeout": "P7D",
+      "note": "Set the timeout on the approval action (Settings -> Timeout) so a forgotten approval fails cleanly inside the 30-day run limit instead of hanging."
+    },
+    "runOnlyUsers": "Approvals connection: use the embedded connection (cu_CR_Approvals), not 'Provided by run-only user'."
+  }
+}

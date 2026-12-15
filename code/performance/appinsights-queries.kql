@@ -1,0 +1,140 @@
+// =====================================================================================
+// Contoso Utilities · AWOM · Application Insights query pack (KQL)
+// Run in: Azure portal > Application Insights (appi-contoso-awom-<env>) > Logs
+// Sources: canvas app (App.ApplicationInsights connection string + Trace()),
+//          Dataverse / Power Automate data export to App Insights (PPAC > Analytics > Data export),
+//          Azure Function func-contoso-awom-dev.
+//
+// IMPORTANT: customDimensions keys differ by source and evolve over time.
+// Before using a query, run the "discover" query for that source and confirm the key names
+// in YOUR tenant, then adjust the extend/where lines.
+// =====================================================================================
+
+
+// -------------------------------------------------------------------------------------
+// 0. Discover: what does each source send?
+// -------------------------------------------------------------------------------------
+union traces, requests, dependencies, pageViews, exceptions, customEvents
+| where timestamp > ago(1h)
+| summarize rows = count() by itemType, cloud_RoleName
+| order by rows desc
+
+traces
+| where timestamp > ago(1h)
+| take 10
+
+
+// -------------------------------------------------------------------------------------
+// 1. Canvas app: save duration per screen (from Trace("Inspection saved", …, {durationMs}))
+// -------------------------------------------------------------------------------------
+traces
+| where timestamp > ago(24h)
+| where message == "Inspection saved"
+| extend screen = tostring(customDimensions.screen),
+         durationMs = todouble(customDimensions.durationMs)
+| summarize p50 = percentile(durationMs, 50), p95 = percentile(durationMs, 95), saves = count() by screen
+| order by p95 desc
+
+
+// -------------------------------------------------------------------------------------
+// 2. Canvas app: errors raised with Trace(…, TraceSeverity.Error, …) and unhandled errors
+//    severityLevel: 0 Verbose, 1 Information, 2 Warning, 3 Error, 4 Critical
+// -------------------------------------------------------------------------------------
+union traces, exceptions
+| where timestamp > ago(24h)
+| where severityLevel >= 3
+| extend screen = tostring(customDimensions.screen),
+         asset = tostring(customDimensions.asset),
+         errorText = coalesce(tostring(customDimensions.error), outerMessage, message)
+| summarize occurrences = count(), users = dcount(user_Id), lastSeen = max(timestamp) by errorText, screen
+| order by occurrences desc
+
+
+// -------------------------------------------------------------------------------------
+// 3. Dataverse: service protection throttling (HTTP 429) over time
+// -------------------------------------------------------------------------------------
+requests
+| where timestamp > ago(24h)
+| where resultCode == "429"
+| summarize throttled = count() by bin(timestamp, 5m), user_Id
+| render timechart
+
+// Same for outbound calls from the Azure Function to Dataverse
+dependencies
+| where timestamp > ago(24h)
+| where cloud_RoleName == "func-contoso-awom-dev"
+| where resultCode == "429"
+| summarize throttled = count() by bin(timestamp, 5m), target
+| render timechart
+
+
+// -------------------------------------------------------------------------------------
+// 4. Dataverse plug-ins: slowest steps (Dataverse export records plug-in executions as dependencies)
+//    Watch anything near the 2-minute sandbox timeout and any sync step with p95 > 500 ms.
+// -------------------------------------------------------------------------------------
+dependencies
+| where timestamp > ago(7d)
+| where type == "Plugin"
+| summarize calls = count(), failures = countif(success == false),
+            avgMs = round(avg(duration), 0), p95Ms = round(percentile(duration, 95), 0), maxMs = max(duration)
+  by name
+| order by p95Ms desc
+
+
+// -------------------------------------------------------------------------------------
+// 5. Cloud flows: failed runs per flow, last 24 h (Power Automate data export)
+//    Confirm the key that carries the flow display name in your data (e.g. customDimensions.resourceName).
+// -------------------------------------------------------------------------------------
+requests
+| where timestamp > ago(24h)
+| where success == false
+| extend flow = tostring(customDimensions.resourceName)
+| where isnotempty(flow)
+| summarize failedRuns = count(), lastFailure = max(timestamp) by flow
+| order by failedRuns desc
+
+
+// -------------------------------------------------------------------------------------
+// 6. Alert query: INT | Push WO to Maximo failing repeatedly (use as a log alert, 15-min window, > 3)
+// -------------------------------------------------------------------------------------
+requests
+| where timestamp > ago(15m)
+| where success == false
+| where tostring(customDimensions.resourceName) has "INT | Push WO to Maximo"
+| summarize failures = count()
+
+
+// -------------------------------------------------------------------------------------
+// 7. Azure Function: failures and slow calls of the Maximo and Risk endpoints
+// -------------------------------------------------------------------------------------
+requests
+| where timestamp > ago(24h)
+| where cloud_RoleName == "func-contoso-awom-dev"
+| summarize calls = count(), failures = countif(success == false),
+            p95Ms = round(percentile(duration, 95), 0)
+  by name
+| extend failureRate = round(100.0 * failures / calls, 2)
+| order by failureRate desc
+
+
+// -------------------------------------------------------------------------------------
+// 8. End-to-end trace for one correlation ID (flow run name / cu_correlationid)
+// -------------------------------------------------------------------------------------
+let correlation = "08585123456789012345678901234CU";
+union requests, dependencies, traces, exceptions
+| where timestamp > ago(7d)
+| where operation_Id == correlation
+     or tostring(customDimensions.correlationId) == correlation
+     or tostring(customDimensions.CorrelationId) == correlation
+| project timestamp, itemType, cloud_RoleName, name, message, resultCode, duration, success
+| order by timestamp asc
+
+
+// -------------------------------------------------------------------------------------
+// 9. Model-driven app (AWOM Back Office): slowest forms
+// -------------------------------------------------------------------------------------
+pageViews
+| where timestamp > ago(7d)
+| summarize loads = count(), p95Ms = round(percentile(duration, 95), 0) by name
+| order by p95Ms desc
+| take 20

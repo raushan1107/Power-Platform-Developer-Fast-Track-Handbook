@@ -1,0 +1,53 @@
+### Contoso Utilities · AWOM · Dataverse Web API query examples
+### Open in VS Code with the "REST Client" extension. Set the variables below.
+### Get a token, for example:  az account get-access-token --resource https://contoso-awom-dev.crm.dynamics.com --query accessToken -o tsv
+### Choice values assume the cu publisher prefix 41,520 and values assigned in order:
+###   cu_status (work order): Draft 415200000, Submitted 415200001, Approved 415200002, Rejected 415200003,
+###                           Scheduled 415200004, In Progress 415200005, Completed 415200006, Cancelled 415200007
+
+@org = https://contoso-awom-dev.crm.dynamics.com
+@token = paste-access-token-here
+
+### 1. GOOD: narrow, filtered, ordered, paged, with parent columns expanded
+GET {{org}}/api/data/v9.2/cu_workorders?$select=cu_wonumber,cu_title,cu_priority,cu_estimatedcost,cu_duedate&$filter=cu_status eq 415200001 and cu_estimatedcost gt 5000&$orderby=cu_duedate asc&$expand=cu_assetid($select=cu_assetnumber,cu_name)
+Authorization: Bearer {{token}}
+Accept: application/json
+OData-MaxVersion: 4.0
+OData-Version: 4.0
+Prefer: odata.maxpagesize=500, odata.include-annotations="OData.Community.Display.V1.FormattedValue"
+
+### 2. BAD (for comparison): no $select, no $filter — every column of up to 5,000 rows
+GET {{org}}/api/data/v9.2/cu_workorders
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 3. Existence check: top 1, key column only
+GET {{org}}/api/data/v9.2/cu_assets?$select=cu_assetid&$filter=cu_maximoassetid eq 'MX-PUMP-004812'&$top=1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 4. Direct retrieve by alternate key (fast, indexed)
+GET {{org}}/api/data/v9.2/cu_assets(cu_maximoassetid='MX-PUMP-004812')?$select=cu_assetnumber,cu_name,cu_status,cu_healthscore
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 5. Upsert by alternate key (idempotent: safe to retry after a 429)
+PATCH {{org}}/api/data/v9.2/cu_assets(cu_maximoassetid='MX-PUMP-004812')
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "cu_name": "Booster Pump 4812",
+  "cu_healthscore": 63
+}
+
+### 6. Count with $count (capped; use for UI hints, not reconciliation)
+GET {{org}}/api/data/v9.2/cu_workorders?$select=cu_workorderid&$filter=cu_status eq 415200004&$count=true&$top=1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 7. FetchXML via Web API (URL-encode the fetch in real calls; REST Client encodes it for you)
+GET {{org}}/api/data/v9.2/cu_workorders?fetchXml=<fetch count="50"><entity name="cu_workorder"><attribute name="cu_wonumber"/><attribute name="cu_title"/><filter><condition attribute="cu_status" operator="eq" value="415200001"/></filter><link-entity name="cu_asset" from="cu_assetid" to="cu_assetid" alias="a"><attribute name="cu_assetnumber"/><filter><condition attribute="cu_healthscore" operator="lt" value="40"/></filter></link-entity></entity></fetch>
+Authorization: Bearer {{token}}
+Accept: application/json

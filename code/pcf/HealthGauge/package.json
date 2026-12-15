@@ -1,0 +1,25 @@
+{
+  "name": "contoso-healthgauge",
+  "version": "1.0.0",
+  "description": "Contoso.HealthGauge - PCF standard field control for cu_asset.cu_healthscore",
+  "private": true,
+  "scripts": {
+    "build": "pcf-scripts build",
+    "clean": "pcf-scripts clean",
+    "lint": "pcf-scripts lint",
+    "lint:fix": "pcf-scripts lint fix",
+    "rebuild": "pcf-scripts rebuild",
+    "start": "pcf-scripts start",
+    "start:watch": "pcf-scripts start watch",
+    "refreshTypes": "pcf-scripts refreshTypes"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@microsoft/eslint-plugin-power-apps": "^0.2.51",
+    "@types/node": "^18.19.0",
+    "@types/powerapps-component-framework": "^1.3.15",
+    "pcf-scripts": "^1",
+    "pcf-start": "^1",
+    "typescript": "^4.9.5"
+  }
+}

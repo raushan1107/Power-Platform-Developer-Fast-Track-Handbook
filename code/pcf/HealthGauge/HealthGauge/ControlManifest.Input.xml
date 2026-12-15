@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Contoso.HealthGauge · standard (non-React) field control for cu_asset.cu_healthscore (Whole number 0-100).
+  Bump the version (e.g. 1.0.1) every time you push a change, or the platform keeps serving the cached bundle.
+-->
+<manifest>
+  <control namespace="Contoso"
+           constructor="HealthGauge"
+           version="1.0.0"
+           display-name-key="HealthGauge_Display_Key"
+           description-key="HealthGauge_Desc_Key"
+           control-type="standard">
+
+    <!-- The control makes no external calls, so it does not need premium licensing for this reason. -->
+    <external-service-usage enabled="false">
+    </external-service-usage>
+
+    <!-- Bound to the column. The value the user sets flows back through getOutputs(). -->
+    <property name="healthScore"
+              display-name-key="HealthScore_Display_Key"
+              description-key="HealthScore_Desc_Key"
+              of-type="Whole.None"
+              usage="bound"
+              required="true" />
+
+    <!-- Configuration set by the maker in the form designer or canvas properties pane. -->
+    <property name="warningThreshold"
+              display-name-key="WarningThreshold_Display_Key"
+              description-key="WarningThreshold_Desc_Key"
+              of-type="Whole.None"
+              usage="input"
+              required="false"
+              default-value="60" />
+
+    <property name="criticalThreshold"
+              display-name-key="CriticalThreshold_Display_Key"
+              description-key="CriticalThreshold_Desc_Key"
+              of-type="Whole.None"
+              usage="input"
+              required="false"
+              default-value="40" />
+
+    <property name="allowEdit"
+              display-name-key="AllowEdit_Display_Key"
+              description-key="AllowEdit_Desc_Key"
+              of-type="Enum"
+              usage="input"
+              required="false"
+              default-value="yes">
+      <value name="yes" display-name-key="AllowEdit_Yes_Key">yes</value>
+      <value name="no" display-name-key="AllowEdit_No_Key">no</value>
+    </property>
+
+    <resources>
+      <code path="index.ts" order="1" />
+      <css path="css/HealthGauge.css" order="1" />
+      <resx path="strings/HealthGauge.1033.resx" version="1.0.0" />
+    </resources>
+  </control>
+</manifest>

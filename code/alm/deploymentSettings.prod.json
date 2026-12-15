@@ -1,0 +1,51 @@
+{
+  "EnvironmentVariables": [
+    {
+      "SchemaName": "cu_ApprovalThreshold",
+      "Value": "5000"
+    },
+    {
+      "SchemaName": "cu_AssetRiskApiHost",
+      "Value": "func-contoso-awom-prod.azurewebsites.net"
+    },
+    {
+      "SchemaName": "cu_MaximoBaseUrl",
+      "Value": "https://maximo.contoso-utilities.example/maximo"
+    },
+    {
+      "SchemaName": "cu_ApprovalsTeamEmail",
+      "Value": "awom-approvals@contoso-utilities.example"
+    },
+    {
+      "SchemaName": "cu_AssetRiskApiKey",
+      "Value": "/subscriptions/7f8e9d0c-1111-4b6a-9e8f-2a3b4c5d6e7f/resourceGroups/rg-contoso-awom-prod/providers/Microsoft.KeyVault/vaults/kv-contoso-awom-prod/secrets/AssetRiskApiKey"
+    }
+  ],
+  "ConnectionReferences": [
+    {
+      "LogicalName": "cu_CR_Dataverse",
+      "ConnectionId": "1a2b3c4d5e6f47a8b9c0d1e2f3a4b5c6",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+    },
+    {
+      "LogicalName": "cu_CR_Outlook",
+      "ConnectionId": "2b3c4d5e6f7a48b9c0d1e2f3a4b5c6d7",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    {
+      "LogicalName": "cu_CR_Approvals",
+      "ConnectionId": "3c4d5e6f7a8b49c0d1e2f3a4b5c6d7e8",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+    },
+    {
+      "LogicalName": "cu_CR_Teams",
+      "ConnectionId": "4d5e6f7a8b9c40d1e2f3a4b5c6d7e8f9",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+    },
+    {
+      "LogicalName": "cu_CR_AssetRiskApi",
+      "ConnectionId": "5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_cu-5fcontoso-20asset-20risk-20api-5f4a7c2e9b1d3f5a6c"
+    }
+  ]
+}

@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 · Security, Governance, Quality, and Course Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 08</div>
+<span class="kicker">Module 08 · Security, governance and quality</span>
+<h1>Security, Governance, Quality, and Course Review</h1>
+<p class="lead">We have reached the last module, and I have saved one of my favourite conversations for it. Security, governance and quality are not a phase at the end of the project. They are design decisions, like the data model. In this module I'll show you how the layers of Power Platform security fit together, how data policies and Managed Environments keep an estate safe at scale, and how to prove quality with checkers and tests. Then we will step back together and look at the whole Contoso story, from the first whiteboard to production.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer / platform owner</span>
+  <span class="pill">Demo: <a href="../demos/demo-12-security-dlp-checker.html">D12 · Security, DLP &amp; Solution Checker</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+</div>
+
+<div class="callout imagine"><div class="label">The story so far · the week before Prod sign-off</div>
+<p>AWOM is fast (Module 06) and it ships through a proper pipeline (Module 07). Elena is ready to sign off for production. Then three messages arrive in Sam's inbox on the same morning.</p>
+<p>Priya writes: "I've been moved to the South crew, but the app still only shows me North assets." A contractor-facing team lead asks why one of their makers can see the estimated cost of every work order in the region, when even some planners cannot. And the weekly governance digest shows a flow in someone's developer environment that copies inspection notes, photos included, to a personal cloud storage account "so I can look at them at home".</p>
+<p>Nobody did anything malicious. Each of those is a perfectly ordinary thing for a busy person to do. This is exactly the kind of problem this module is about: not hackers, but the gap between what people can do and what they should be able to do. Let's close it, layer by layer, and then let's make sure we can prove AWOM is good enough to run for years.</p></div>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>In my experience the two most expensive Power Platform incidents are both governance failures. The first is a data leak: a flow that copies customer data to a personal Dropbox, or an app shared with "Everyone". The second is an unmaintainable estate: 4,000 orphaned apps in the Default environment and nobody knows which ones matter. Both are prevented by design, not by heroics. If you run an app-support team, as many of you do, you inherit whatever governance was (or was not) designed in. I would much rather you designed it.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Explain the seven layers of Power Platform security and place each Contoso requirement in the right layer.</li>
+    <li>Design Dataverse security roles, business units, teams, sharing, hierarchy and column security for a multi-region solution.</li>
+    <li>Design a data loss prevention (DLP) policy set (tenant and environment) and predict its impact on existing apps and flows.</li>
+    <li>Choose governance controls: Managed Environments features, tenant settings, environment routing and a CoE operating model supported by the admin center's Inventory, Usage, Monitor and Actions.</li>
+    <li>Build a quality gate: Solution Checker, App/Flow checker, Playwright UI tests, plug-in unit tests, integration tests, UAT and living documentation.</li>
+    <li>Summarise the whole course as one end-to-end architecture for Contoso AWOM.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">08.1</span>The security model in one picture</h2>
+<p>Think about how you get into a secure building. A badge gets you through the front door, a different card opens your floor, a key opens one office, and a locked drawer in that office holds the payroll file. Power Platform security works the same way: it is <b>layered</b>. Each layer answers a different question, and a user must pass every layer to see a value.</p>
+<p>That gives you a support superpower. When something is "not working", the fastest diagnosis is to walk down the layers in order, exactly like you would check a user's Maximo security group before debugging the application. Sam will do exactly that with each of this morning's three messages.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 470" role="img" aria-label="Seven layers of Power Platform security">
+    <g font-size="13">
+      <rect x="20" y="14" width="470" height="48" rx="10" class="s-blue-soft"/>
+      <text x="40" y="36" class="s-blue" font-weight="800">1 · Microsoft Entra ID</text>
+      <text x="40" y="54" class="s-ink2" font-size="12">Who are you? Sign-in, MFA, Conditional Access</text>
+
+      <rect x="36" y="70" width="438" height="48" rx="10" class="s-brand-soft"/>
+      <text x="56" y="92" class="s-brand" font-weight="800">2 · Environment access</text>
+      <text x="56" y="110" class="s-ink2" font-size="12">May you enter this environment? Security group</text>
+
+      <rect x="52" y="126" width="406" height="48" rx="10" class="s-teal-soft"/>
+      <text x="72" y="148" class="s-teal" font-weight="800">3 · Security roles</text>
+      <text x="72" y="166" class="s-ink2" font-size="12">Which privileges, at which access level?</text>
+
+      <rect x="68" y="182" width="374" height="48" rx="10" class="s-teal-soft"/>
+      <text x="88" y="204" class="s-teal" font-weight="800">4 · Business units &amp; teams</text>
+      <text x="88" y="222" class="s-ink2" font-size="12">Whose records? Ownership decides scope</text>
+
+      <rect x="84" y="238" width="342" height="48" rx="10" class="s-sunk"/>
+      <text x="104" y="260" class="s-ink" font-weight="800">5 · Sharing &amp; hierarchy</text>
+      <text x="104" y="278" class="s-ink2" font-size="12">Exceptions: this record, this manager</text>
+
+      <rect x="100" y="294" width="310" height="48" rx="10" class="s-red-soft"/>
+      <text x="120" y="316" class="s-red" font-weight="800">6 · Column security</text>
+      <text x="120" y="334" class="s-ink2" font-size="12">May you see / change this column?</text>
+
+      <rect x="20" y="364" width="780" height="48" rx="10" class="s-amber-soft"/>
+      <text x="40" y="386" class="s-amber" font-weight="800">7 · Data policies (DLP) &amp; connector governance</text>
+      <text x="40" y="404" class="s-ink2" font-size="12">Where may data flow? Which connectors may be combined in one app, flow or agent? Applies across every layer.</text>
+
+      <!-- contoso annotations -->
+      <g font-size="12">
+        <text x="510" y="36" class="s-ink3" font-weight="700">CONTOSO AWOM</text>
+        <text x="510" y="56" class="s-ink2">MFA + CA policy for all staff</text>
+        <text x="510" y="98" class="s-ink2">Prod limited to sg-awom-all</text>
+        <text x="510" y="154" class="s-ink2">4 AWOM roles (copy of Basic User)</text>
+        <text x="510" y="210" class="s-ink2">North / South BUs, Entra group teams</text>
+        <text x="510" y="266" class="s-ink2">Share a WO with a contractor lead</text>
+        <text x="510" y="322" class="s-ink2">AWOM Cost Visibility profile</text>
+      </g>
+      <g class="s-ink-st" stroke-width="1" stroke-dasharray="3 4">
+        <line x1="492" y1="52" x2="506" y2="52"/><line x1="476" y1="94" x2="506" y2="94"/>
+        <line x1="460" y1="150" x2="506" y2="150"/><line x1="444" y1="206" x2="506" y2="206"/>
+        <line x1="428" y1="262" x2="506" y2="262"/><line x1="412" y1="318" x2="506" y2="318"/>
+      </g>
+      <text x="410" y="445" text-anchor="middle" class="s-ink3" font-size="12">Narrowing funnel: each inner layer can only restrict what the outer layer allowed (except sharing, which adds record-level exceptions).</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.1 · The seven security layers.</b> Layers 1 and 2 decide who gets in. Layers 3 to 6 are Dataverse security and decide which rows and columns a user can touch. Layer 7 is about data movement between services, not about users.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Layer</th><th>Configured in</th><th>Solution-aware?</th><th>Typical owner</th></tr>
+<tr><td>Entra ID identity, MFA, Conditional Access</td><td>entra.microsoft.com</td><td>No</td><td>Identity team</td></tr>
+<tr><td>Environment security group</td><td>Power Platform admin center → Environments → <i>env</i> → Edit</td><td>No</td><td>Platform admin (Sam)</td></tr>
+<tr><td>Security roles</td><td>Solution (Core) or admin center → Settings → Users + permissions → Security roles</td><td><b>Yes</b> (role definition). Role <i>assignment</i> is not.</td><td>Solution architect</td></tr>
+<tr><td>Business units, teams</td><td>Admin center → Settings → Users + permissions</td><td>No (environment data)</td><td>Platform admin</td></tr>
+<tr><td>Sharing, hierarchy</td><td>Per record / admin center → Hierarchy security</td><td>No</td><td>Users / admin</td></tr>
+<tr><td>Column security profiles</td><td>Solution or admin center → Column security profiles</td><td><b>Yes</b> (profile and permissions). Member assignment is not.</td><td>Solution architect</td></tr>
+<tr><td>Data policies (DLP)</td><td>Admin center → Security → Data and privacy → Data policies</td><td>No (tenant / environment config)</td><td>CoE / platform admin</td></tr>
+</table></div>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>"We deployed the managed solution to Prod and nobody can see anything." The <i>role</i> travelled in the solution, but <i>role assignments</i>, business units and teams are environment data. Plan them as a post-deployment step (script, admin runbook or Entra group teams created once per environment). Module 07's pipeline is the right place to automate it.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">08.2</span>Security roles: privileges and access levels</h2>
+<p>Let's start in the middle of the stack, with the layer you will spend most of your design time on. A security role is a matrix: <b>privileges</b> (what action) × <b>access level</b> (on whose records) for every table, plus a list of miscellaneous privileges (for example <i>Export to Excel</i>, <i>Go Mobile</i>, <i>Act on behalf of another user</i>). Roles are additive: a user with two roles gets the union of both, never the intersection.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Privilege</th><th>Allows</th><th>Watch out for</th></tr>
+<tr><td><b>Create</b></td><td>Create a row</td><td>A technician can create a WO, but also needs Append on WO and Append To on Asset to set the asset lookup</td></tr>
+<tr><td><b>Read</b></td><td>See a row</td><td>Read is the privilege that decides "row visible in a view or gallery"</td></tr>
+<tr><td><b>Write</b></td><td>Update a row</td><td>Write on the parent is not needed to add a child; Append To is</td></tr>
+<tr><td><b>Delete</b></td><td>Delete a row</td><td>Prefer a "Cancelled/Retired" status. Cascade rules (Parental) delete children too</td></tr>
+<tr><td><b>Append</b></td><td>Attach <i>this</i> row to another (set its lookup)</td><td>Needed on the child (the WO)</td></tr>
+<tr><td><b>Append To</b></td><td>Let other rows be attached <i>to</i> this one</td><td>Needed on the parent (the Asset)</td></tr>
+<tr><td><b>Assign</b></td><td>Change the owner</td><td>Assigning to another BU's team moves the row's scope</td></tr>
+<tr><td><b>Share</b></td><td>Grant another user/team access to one row</td><td>Heavy sharing grows the PrincipalObjectAccess (POA) table and slows queries</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 290" role="img" aria-label="Access levels shown on a business unit tree">
+    <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="11.5" font-weight="700">
+      <!-- Panel template: root, north, south, crews -->
+      <!-- Panel 1: User -->
+      <text x="106" y="24" text-anchor="middle" class="s-ink" font-size="13" font-weight="800">User (Basic)</text>
+      <rect x="56" y="40" width="100" height="30" rx="7" class="s-sunk"/><text x="106" y="60" text-anchor="middle" class="s-ink2">Contoso (root)</text>
+      <rect x="14" y="104" width="88" height="30" rx="7" class="s-sunk"/><text x="58" y="124" text-anchor="middle" class="s-ink2">North</text>
+      <rect x="110" y="104" width="88" height="30" rx="7" class="s-sunk"/><text x="154" y="124" text-anchor="middle" class="s-ink2">South</text>
+      <rect x="14" y="166" width="88" height="30" rx="7" class="s-sunk"/><text x="58" y="186" text-anchor="middle" class="s-ink2">North Crews</text>
+      <circle cx="92" cy="110" r="9" class="s-teal"/><text x="92" y="114" text-anchor="middle" fill="#fff" font-size="9">me</text>
+      <g class="s-ink-st" stroke-width="1.2"><line x1="106" y1="70" x2="58" y2="104"/><line x1="106" y1="70" x2="154" y2="104"/><line x1="58" y1="134" x2="58" y2="166"/></g>
+
+      <!-- Panel 2: BU -->
+      <text x="310" y="24" text-anchor="middle" class="s-ink" font-size="13" font-weight="800">Business Unit (Local)</text>
+      <rect x="260" y="40" width="100" height="30" rx="7" class="s-sunk"/><text x="310" y="60" text-anchor="middle" class="s-ink2">Contoso (root)</text>
+      <rect x="218" y="104" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="262" y="124" text-anchor="middle" class="s-teal">North</text>
+      <rect x="314" y="104" width="88" height="30" rx="7" class="s-sunk"/><text x="358" y="124" text-anchor="middle" class="s-ink2">South</text>
+      <rect x="218" y="166" width="88" height="30" rx="7" class="s-sunk"/><text x="262" y="186" text-anchor="middle" class="s-ink2">North Crews</text>
+      <g class="s-ink-st" stroke-width="1.2"><line x1="310" y1="70" x2="262" y2="104"/><line x1="310" y1="70" x2="358" y2="104"/><line x1="262" y1="134" x2="262" y2="166"/></g>
+
+      <!-- Panel 3: Parent:Child -->
+      <text x="514" y="24" text-anchor="middle" class="s-ink" font-size="13" font-weight="800">Parent: Child BUs (Deep)</text>
+      <rect x="464" y="40" width="100" height="30" rx="7" class="s-sunk"/><text x="514" y="60" text-anchor="middle" class="s-ink2">Contoso (root)</text>
+      <rect x="422" y="104" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="466" y="124" text-anchor="middle" class="s-teal">North</text>
+      <rect x="518" y="104" width="88" height="30" rx="7" class="s-sunk"/><text x="562" y="124" text-anchor="middle" class="s-ink2">South</text>
+      <rect x="422" y="166" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="466" y="186" text-anchor="middle" class="s-teal">North Crews</text>
+      <g class="s-ink-st" stroke-width="1.2"><line x1="514" y1="70" x2="466" y2="104"/><line x1="514" y1="70" x2="562" y2="104"/><line x1="466" y1="134" x2="466" y2="166"/></g>
+
+      <!-- Panel 4: Org -->
+      <text x="718" y="24" text-anchor="middle" class="s-ink" font-size="13" font-weight="800">Organization (Global)</text>
+      <rect x="668" y="40" width="100" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="718" y="60" text-anchor="middle" class="s-teal">Contoso (root)</text>
+      <rect x="626" y="104" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="670" y="124" text-anchor="middle" class="s-teal">North</text>
+      <rect x="722" y="104" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="766" y="124" text-anchor="middle" class="s-teal">South</text>
+      <rect x="626" y="166" width="88" height="30" rx="7" class="s-teal-soft s-teal-st" stroke-width="2"/><text x="670" y="186" text-anchor="middle" class="s-teal">North Crews</text>
+      <g class="s-ink-st" stroke-width="1.2"><line x1="718" y1="70" x2="670" y2="104"/><line x1="718" y1="70" x2="766" y2="104"/><line x1="670" y1="134" x2="670" y2="166"/></g>
+    </g>
+    <g font-size="12" class="s-ink2">
+      <text x="106" y="226" text-anchor="middle">Rows I own, rows shared</text><text x="106" y="242" text-anchor="middle">with me, rows my teams own</text>
+      <text x="310" y="226" text-anchor="middle">Every row owned in</text><text x="310" y="242" text-anchor="middle">my business unit</text>
+      <text x="514" y="226" text-anchor="middle">My BU and every</text><text x="514" y="242" text-anchor="middle">BU beneath it</text>
+      <text x="718" y="226" text-anchor="middle">Every row in the</text><text x="718" y="242" text-anchor="middle">environment</text>
+    </g>
+    <text x="410" y="276" text-anchor="middle" class="s-ink3" font-size="12">"me" = a user (or team) whose business unit is North. Highlighted = rows in scope. Organization-owned tables only allow None or Organization.</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.2 · The four access levels.</b> Access level is always relative to the <i>owner's</i> business unit, so the ownership design (user, team or organization owned) decides how useful each level is.</figcaption>
+</figure>
+
+<h3>The AWOM role matrix</h3>
+<p>Now let's make it concrete for our four people. Each persona you have met in this course gets exactly one role. Four roles, each built as a <b>copy of Basic User</b> (or of the slimmer <i>App Opener</i> role when you want strict least privilege) and stored in <code>ContosoAWOM_Core</code>. The full privilege list is in <a href="../code/security/awom-role-matrix.csv">code/security/awom-role-matrix.csv</a>.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Table</th><th>AWOM Field Technician<br><small>Priya</small></th><th>AWOM Planner<br><small>Marcus</small></th><th>AWOM Approver<br><small>Elena</small></th><th>AWOM Administrator<br><small>Sam</small></th></tr>
+<tr><td><code>cu_location</code></td><td>Read: Org</td><td>Read, Append: Org</td><td>Read: Org</td><td>All: Org</td></tr>
+<tr><td><code>cu_asset</code></td><td>Read/Write: BU</td><td>Create: BU · Read: Parent:Child · Assign: BU</td><td>Read: Parent:Child</td><td>All: Org</td></tr>
+<tr><td><code>cu_workorder</code></td><td>Create/Write: User · Read: BU</td><td>Create/Write/Assign/Share: BU · Read: Parent:Child</td><td>Read/Write: Parent:Child</td><td>All: Org</td></tr>
+<tr><td><code>cu_inspection</code></td><td>Create/Write/Delete: User · Read: BU</td><td>Read: Parent:Child</td><td>Read: Parent:Child</td><td>All: Org</td></tr>
+<tr><td><code>cu_integrationlog</code> (org-owned)</td><td>Create: Org</td><td>Create, Read: Org</td><td>Create: Org</td><td>All: Org</td></tr>
+<tr><td>Column <code>cu_estimatedcost</code></td><td>Hidden</td><td>Read/Create/Update</td><td>Read only</td><td>Read/Create/Update</td></tr>
+</table></div>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>admin.powerplatform.microsoft.com · Contoso-AWOM-Dev · Security roles · AWOM Field Technician</span></div>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Security role editor mockup">
+    <rect x="0" y="0" width="820" height="330" class="s-bg"/>
+    <rect x="0" y="0" width="820" height="44" class="s-soft"/>
+    <text x="18" y="28" class="s-ink" font-size="14" font-weight="700">AWOM Field Technician</text>
+    <text x="210" y="28" class="s-ink3" font-size="12">Business unit: Contoso Utilities</text>
+    <rect x="610" y="10" width="92" height="26" rx="5" class="s-brand"/><text x="656" y="28" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Save</text>
+    <rect x="710" y="10" width="96" height="26" rx="5" class="s-sunk"/><text x="758" y="28" text-anchor="middle" class="s-ink2" font-size="12">Settings</text>
+    <!-- tabs -->
+    <text x="18" y="70" class="s-brand" font-size="12.5" font-weight="700">Tables</text>
+    <line x1="18" y1="76" x2="62" y2="76" class="s-brand-st" stroke-width="2"/>
+    <text x="84" y="70" class="s-ink3" font-size="12.5">Miscellaneous privileges</text>
+    <text x="260" y="70" class="s-ink3" font-size="12.5">Privacy-related privileges</text>
+    <rect x="560" y="56" width="244" height="24" rx="5" class="s-sunk"/><text x="572" y="72" class="s-ink3" font-size="11.5">Show only assigned tables  ☑</text>
+    <!-- header -->
+    <rect x="12" y="90" width="796" height="28" class="s-sunk"/>
+    <g font-size="11.5" font-weight="700" class="s-ink2">
+      <text x="22" y="108">Table</text><text x="190" y="108">Create</text><text x="268" y="108">Read</text><text x="346" y="108">Write</text><text x="424" y="108">Delete</text><text x="502" y="108">Append</text><text x="580" y="108">Append to</text><text x="664" y="108">Assign</text><text x="738" y="108">Share</text>
+    </g>
+    <g font-size="11.5">
+      <text x="22" y="144" class="s-ink">Asset</text>
+      <text x="190" y="144" class="s-ink3">None</text><text x="268" y="144" class="s-teal" font-weight="700">Bus. Unit</text>
+      <text x="22" y="176" class="s-ink">Inspection</text>
+      <text x="190" y="176" class="s-brand" font-weight="700">User</text><text x="268" y="176" class="s-teal" font-weight="700">Bus. Unit</text><text x="346" y="176" class="s-brand" font-weight="700">User</text><text x="424" y="176" class="s-brand" font-weight="700">User</text><text x="502" y="176" class="s-brand" font-weight="700">User</text><text x="580" y="176" class="s-brand" font-weight="700">User</text><text x="664" y="176" class="s-ink3">None</text><text x="738" y="176" class="s-ink3">None</text>
+      <text x="22" y="208" class="s-ink">Integration Log</text>
+      <text x="190" y="208" class="s-amber" font-weight="700">Organization</text><text x="268" y="208" class="s-ink3">None</text><text x="346" y="208" class="s-ink3">None</text><text x="424" y="208" class="s-ink3">None</text>
+      <text x="22" y="240" class="s-ink">Location</text>
+      <text x="190" y="240" class="s-ink3">None</text><text x="268" y="240" class="s-amber" font-weight="700">Organization</text><text x="580" y="240" class="s-amber" font-weight="700">Organization</text>
+      <text x="22" y="272" class="s-ink">Work Order</text>
+      <text x="190" y="272" class="s-brand" font-weight="700">User</text><text x="268" y="272" class="s-teal" font-weight="700">Bus. Unit</text><text x="346" y="272" class="s-brand" font-weight="700">User</text><text x="424" y="272" class="s-ink3">None</text><text x="502" y="272" class="s-brand" font-weight="700">User</text><text x="580" y="272" class="s-brand" font-weight="700">User</text><text x="664" y="272" class="s-ink3">None</text><text x="738" y="272" class="s-ink3">None</text>
+    </g>
+    <!-- asset row remaining -->
+    <g font-size="11.5">
+      <text x="346" y="144" class="s-teal" font-weight="700">Bus. Unit</text><text x="424" y="144" class="s-ink3">None</text><text x="502" y="144" class="s-teal" font-weight="700">Bus. Unit</text><text x="580" y="144" class="s-teal" font-weight="700">Bus. Unit</text><text x="664" y="144" class="s-ink3">None</text><text x="738" y="144" class="s-ink3">None</text>
+    </g>
+    <g class="s-line" stroke-width="1"><line x1="12" y1="154" x2="808" y2="154"/><line x1="12" y1="186" x2="808" y2="186"/><line x1="12" y1="218" x2="808" y2="218"/><line x1="12" y1="250" x2="808" y2="250"/><line x1="12" y1="282" x2="808" y2="282"/></g>
+    <text x="22" y="312" class="s-ink3" font-size="11.5">Settings → Member's privilege inheritance: Direct User (Basic) access level and Team privileges</text>
+  </svg>
+  <figcaption>Mockup of the modern security role editor. Each cell is a drop-down of access levels. Use <span class="ui">Show only assigned tables</span> to review a role quickly, and the role <span class="ui">Settings</span> to control how team members inherit privileges.</figcaption>
+</figure>
+
+<div class="callout definition"><div class="label">Definition · Member's privilege inheritance</div>
+<p>A role setting that matters when you assign roles to <b>teams</b>. <i>Team privileges only</i>: User-level privileges apply only to rows the team owns. <i>Direct User (Basic) access level and Team privileges</i>: members also get User-level access to rows they own personally. Field technicians own the work orders they create, so the AWOM Field Technician role uses the second option.</p></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>If you know IBM Maximo, a Dataverse security role is like a Maximo security group's application authorisations, and the access level plays the part of site/organisation restrictions. The difference: in Dataverse the restriction is driven by <b>who owns the row</b>, not by a site column on the row.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">08.3</span>Business units, modern BU and teams</h2>
+<p>Roles tell Dataverse <em>what</em> someone may do. Business units and teams tell it <em>whose</em> rows they may do it to, and that is where Priya's message comes from. First, the most common misunderstanding I see: business units (BUs) are security boundaries, not an org chart. Create a BU only when a group of users must <i>not</i> see another group's data by default. Contoso needs exactly that: North technicians see North assets, South technicians see South assets, planners and approvers see both.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Contoso business units and teams">
+    <defs><marker id="a8b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- Entra groups column -->
+    <text x="20" y="24" class="s-ink3" font-size="11.5" font-weight="700" letter-spacing="1.2">MICROSOFT ENTRA ID</text>
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="36" width="150" height="34" rx="8" class="s-blue-soft"/><text x="95" y="58" text-anchor="middle" class="s-blue">sg-awom-planners</text>
+      <rect x="20" y="78" width="150" height="34" rx="8" class="s-blue-soft"/><text x="95" y="100" text-anchor="middle" class="s-blue">sg-awom-approvers</text>
+      <rect x="20" y="120" width="150" height="34" rx="8" class="s-blue-soft"/><text x="95" y="142" text-anchor="middle" class="s-blue">sg-awom-admins</text>
+      <rect x="20" y="226" width="150" height="34" rx="8" class="s-blue-soft"/><text x="95" y="248" text-anchor="middle" class="s-blue">sg-awom-north</text>
+      <rect x="20" y="290" width="150" height="34" rx="8" class="s-blue-soft"/><text x="95" y="312" text-anchor="middle" class="s-blue">sg-awom-south</text>
+    </g>
+    <!-- Root BU -->
+    <rect x="220" y="20" width="580" height="150" rx="12" class="s-soft s-line" stroke-width="1"/>
+    <text x="236" y="42" class="s-ink" font-size="13" font-weight="800">BU · Contoso Utilities (root)</text>
+    <g font-size="12">
+      <rect x="236" y="54" width="200" height="30" rx="7" class="s-teal-soft"/><text x="246" y="74" class="s-teal" font-weight="700">Team · AWOM Planners</text>
+      <rect x="236" y="92" width="200" height="30" rx="7" class="s-teal-soft"/><text x="246" y="112" class="s-teal" font-weight="700">Team · AWOM Approvers</text>
+      <rect x="236" y="130" width="200" height="30" rx="7" class="s-teal-soft"/><text x="246" y="150" class="s-teal" font-weight="700">Team · AWOM Admins</text>
+      <text x="456" y="74" class="s-ink2">→ role AWOM Planner (Read: Parent:Child)</text>
+      <text x="456" y="112" class="s-ink2">→ role AWOM Approver (Read/Write: Parent:Child)</text>
+      <text x="456" y="150" class="s-ink2">→ role AWOM Administrator (Org)</text>
+    </g>
+    <!-- North BU -->
+    <rect x="220" y="196" width="282" height="150" rx="12" class="s-brand-soft"/>
+    <text x="236" y="218" class="s-brand" font-size="13" font-weight="800">BU · North Region</text>
+    <g font-size="12">
+      <rect x="236" y="230" width="250" height="30" rx="7" class="s-teal-soft"/><text x="246" y="250" class="s-teal" font-weight="700">Owner team · AWOM North</text>
+      <text x="236" y="282" class="s-ink2">role AWOM Field Technician</text>
+      <text x="236" y="302" class="s-ink2">owns North assets (cu_asset)</text>
+      <text x="236" y="322" class="s-ink2">Priya: member via sg-awom-north</text>
+    </g>
+    <!-- South BU -->
+    <rect x="518" y="196" width="282" height="150" rx="12" class="s-brand-soft"/>
+    <text x="534" y="218" class="s-brand" font-size="13" font-weight="800">BU · South Region</text>
+    <g font-size="12">
+      <rect x="534" y="230" width="250" height="30" rx="7" class="s-teal-soft"/><text x="544" y="250" class="s-teal" font-weight="700">Owner team · AWOM South</text>
+      <text x="534" y="282" class="s-ink2">role AWOM Field Technician</text>
+      <text x="534" y="302" class="s-ink2">owns South assets (cu_asset)</text>
+      <text x="534" y="322" class="s-ink2">South technicians via sg-awom-south</text>
+    </g>
+    <g class="s-ink-st" stroke-width="1.5" fill="none">
+      <path d="M170 53 L234 69" marker-end="url(#a8b)"/>
+      <path d="M170 95 L234 107" marker-end="url(#a8b)"/>
+      <path d="M170 137 L234 145" marker-end="url(#a8b)"/>
+      <path d="M170 243 L234 245" marker-end="url(#a8b)"/>
+      <path d="M170 307 L200 307 L200 353 L510 353 L510 245 L532 245" marker-end="url(#a8b)"/>
+      <line x1="510" y1="170" x2="360" y2="196" stroke-dasharray="4 4"/><line x1="510" y1="170" x2="660" y2="196" stroke-dasharray="4 4"/>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.3 · Contoso business units and Entra ID group teams.</b> Membership is managed in Entra ID; Dataverse syncs it at sign-in. Regional owner teams own the assets, so a Business Unit read level on the technician role shows each technician their own region only.</figcaption>
+</figure>
+
+<h3>Modern business units (matrix data access)</h3>
+<p>Classic Dataverse tied every security role to the user's own BU. In large organisations that forced either many duplicate BUs or over-broad Organization access. With <b>record ownership across business units</b> turned on (admin center → Environment → Settings → Product → Features; verify the exact label on Learn), you can:</p>
+<ul>
+  <li>Assign a user roles <b>from other business units</b> (Marcus: Planner in North <i>and</i> in South, without Parent:Child on the root).</li>
+  <li>Set the <b>Owning Business Unit</b> of a row independently of the owner, so a user in the root BU can own a row that belongs to North.</li>
+  <li>Model matrix organisations (region × discipline) without inventing a BU for every combination.</li>
+</ul>
+<div class="callout tip"><div class="label">Tip · keep the BU tree flat</div><p>Every BU you add multiplies teams, role copies and support effort. Two or three levels is normal. If you need a deep tree for reporting, that is an org-chart attribute, not a security boundary.</p></div>
+
+<h3>Owner teams vs access teams vs Entra ID group teams</h3>
+<p>Teams are where joiners, movers and leavers either become an IT routine or a Dataverse admin chore. There are three kinds, and choosing the right one is what answers Priya:</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Owner team</th><th>Access team</th><th>Entra ID group team</th></tr>
+<tr><td>Can own rows</td><td>Yes</td><td>No</td><td>Yes (owner type) / No (access type)</td></tr>
+<tr><td>Has security roles</td><td>Yes</td><td>No (rights come from the access team template)</td><td>Yes (owner type)</td></tr>
+<tr><td>Membership managed in</td><td>Dataverse</td><td>Dataverse, per record (sub-grid on the form)</td><td>Entra ID security or Microsoft 365 group</td></tr>
+<tr><td>Typical use</td><td>Regional crews owning assets</td><td>"Everyone working on <i>this</i> WO" (ad-hoc, per row)</td><td>Joiner/mover/leaver handled by IT, roles at scale</td></tr>
+<tr><td>Scale notes</td><td>Fine</td><td>System-managed team per row; templates per table are limited</td><td>Best choice for enterprise; no manual member admin</td></tr>
+</table></div>
+<p>Contoso uses Entra ID group teams for all five teams. So here is the answer to Priya's message: when she moves from North to South, IT moves her between <code>sg-awom-north</code> and <code>sg-awom-south</code>, and her access changes at next sign-in. No Dataverse admin task. In her case, the move had been agreed by email but nobody had changed the group yet, which is a process fix, not a platform fix.</p>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">08.4</span>Sharing, hierarchy and column security</h2>
+<p>Roles and BUs set the default. But real organisations are full of exceptions: the auditor who needs one record, the manager who wants to see their crew's work, and the column that only some people may read. That last one is Sam's second message, the maker who could see every estimated cost. Three features handle exceptions and sensitive data.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="How Dataverse decides row and column access">
+    <defs><marker id="a8c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="10" y="30" width="120" height="56" rx="10" class="s-sunk"/><text x="70" y="54" text-anchor="middle" class="s-ink" font-weight="700">Request</text><text x="70" y="72" text-anchor="middle" class="s-ink2">Read WO-000123</text>
+
+      <rect x="160" y="30" width="140" height="56" rx="10" class="s-teal-soft"/><text x="230" y="54" text-anchor="middle" class="s-teal" font-weight="700">Role privilege?</text><text x="230" y="72" text-anchor="middle" class="s-ink2">any Read on cu_workorder</text>
+
+      <rect x="330" y="30" width="140" height="56" rx="10" class="s-teal-soft"/><text x="400" y="54" text-anchor="middle" class="s-teal" font-weight="700">In level scope?</text><text x="400" y="72" text-anchor="middle" class="s-ink2">owner / BU / tree / org</text>
+
+      <rect x="500" y="30" width="140" height="56" rx="10" class="s-sunk"/><text x="570" y="54" text-anchor="middle" class="s-ink" font-weight="700">Shared / team?</text><text x="570" y="72" text-anchor="middle" class="s-ink2">POA, access team</text>
+
+      <rect x="670" y="30" width="140" height="56" rx="10" class="s-sunk"/><text x="740" y="54" text-anchor="middle" class="s-ink" font-weight="700">Hierarchy?</text><text x="740" y="72" text-anchor="middle" class="s-ink2">manager / position</text>
+
+      <path d="M130 58 L158 58" class="s-ink-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <path d="M300 58 L328 58" class="s-ink-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <path d="M470 58 L498 58" class="s-ink-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <path d="M640 58 L668 58" class="s-ink-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <text x="482" y="22" class="s-ink3" font-size="11">no →</text>
+      <text x="652" y="22" class="s-ink3" font-size="11">no →</text>
+
+      <!-- no privilege -> deny -->
+      <path d="M230 86 L230 150" class="s-red-st" stroke-width="2" marker-end="url(#a8c)"/><text x="238" y="124" class="s-red" font-size="11">no</text>
+      <rect x="160" y="152" width="140" height="44" rx="10" class="s-red-soft"/><text x="230" y="179" text-anchor="middle" class="s-red" font-weight="700">Denied</text>
+      <path d="M740 86 L740 150" class="s-red-st" stroke-width="2" marker-end="url(#a8c)"/><text x="748" y="124" class="s-red" font-size="11">no</text>
+      <rect x="670" y="152" width="140" height="44" rx="10" class="s-red-soft"/><text x="740" y="179" text-anchor="middle" class="s-red" font-weight="700">Denied</text>
+
+      <!-- yes -> row visible -->
+      <path d="M400 86 L400 150" class="s-teal-st" stroke-width="2" marker-end="url(#a8c)"/><text x="408" y="124" class="s-teal" font-size="11">yes</text>
+      <path d="M570 86 L470 150" class="s-teal-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <path d="M720 86 L480 160" class="s-teal-st" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a8c)"/>
+      <rect x="330" y="152" width="160" height="44" rx="10" class="s-teal"/><text x="410" y="179" text-anchor="middle" fill="#fff" font-weight="700">Row visible</text>
+
+      <path d="M410 196 L410 230" class="s-ink-st" stroke-width="2" marker-end="url(#a8c)"/>
+      <rect x="250" y="232" width="320" height="56" rx="10" class="s-red-soft"/><text x="410" y="256" text-anchor="middle" class="s-red" font-weight="700">Column security filter</text><text x="410" y="274" text-anchor="middle" class="s-ink2">cu_estimatedcost returned as empty if no profile grants Read</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.4 · How Dataverse decides access.</b> A privilege is required first. Then the row must fall inside the access-level scope, or be reached by sharing, team membership or hierarchy. Column security is applied last, on the columns of a row you can already see.</figcaption>
+</figure>
+
+<h3>Record sharing</h3>
+<p>Sharing grants a user or team specific rights (Read, Write, Append, Assign, Share, Delete) on one row. It is stored in the PrincipalObjectAccess (POA) table. Relationship behaviour can cascade a share from parent to children.</p>
+<div class="callout trap"><div class="label">Common trap</div><p>Using sharing as the main security model ("a flow shares every WO with three people"). POA grows to millions of rows, queries slow down, and nobody can explain who sees what. If you share systematically, your ownership or team design is wrong. Use sharing for genuine exceptions only.</p></div>
+
+<h3>Hierarchy security</h3>
+<p>Hierarchy security gives managers access to their reports' data without widening roles. Two models: <b>manager hierarchy</b> (uses the user's <i>Manager</i> field, within BU rules) and <b>position hierarchy</b> (a Position table, works across BUs). A manager gets Read, Write, Append and Append To on rows their direct reports can access, and read-only access deeper down, up to a configured depth. It is enabled in admin center → Settings → Users + permissions → Hierarchy security, where you can also exclude tables.</p>
+<p>Contoso considered it for Elena (Ops Manager) and chose the Approver role with Parent:Child read instead: approvals are a role, not a reporting line.</p>
+
+<h3>Column security profiles</h3>
+<p>Here is how Contoso locks the drawer that holds the cost. You may have done something similar with field-level security in Oracle Fusion or with Maximo's restricted attributes; the difference here is that the server enforces it for every client, including the Web API. Four steps:</p>
+<ol>
+  <li>Enable column security on the column: table <code>cu_workorder</code> → column <code>cu_estimatedcost</code> → <span class="ui">Advanced options</span> → <span class="ui">Enable column security</span>.</li>
+  <li>Create a column security profile in the solution (<span class="ui">New</span> → <span class="ui">Security</span> → <span class="ui">Column security profile</span>) or in admin center → Users + permissions → Column security profiles: <b>AWOM Cost Visibility</b>.</li>
+  <li>Set the column permission: Read / Create / Update = Allowed or Not allowed.</li>
+  <li>Add teams (or users) to the profile: AWOM Planners, AWOM Admins (full), AWOM Approvers (via a read-only profile).</li>
+</ol>
+<p>Column security is enforced by the server, for every client: model-driven forms show a lock icon and an empty value, canvas apps receive blank, and the Web API returns no value. System Administrators always see secured columns. Newer releases also add <b>masking</b> options for secured columns (show a masked value instead of empty); check Learn for availability in your region.</p>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600 (now AB-400 / AB-100)</div>
+<p>"Users must see the work order but not the cost" → column security profile. "Users must see only their region" → BU + access level (+ owner teams). "One external auditor must see one record" → share. "Managers see their team's records" → hierarchy security. Learn to map wording to the layer.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">08.5</span>App sharing vs data security, and application users</h2>
+<p>Now let me save your support team a lot of tickets. Sharing an app is not the same as granting data access. If you have supported a new Dataverse estate, you have seen this ticket more than any other: "I can open the app but it's empty."</p>
+
+<div class="table-wrap"><table>
+<tr><th></th><th>Canvas app</th><th>Model-driven app</th></tr>
+<tr><td>How users get the app</td><td>Share with users or Entra security groups (Edit or Use permission)</td><td>App is associated with security roles; users with one of those roles see it (or share the app, which assigns roles)</td></tr>
+<tr><td>How users get data</td><td>Dataverse security role (the share pane can assign roles for Dataverse tables). Connector data uses each user's own connection</td><td>Same Dataverse security role</td></tr>
+<tr><td>What fails if you forget the role</td><td>App opens, galleries empty or "You don't have permissions" errors</td><td>App not in the list, or forms show access errors</td></tr>
+<tr><td>Managed Environment control</td><td>Sharing limits (no security groups, max N individuals)</td><td>Role-based, governed by role assignment</td></tr>
+</table></div>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>Teach your support team this one sentence: "<b>The app is the door, the role is the key.</b>" When a user says "the app is empty", check the role and BU before you debug the app.</p></div>
+
+<h3>Application users (service principals)</h3>
+<p>People are only half of AWOM's users. Dev's Azure Function, the Maximo sync and the ALM pipeline from Module 07 all talk to Dataverse too, and you already know my rule: integrations must never run as a person. An <b>application user</b> is a Dataverse user backed by a Microsoft Entra ID app registration. It authenticates with client credentials (secret, certificate or federated credential), does not need a user licence, cannot sign in interactively, and is granted security roles like any user.</p>
+<ol>
+  <li>Register an app in Entra ID (<code>app-contoso-awom-func</code>), add a certificate or secret (store it in <code>kv-contoso-awom-dev</code>).</li>
+  <li>Admin center → Environments → Contoso-AWOM-Dev → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Application users</span> → <span class="ui">New app user</span>. Pick the app, BU and a <b>least-privilege</b> custom role (for example <i>AWOM Integration</i>: Create on <code>cu_integrationlog</code>, Write on <code>cu_workorder</code>).</li>
+  <li>Use it from the Azure Function (<code>ServiceClient</code> / Web API), the ALM pipeline service connection and the Dataverse connector's service-principal connection type.</li>
+</ol>
+<p>Prefer a <b>managed identity</b> or federated credential where the calling service supports it (Azure Functions, GitHub Actions workload identity federation), so no secret exists to leak or expire. Dataverse plug-ins can also use a managed identity to call Azure resources; check Learn for the current configuration steps.</p>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">08.6</span>Data loss prevention (data policies)</h2>
+<p>Now for Sam's third message: inspection photos flowing to a personal cloud account. Notice that no row-level security was broken. The maker was allowed to read those inspections. The problem is where the data <em>went</em>. That is a different layer altogether, and it is the one that keeps CISOs awake.</p>
+<p>Here is how it works. A <b>data policy</b> (DLP policy) classifies connectors into groups. An app, flow or agent may use connectors from <b>one</b> group only. It cannot mix Business and Non-business connectors, and it cannot use Blocked connectors at all. DLP is about <i>data movement between services</i>, not about which users can see rows.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 380" role="img" aria-label="DLP connector groups and example flows">
+    <g font-size="12">
+      <rect x="20" y="16" width="250" height="210" rx="12" class="s-teal-soft"/>
+      <text x="36" y="40" class="s-teal" font-size="14" font-weight="800">Business</text>
+      <text x="36" y="66" class="s-ink2">Microsoft Dataverse</text><text x="36" y="86" class="s-ink2">Office 365 Outlook</text><text x="36" y="106" class="s-ink2">Microsoft Teams</text><text x="36" y="126" class="s-ink2">Approvals</text><text x="36" y="146" class="s-ink2">SharePoint</text><text x="36" y="166" class="s-ink2">Office 365 Users</text><text x="36" y="186" class="s-ink2" font-weight="700">Contoso Asset Risk API</text>
+      <text x="36" y="212" class="s-ink3" font-size="11">company data may flow freely here</text>
+
+      <rect x="285" y="16" width="250" height="210" rx="12" class="s-sunk"/>
+      <text x="301" y="40" class="s-ink" font-size="14" font-weight="800">Non-business (default)</text>
+      <text x="301" y="66" class="s-ink2">Every other connector</text><text x="301" y="86" class="s-ink2">incl. new connectors</text><text x="301" y="106" class="s-ink2">e.g. MSN Weather, RSS,</text><text x="301" y="126" class="s-ink2">HTTP (with endpoint filter)</text>
+      <text x="301" y="212" class="s-ink3" font-size="11">cannot be combined with Business</text>
+
+      <rect x="550" y="16" width="250" height="210" rx="12" class="s-red-soft"/>
+      <text x="566" y="40" class="s-red" font-size="14" font-weight="800">Blocked</text>
+      <text x="566" y="66" class="s-ink2">X (Twitter), Facebook,</text><text x="566" y="86" class="s-ink2">Instagram, Dropbox, Gmail</text><text x="566" y="106" class="s-ink2">custom connectors not on</text><text x="566" y="126" class="s-ink2">an approved host pattern</text>
+      <text x="566" y="212" class="s-ink3" font-size="11">cannot be used at all</text>
+    </g>
+    <g font-size="12.5">
+      <rect x="20" y="248" width="780" height="36" rx="8" class="s-bg s-line" stroke-width="1"/>
+      <text x="34" y="271" class="s-ink" font-weight="700">WO | Approval on Submit</text><text x="230" y="271" class="s-ink2">Dataverse + Outlook + Approvals + Teams</text>
+      <rect x="680" y="254" width="108" height="24" rx="12" class="s-teal"/><text x="734" y="271" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">Allowed</text>
+
+      <rect x="20" y="292" width="780" height="36" rx="8" class="s-bg s-line" stroke-width="1"/>
+      <text x="34" y="315" class="s-ink" font-weight="700">Copy WO to RSS digest</text><text x="230" y="315" class="s-ink2">Dataverse (Business) + RSS (Non-business)</text>
+      <rect x="680" y="298" width="108" height="24" rx="12" class="s-amber"/><text x="734" y="315" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">Mixed: blocked</text>
+
+      <rect x="20" y="336" width="780" height="36" rx="8" class="s-bg s-line" stroke-width="1"/>
+      <text x="34" y="359" class="s-ink" font-weight="700">Post outage to X</text><text x="230" y="359" class="s-ink2">Dataverse + X (Blocked)</text>
+      <rect x="680" y="342" width="108" height="24" rx="12" class="s-red"/><text x="734" y="359" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">Blocked</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.5 · The "Contoso Baseline" data policy and its effect.</b> The rule is per app/flow/agent: all connectors it uses must sit in the same group, and none may be Blocked. Spec: <a href="../code/security/dlp-contoso-baseline.json">code/security/dlp-contoso-baseline.json</a>.</figcaption>
+</figure>
+
+<h3>Tenant vs environment policies</h3>
+<p>Under "Contoso Baseline" that flow could never have saved: consumer storage connectors are Blocked. The developer environment it lived in had been created before the policy covered every environment. Policies come in two scopes, and Contoso uses both:</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Tenant-level policy</th><th>Environment-level policy</th></tr>
+<tr><td>Who creates it</td><td>Power Platform administrator (tenant)</td><td>Environment admin (or tenant admin)</td></tr>
+<tr><td>Scope</td><td>All environments, all except listed, or only listed</td><td>One environment</td></tr>
+<tr><td>Custom connectors</td><td>Classified by <b>host URL pattern</b> (ordered rules, last rule <code>*</code>)</td><td>Listed by name, like any connector</td></tr>
+<tr><td>Contoso use</td><td>"Contoso Baseline" on all environments</td><td>"Contoso AWOM Prod Strict" on Contoso-AWOM-Prod</td></tr>
+</table></div>
+<p>When several policies apply to an environment, they are <b>combined and the most restrictive outcome wins</b>. A connector Blocked by any applicable policy is blocked. Two connectors are allowed together only if every policy puts them in the same group.</p>
+
+<h3>Fine-grained controls</h3>
+<p>Business versus Non-business is a blunt instrument. These controls let you be precise:</p>
+<ul>
+  <li><b>Default group for new connectors.</b> Non-business by default. Strict tenants set it to Blocked so every new Microsoft or third-party connector needs a CoE review.</li>
+  <li><b>Unblockable connectors.</b> Some core Microsoft connectors (for example Dataverse, Approvals, Office 365 Outlook, SharePoint, Teams) cannot be Blocked; they can only be Business or Non-business. Check the current list on Learn.</li>
+  <li><b>Connector action control.</b> Allow a connector but block specific actions (for example SharePoint <i>Delete item</i>, Outlook <i>Delete email</i>), and decide whether new actions are allowed by default.</li>
+  <li><b>Endpoint filtering.</b> For connectors such as HTTP, HTTP with Microsoft Entra ID, SQL Server, Azure Blob Storage, SMTP and Dataverse, allow or deny specific endpoints with ordered rules (allow <code>https://func-contoso-awom-*.azurewebsites.net</code>, deny <code>*</code>). The Dataverse rule stops a flow in Dev from writing into Prod.</li>
+  <li><b>HTTP connectors.</b> HTTP, HTTP Webhook and <i>When an HTTP request is received</i> are classifiable. Treat HTTP as "unvetted custom connector": Non-business or Blocked, with endpoint filtering, and push makers towards a reviewed custom connector instead.</li>
+  <li><b>Custom connector patterns.</b> In tenant policies, classify custom connectors by host: the approved Azure Function host is Business, everything else Blocked.</li>
+  <li><b>Beyond DLP.</b> Tenant isolation (cross-tenant connector restrictions) stops connections to other Entra tenants. Copilot Studio agents also respect data policies, and agent-specific controls (publishing channels, authentication, skills, knowledge sources) are moving to dedicated agent settings in the admin center.</li>
+</ul>
+
+<h3>Next generation: advanced connector policies (ACP)</h3>
+<p>This area is moving, so let me show you where it is heading. Microsoft has introduced <b>advanced connector policies</b> as the successor model for certified connectors. Instead of Business / Non-business / Blocked groups, ACP is a strict <b>allow-list</b>: every connector and action is blocked unless explicitly allowed, and new connectors are blocked automatically. ACP is configured per environment (admin center → <span class="ui">Security</span> → <span class="ui">Data and privacy</span> → <span class="ui">Advanced connector policies</span>) or at scale as a rule on an <b>environment group</b>.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Classic data policies</th><th>Advanced connector policies</th></tr>
+<tr><td>Model</td><td>Groups: Business, Non-business, Blocked; default group for new connectors</td><td>Allow-list, default deny; no data groups</td></tr>
+<tr><td>Scope</td><td>Tenant or environment</td><td>Environment or environment group</td></tr>
+<tr><td>Custom and HTTP connectors</td><td>Yes (host URL patterns, endpoint filtering)</td><td>Not yet: keep classic data policies for these</td></tr>
+<tr><td>Non-blockable connectors</td><td>Cannot be blocked</td><td>Can be blocked on Managed Environments</td></tr>
+<tr><td>Actions, triggers, MCP servers</td><td>Action control</td><td>Action and trigger level (including internal actions); block whole MCP servers</td></tr>
+<tr><td>Working together</td><td colspan="2"><b>Mixed mode</b> (default): both are evaluated and the most restrictive result wins. <b>ACP-only mode</b>: classic policies are ignored for that scope. Check Learn for the current GA status per workload.</td></tr>
+</table></div>
+<div class="callout tip"><div class="label">Contoso decision · ADR-0009</div><p>Keep "Contoso Baseline" (classic) as the tenant-wide floor: it governs the custom connector, HTTP endpoint filtering and data groups that ACP does not cover yet. Add an ACP allow-list on the <i>AWOM</i> environment group (Test, UAT, Prod) in <b>mixed mode</b>, allowing only Dataverse, Outlook, Teams, Approvals and Office 365 Users. Re-evaluate ACP-only mode when custom connector support arrives.</p></div>
+
+<h3>DLP impact on existing apps and flows</h3>
+<p>So Sam tightens the policy. Before clicking Save, though, there is something every admin must understand, because it is how a security fix turns into a production outage. DLP is enforced at design time (maker cannot save a violating flow) and on existing assets in the background. When a new or changed policy is saved, it cascades to every environment; each app, flow and agent is re-evaluated, and violators are put in a <b>suspended</b> (quarantine) state so they cannot run. If a whole connector is blocked, its connections are disabled and running resources that use them fail. Owners are notified. Nothing is deleted, but production stops. Enforcement is usually complete within an hour and can take up to 24 hours in very large tenants, so do not expect an instant effect, and do not assume a quiet first hour means "no impact".</p>
+
+<div class="callout trap"><div class="label">Common trap</div><p>Changing the tenant policy on a Friday afternoon. Always run an <b>impact analysis</b> first: list every flow and app that uses the connectors you are moving (admin center <b>Inventory</b>, or admin PowerShell / the Power Platform API), notify owners, then apply out of hours. Record the change in the CAB log.</p></div>
+
+<div class="callout plain"><div class="label">In plain words · if you know Nintex</div><p>DLP is the platform-wide version of "which actions and connections are allowed in this workflow designer". The difference is that Power Platform applies it to every app, flow and agent in the environment at once, including ones built before the policy existed.</p></div>
+
+<details class="tryit">
+  <summary>Try it now · predict the DLP outcome</summary>
+  <div class="q">You are Sam, doing the impact analysis. Contoso Baseline (tenant, all envs) + Contoso AWOM Prod Strict (Prod: SharePoint Blocked). For each, allowed or not?</div>
+  <ol>
+    <li>In Dev: flow with Dataverse + SharePoint.</li>
+    <li>In Prod: flow with Dataverse + SharePoint.</li>
+    <li>In Dev: flow with Dataverse + HTTP calling <code>https://api.weather.example</code>.</li>
+    <li>In Dev: canvas app with Contoso Asset Risk API + Office 365 Users.</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>Allowed: both Business in the only applicable policy.</li>
+    <li>Not allowed: the environment policy blocks SharePoint; most restrictive wins.</li>
+    <li>Not allowed: HTTP is Non-business (cannot mix with Dataverse), and the endpoint filter denies that host anyway.</li>
+    <li>Allowed: the custom connector matches the approved host pattern (Business) and Office 365 Users is Business.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">08.7</span>Governance: Managed Environments, tenant settings and the CoE</h2>
+<p>Sam has answered all three messages. But answering messages one at a time is firefighting. The real question is: how do we make sure the next thousand makers at Contoso cannot recreate the same problems? That is governance. And I want to be clear about something: good governance is not about saying no. It is about making the safe path the easy path.</p>
+
+<h3>Environment strategy as governance</h3>
+<p>You met the environments in Module 02 as an architecture choice. Here is the same picture seen through a governance lens:</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Environment zones from personal to production with increasing control">
+    <defs><marker id="a8d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="20" y="40" width="180" height="150" rx="12" class="s-sunk"/>
+      <text x="110" y="64" text-anchor="middle" class="s-ink" font-weight="800" font-size="13">Default</text>
+      <text x="110" y="86" text-anchor="middle" class="s-ink2">Personal productivity</text>
+      <text x="110" y="106" text-anchor="middle" class="s-ink2">M365 connectors only</text>
+      <text x="110" y="126" text-anchor="middle" class="s-ink2">Strict DLP, no premium</text>
+      <text x="110" y="146" text-anchor="middle" class="s-ink2">renamed "Personal</text>
+      <text x="110" y="164" text-anchor="middle" class="s-ink2">Productivity"</text>
+
+      <rect x="220" y="40" width="180" height="150" rx="12" class="s-blue-soft"/>
+      <text x="310" y="64" text-anchor="middle" class="s-blue" font-weight="800" font-size="13">Developer envs</text>
+      <text x="310" y="86" text-anchor="middle" class="s-ink2">One per maker</text>
+      <text x="310" y="106" text-anchor="middle" class="s-ink2">Created by routing</text>
+      <text x="310" y="126" text-anchor="middle" class="s-ink2">Managed, sharing</text>
+      <text x="310" y="146" text-anchor="middle" class="s-ink2">limited to 0 / small</text>
+      <text x="310" y="164" text-anchor="middle" class="s-ink2">Contoso-AWOM-Dev</text>
+
+      <rect x="420" y="40" width="180" height="150" rx="12" class="s-brand-soft"/>
+      <text x="510" y="64" text-anchor="middle" class="s-brand" font-weight="800" font-size="13">Test / UAT</text>
+      <text x="510" y="86" text-anchor="middle" class="s-ink2">Managed solutions only</text>
+      <text x="510" y="106" text-anchor="middle" class="s-ink2">Deployed by pipeline</text>
+      <text x="510" y="126" text-anchor="middle" class="s-ink2">Test users, test data</text>
+      <text x="510" y="146" text-anchor="middle" class="s-ink2">Contoso-AWOM-Test</text>
+      <text x="510" y="164" text-anchor="middle" class="s-ink2">Contoso-AWOM-UAT</text>
+
+      <rect x="620" y="40" width="180" height="150" rx="12" class="s-teal-soft"/>
+      <text x="710" y="64" text-anchor="middle" class="s-teal" font-weight="800" font-size="13">Production</text>
+      <text x="710" y="86" text-anchor="middle" class="s-ink2">Managed Environment</text>
+      <text x="710" y="106" text-anchor="middle" class="s-ink2">Checker = Block</text>
+      <text x="710" y="126" text-anchor="middle" class="s-ink2">Env DLP + IP firewall</text>
+      <text x="710" y="146" text-anchor="middle" class="s-ink2">No makers, app users</text>
+      <text x="710" y="164" text-anchor="middle" class="s-ink2">Contoso-AWOM-Prod</text>
+    </g>
+    <path d="M30 226 L790 226" class="s-ink-st" stroke-width="2.5" marker-end="url(#a8d)"/>
+    <text x="30" y="250" class="s-ink3" font-size="12">more freedom, less risk per asset</text>
+    <text x="790" y="250" text-anchor="end" class="s-ink3" font-size="12">more control, higher business impact</text>
+    <text x="410" y="282" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="700">Promotion between zones happens only through solutions + pipelines (Module 07). Contoso-Pipelines-Host orchestrates.</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.6 · Environments as governance zones.</b> Controls tighten as an asset moves right. The Default environment is never used for team solutions.</figcaption>
+</figure>
+
+<h3>Managed Environments</h3>
+<p>If environments are the zones, Managed Environments is the set of controls you install in each zone. Managed Environments is a set of premium governance capabilities you turn on per environment (admin center → Environments → select → <span class="ui">Enable Managed Environments</span> or <span class="ui">Edit Managed Environments</span>). Users of apps and flows in a Managed Environment need premium licences (or pay-as-you-go). Many newer admin features require it.</p>
+<div class="table-wrap"><table>
+<tr><th>Feature</th><th>What it does</th><th>Contoso setting</th></tr>
+<tr><td><b>Sharing limits</b></td><td>Stop canvas apps (and solution-aware flows, agents) being shared with security groups / Everyone, cap the number of individuals</td><td>Dev: no security groups, max 5 people. Prod: sharing via Entra groups by admins only</td></tr>
+<tr><td><b>Weekly usage insights digest</b></td><td>Email to admins with most/least used apps and flows, inactive assets</td><td>On, sent to Sam and the CoE mailbox</td></tr>
+<tr><td><b>Solution checker enforcement</b></td><td>None / Warn / Block on solution import when critical violations are found</td><td>Test: Warn. Prod: Block</td></tr>
+<tr><td><b>Maker welcome content</b></td><td>Custom message and links shown when makers first open the environment</td><td>Link to AWOM standards, naming conventions, support channel</td></tr>
+<tr><td><b>Data policies view</b></td><td>Makers see which policies apply, so violations are understood, not guessed</td><td>On</td></tr>
+<tr><td><b>Pipelines</b></td><td>Power Platform pipelines targets must be Managed Environments</td><td>Test, UAT, Prod are targets; host = Contoso-Pipelines-Host</td></tr>
+<tr><td><b>IP firewall / IP cookie binding</b></td><td>Allow Dataverse access only from approved IP ranges; bind session cookies to IP</td><td>Prod: corporate egress + Azure Function outbound IPs</td></tr>
+<tr><td><b>Customer-managed key (CMK)</b></td><td>Encrypt environment data with your own key in Azure Key Vault</td><td>Not required at Contoso (regulator accepts Microsoft-managed keys); noted in ADR</td></tr>
+<tr><td><b>Other</b></td><td>Environment groups and rules, extended backup retention, telemetry export, Power Platform advisor recommendations, virtual network support</td><td>Environment group "AWOM" with shared rules</td></tr>
+</table></div>
+<p>Feature names and placement in the admin center change frequently; check "Managed Environments overview" on Learn for the current list.</p>
+
+<h3>Tenant settings and environment routing</h3>
+<p>Some switches live above every environment. These are the ones I check first in any tenant I am asked to review:</p>
+<ul>
+  <li><b>Who can create environments:</b> admin center → Settings → Tenant settings. Restrict production and trial environment creation to admins; decide policy for developer environments.</li>
+  <li><b>Default environment routing:</b> a tenant setting that sends new makers to their <i>own</i> developer environment (Managed, inside an environment group) instead of the Default environment. This is the single most effective "stop the sprawl" switch.</li>
+  <li><b>Developer environments must now be managed.</b> Microsoft deprecated <i>unmanaged</i> developer environments: no new ones from 15 November 2026 (the Developer Plan no longer creates one), existing ones suspended from 15 December 2026 and deleted from 15 January 2027. Convert the ones you need by enabling Managed Environments (premium licences required) or move their solutions to a sandbox. Each user can create one managed developer environment.</li>
+  <li><b>Sharing with Everyone</b> for canvas apps can be disabled tenant-wide.</li>
+  <li><b>AI and Copilot features</b> (generative AI, data movement across regions, agent publishing) are tenant and environment settings: decide them with legal and security, document in the SDD.</li>
+</ul>
+
+<h3>CoE operating model and its tooling</h3>
+<p>Tools do not govern anything on their own; people do. A Center of Excellence is simply the small team (at Contoso, Sam plus a few champions) that owns the platform the way an applications support team owns its estate. Here is the operating model I recommend:</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 340" role="img" aria-label="CoE operating model: govern, nurture, enable around a central team">
+    <circle cx="410" cy="170" r="78" class="s-brand"/>
+    <text x="410" y="160" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">CoE team</text>
+    <text x="410" y="180" text-anchor="middle" fill="#fff" font-size="11.5">platform admin · architect</text>
+    <text x="410" y="196" text-anchor="middle" fill="#fff" font-size="11.5">champion lead · security</text>
+    <g font-size="12">
+      <rect x="20" y="20" width="250" height="130" rx="12" class="s-amber-soft"/>
+      <text x="36" y="44" class="s-amber" font-weight="800" font-size="14">Govern</text>
+      <text x="36" y="68" class="s-ink2">DLP, environments, tenant settings</text>
+      <text x="36" y="88" class="s-ink2">Inventory: who owns what</text>
+      <text x="36" y="108" class="s-ink2">Compliance: justify or archive</text>
+      <text x="36" y="128" class="s-ink2">Admin center: Inventory, Actions</text>
+
+      <rect x="550" y="20" width="250" height="130" rx="12" class="s-teal-soft"/>
+      <text x="566" y="44" class="s-teal" font-weight="800" font-size="14">Nurture</text>
+      <text x="566" y="68" class="s-ink2">Maker onboarding, welcome emails</text>
+      <text x="566" y="88" class="s-ink2">Training, champions, community</text>
+      <text x="566" y="108" class="s-ink2">Showcase, innovation backlog</text>
+      <text x="566" y="128" class="s-ink2">Welcome content, learning paths</text>
+
+      <rect x="20" y="190" width="250" height="130" rx="12" class="s-blue-soft"/>
+      <text x="36" y="214" class="s-blue" font-weight="800" font-size="14">Enable</text>
+      <text x="36" y="238" class="s-ink2">Reusable assets: UI kit, child flows</text>
+      <text x="36" y="258" class="s-ink2">Custom connectors (vetted)</text>
+      <text x="36" y="278" class="s-ink2">Pipelines, templates, standards</text>
+      <text x="36" y="298" class="s-ink2">Architecture review board</text>
+
+      <rect x="550" y="190" width="250" height="130" rx="12" class="s-sunk"/>
+      <text x="566" y="214" class="s-ink" font-weight="800" font-size="14">Measure</text>
+      <text x="566" y="238" class="s-ink2">Adoption, active makers, usage</text>
+      <text x="566" y="258" class="s-ink2">Value delivered, hours saved</text>
+      <text x="566" y="278" class="s-ink2">Incidents, DLP violations</text>
+      <text x="566" y="298" class="s-ink2">Admin center: Usage, Monitor</text>
+    </g>
+    <g class="s-ink-st" stroke-width="1.5"><line x1="270" y1="110" x2="345" y2="140"/><line x1="550" y1="110" x2="475" y2="140"/><line x1="270" y1="230" x2="345" y2="200"/><line x1="550" y1="230" x2="475" y2="200"/></g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.7 · A CoE operating model.</b> Governance without nurture creates shadow IT; nurture without governance creates sprawl. The Power Platform admin center now supplies the tooling for the Govern and Measure boxes.</figcaption>
+</figure>
+
+<div class="callout trap"><div class="label">Changed in 2026 · CoE Starter Kit</div><p>The <b>CoE Starter Kit is no longer actively maintained</b>. It remains downloadable, but it gets no new features and issues are no longer addressed. Its core scenarios now live natively in the Power Platform admin center. Existing installations still work; new programmes should start with the admin center.</p></div>
+<div class="table-wrap"><table>
+<tr><th>CoE need</th><th>Former Starter Kit module</th><th>Use now</th></tr>
+<tr><td>"What do we actually have, and who owns it?"</td><td>Core (inventory sync flows, Power BI dashboard)</td><td>Admin center <b>Inventory</b> (apps, flows, agents across the tenant) and the Power Platform inventory API</td></tr>
+<tr><td>Adoption, top resources and owners</td><td>Core dashboards</td><td>Admin center <b>Usage</b></td></tr>
+<tr><td>Operational health of heavily used resources</td><td>Core / custom monitoring</td><td>Admin center <b>Monitor</b></td></tr>
+<tr><td>Find risks, enforce best practice, clean up inactive or orphaned assets</td><td>Governance (compliance, archive)</td><td>Admin center <b>Actions</b> (Power Platform advisor recommendations), Managed Environment weekly digest</td></tr>
+<tr><td>Maker onboarding, training, community</td><td>Nurture</td><td>Maker welcome content in Managed Environments, your own learning paths and champions programme, Microsoft Learn</td></tr>
+<tr><td>Automation at scale</td><td>Admin flows</td><td>PAC CLI, Power Platform API, Power Platform for Admins V2 connector</td></tr>
+</table></div>
+
+
+<h3>Maker onboarding and fusion teams</h3>
+<p>Governance without nurture creates shadow IT, so the CoE also needs a friendly front door for makers. The maker who built that photo-copying flow was not a villain; they were a keen maker with no path to follow. Here is the path Contoso gives them now:</p>
+<ol>
+  <li><b>Request</b> via an intake form (the innovation backlog). CoE assesses risk: data sensitivity, users, connectors.</li>
+  <li><b>Licence and learn</b>: required licence assigned; maker completes onboarding training and accepts the maker guidelines.</li>
+  <li><b>Build</b> in a routed developer environment, using the AWOM UI Kit and vetted connectors.</li>
+  <li><b>Graduate</b>: when an asset becomes team- or business-critical, it moves into a solution with an owner, a support model, ALM and a production Managed Environment.</li>
+</ol>
+<p>A <b>fusion team</b> combines business makers (domain knowledge, fast iteration), pro developers (plug-ins, PCF, Azure, connectors) and IT (security, ALM, operations). At Contoso, Priya's supervisor prototyped the inspection app, Dev built the plug-in and the Risk API, and Sam owns the environments, DLP and pipelines. That is the team you have watched work together through this whole course.</p>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own experience of a governance or CoE programme, for example how a maker-built Nintex workflow or Power App "graduated" into a supported solution, and what made it work.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">08.8</span>Quality: Solution Checker, App Checker, Flow checker</h2>
+<p>AWOM is now secure and governed. One question remains before Elena signs off: is it <em>good</em>? And how would we know, not just today, but after the fiftieth release? Let's start with the cheapest answer. Static analysis is cheap and catches whole classes of defects before anyone runs the app. If you use Roslyn analyzers or SonarQube on your .NET Core code, this is the same idea for Power Platform:</p>
+
+<div class="table-wrap"><table>
+<tr><th>Tool</th><th>Analyses</th><th>Where</th><th>When to use</th></tr>
+<tr><td><b>Solution Checker</b></td><td>Unmanaged solutions: SDK message step registrations and other configuration, custom workflow activities, JavaScript/HTML web resources, Power Fx in canvas apps (via App Checker), cloud flows (via Flow checker) and desktop flows, against Microsoft best-practice rules</td><td>make.powerapps.com → Solutions → select → <span class="ui">Solution checker</span> → <span class="ui">Run</span>; <code>pac solution check</code>; pipeline tasks / GitHub actions; Managed Environment import enforcement</td><td>Every build; mandatory gate before Test/Prod</td></tr>
+<tr><td><b>App Checker</b></td><td>Canvas app formulas, runtime errors, accessibility, performance, rules</td><td>Power Apps Studio → App checker (stethoscope icon)</td><td>Before every publish</td></tr>
+<tr><td><b>Flow checker</b></td><td>Errors and warnings in a cloud flow (missing inputs, invalid expressions, best-practice warnings)</td><td>Flow designer → <span class="ui">Flow checker</span></td><td>Before every save/test</td></tr>
+</table></div>
+
+<p>Results are grouped by severity (Critical, High, Medium, Low, Informational) and category (Performance, Maintainability, Usage, Supportability, Design, Security, Accessibility, Upgrade readiness). Each issue links to a rule page with guidance, and the full results download as an Excel report. Examples of rules relevant to AWOM (rule IDs at time of writing):</p>
+<ul>
+  <li><code>meta-remove-dup-reg</code> (Critical): the WorkOrderValidation step is registered twice, for example after a manual re-registration. Fix: remove the duplicate step.</li>
+  <li><code>meta-avoid-reg-no-attribute</code>: an Update step has no filtering attributes, so the plug-in runs on every update. Fix: filter on <code>cu_estimatedcost</code>, <code>cu_assetid</code>.</li>
+  <li><code>avoid-eval</code> (Critical, Security), <code>use-async</code> and similar rules for model-driven form scripts.</li>
+  <li><code>app-use-delayoutput-text-input</code> (Performance) on <code>txtSearch</code>, and <code>app-include-accessible-label</code> (Accessibility) in the Field Inspector.</li>
+</ul>
+<p>Know its scope: in the current rule set, plug-in checks focus on <i>registration</i> (the <code>meta-*</code> rules), not on the quality of your C# (for example retrieving all columns with <code>new ColumnSet(true)</code>). Code review, .NET analyzers in the build and unit tests cover that. For JavaScript and TypeScript you can run the same rules locally with the <code>@microsoft/eslint-plugin-power-apps</code> ESLint plug-in.</p>
+
+<div class="code" data-title="PowerShell · run Solution Checker from PAC CLI"><pre><code># 1. Export the unmanaged solution from Dev (or use the pipeline artefact)
+pac auth create --name awom-dev --environment "https://contoso-awom-dev.crm.dynamics.com"
+pac solution export --name ContosoAWOM --path .\out\ContosoAWOM.zip --managed false
+
+# 2. Run the checker (results are downloaded as a SARIF/zip report)
+pac solution check --path .\out\ContosoAWOM.zip --outputDirectory .\out\checker --geo Europe
+
+# 3. Inspect the results, then fail the build on Critical/High issues in your pipeline</code></pre></div>
+<dl class="read-like">
+  <dt>pac solution check --path</dt><dd>The solution zip to analyse. Analysis runs in the Power Apps checker service in the region set by <code>--geo</code>, not on your machine.</dd>
+  <dt>--outputDirectory</dt><dd>Where the results file is written. The same SARIF format is used by the Azure DevOps "Power Platform Checker" task and the GitHub <code>check-solution</code> action, so results look the same in every channel.</dd>
+  <dt>Managed Environment enforcement</dt><dd>With enforcement set to <i>Block</i>, an import into Prod fails if the solution has critical violations, even if someone bypasses the pipeline. That is defence in depth.</dd>
+</dl>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">08.9</span>Testing approaches</h2>
+<p>A checker tells you the code follows the rules. Only a test tells you it does what Priya, Marcus and Elena need. A pattern I see again and again in low-code teams is "testing" that means one person clicking through the app the afternoon before go-live. Let's do better, using the same pyramid you would use for any .NET application:</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 330" role="img" aria-label="Testing pyramid for Power Platform">
+    <g font-size="12.5">
+      <polygon points="410,20 520,110 300,110" class="s-red-soft"/>
+      <text x="410" y="82" text-anchor="middle" class="s-red" font-weight="800">UAT</text>
+      <text x="410" y="100" text-anchor="middle" class="s-ink2" font-size="11">people</text>
+      <polygon points="300,114 520,114 600,180 220,180" class="s-brand-soft"/>
+      <text x="410" y="146" text-anchor="middle" class="s-brand" font-weight="800">UI tests · Playwright</text>
+      <text x="410" y="166" text-anchor="middle" class="s-ink2" font-size="11">canvas / model-driven, TypeScript</text>
+      <polygon points="220,184 600,184 680,250 140,250" class="s-blue-soft"/>
+      <text x="410" y="214" text-anchor="middle" class="s-blue" font-weight="800">Integration tests</text>
+      <text x="410" y="234" text-anchor="middle" class="s-ink2" font-size="11">flows, plug-ins, Risk API, Service Bus in Contoso-AWOM-Test</text>
+      <polygon points="140,254 680,254 760,316 60,316" class="s-teal-soft"/>
+      <text x="410" y="282" text-anchor="middle" class="s-teal" font-weight="800">Unit tests + static analysis</text>
+      <text x="410" y="302" text-anchor="middle" class="s-ink2" font-size="11">plug-ins (FakeXrmEasy / mocks), Function, PCF (Jest) · Solution/App/Flow checker</text>
+    </g>
+    <g font-size="11.5" class="s-ink3">
+      <text x="560" y="60">slow, expensive, few</text>
+      <text x="700" y="290">fast, cheap, many</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.8 · The Power Platform testing pyramid.</b> Push as much as possible into fast automated tests at the bottom. Low-code logic is harder to unit test, which is one more reason to keep critical rules in server-side code or small, testable flows.</figcaption>
+</figure>
+
+<h3>Automated UI tests: Playwright (and what happened to Test Engine)</h3>
+<p>For automated UI tests of canvas and model-driven apps, Microsoft now points to the <b>Power Platform Playwright samples</b>: an open-source TypeScript toolkit on top of Microsoft Playwright, with a Page Object Model for Power Platform (<code>AppProvider</code>, <code>CanvasAppPage</code>, <code>ModelDrivenAppPage</code> with grid and form helpers), reusable storage-state sign-in, and CI/CD support for GitHub Actions and Azure Pipelines. Tests drive a real browser, so they test the app as a user would.</p>
+
+<div class="callout trap"><div class="label">Changed in 2026 · Test Engine is deprecated</div>
+<p><b>Power Apps Test Engine</b> (YAML test plans with Power Fx steps, run with <code>pac test run</code>) was <b>deprecated in April 2026</b>. Microsoft no longer maintains its documentation or repository and names the Playwright samples as the replacement. <b>Test Studio</b>, the older in-studio recorder, is also legacy. If your team already has Test Engine plans, they keep their value as written test cases: port them to Playwright. A legacy plan for the same journeys is kept in <a href="../code/testing/testPlan.fx.yaml">code/testing/testPlan.fx.yaml</a> for comparison. Check "Important changes (deprecations) coming in Power Platform" on Learn for the current status.</p></div>
+
+<div class="code" data-title="code/testing/playwright/awom.spec.ts (excerpt)"><pre><code>test('TC03 failed inspection raises a submitted work order (R-07)', async ({ page, context }) =&gt; {
+  const app = new AppProvider(page, context);
+  await app.launch({ app: 'AWOM Field Inspector', type: AppType.Canvas, mode: AppLaunchMode.Play });
+
+  const canvas = app.getCanvasAppPage();
+  await canvas.waitForLoad('galAssets');
+  const control = (name: string) =&gt; LocatorUtils.getByControlName(canvas.getFrame(), name);
+
+  await control('btnInspect').first().click();
+  await control('drpResult').click();
+  await canvas.getFrame().getByRole('option', { name: 'Fail' }).click();
+  await expect(control('btnRaiseWorkOrder')).toBeVisible();      // R-07 rule
+
+  await control('btnSaveInspection').click();
+  await control('btnRaiseWorkOrder').click();
+  await control('txtWoTitle').locator('input').fill('Replace pump seal (Playwright)');
+  await control('btnSubmitWorkOrder').click();
+  await expect(control('lblWoStatus')).toContainText('Submitted');
+});</code></pre></div>
+<dl class="read-like">
+  <dt>AppProvider.launch({ app, type, mode })</dt><dd>Opens the app by display name in play mode, signed in as the test persona via a stored browser state (acquired once, never committed to source control).</dd>
+  <dt>LocatorUtils.getByControlName(frame, 'btnInspect')</dt><dd>Finds a canvas control by its name inside the app iframe. Control names matter, so the naming convention from Module 03 directly makes tests readable and stable.</dd>
+  <dt>expect(...).toBeVisible() / toContainText()</dt><dd>Playwright assertions with automatic waiting. Tie each test to a requirement (R-07) so a failure reads as business impact.</dd>
+  <dt>ModelDrivenAppPage (in the same file, TC04)</dt><dd>Opens <code>cu_workorder</code> in AWOM Back Office as Priya and asserts that <code>cu_estimatedcost</code> has no value: column security, tested automatically.</dd>
+</dl>
+
+<h3>Plug-in unit tests</h3>
+<p>At the bottom of the pyramid is Dev's favourite part. Plug-ins are ordinary .NET classes, so test them like any .NET code. Two approaches:</p>
+<ul>
+  <li><b>FakeXrmEasy</b>: an in-memory fake of Dataverse. Seed rows, execute the plug-in with a fake execution context, assert on the Target or on the fake database. Fast and realistic. Version 2+ needs a licence decision (non-commercial / RPL / commercial).</li>
+  <li><b>Mocked <code>IOrganizationService</code></b> (Moq, NSubstitute): stub <code>IServiceProvider</code>, the execution context and every service call. No dependency, but more set-up and more brittle.</li>
+</ul>
+<div class="code" data-title="code/testing/Contoso.AWOM.Plugins.Tests/WorkOrderValidationTests.cs (excerpt)"><pre><code>[Fact]
+public void Create_On_Retired_Asset_Is_Blocked()
+{
+    var asset = NewAsset(AssetStatusRetired);          // cu_status = 415200003
+    _context.Initialize(new[] { asset });               // seed in-memory Dataverse
+
+    var workOrder = new Entity("cu_workorder")
+    {
+        ["cu_title"] = "Replace seal",
+        ["cu_assetid"] = asset.ToEntityReference(),
+        ["cu_estimatedcost"] = new Money(1200m)
+    };
+
+    var ex = Assert.Throws&lt;InvalidPluginExecutionException&gt;(
+        () =&gt; _context.ExecutePluginWith&lt;WorkOrderValidation&gt;(CreateContext(workOrder)));
+
+    Assert.Contains("Retired", ex.Message, StringComparison.OrdinalIgnoreCase);
+}</code></pre></div>
+<dl class="read-like">
+  <dt>_context.Initialize(...)</dt><dd>Creates the in-memory rows the plug-in will read with <code>Retrieve</code>. No environment, no network.</dd>
+  <dt>ExecutePluginWith&lt;WorkOrderValidation&gt;(ctx)</dt><dd>Runs the real plug-in class with a fake PreOperation Create context, exactly as Dataverse would.</dd>
+  <dt>Assert.Throws&lt;InvalidPluginExecutionException&gt;</dt><dd>The business rule "no WO on a Retired asset" is now a regression test that runs on every commit, in seconds.</dd>
+</dl>
+
+<p>Put together, this is Contoso's whole test plan, one row per level of the pyramid:</p>
+<div class="table-wrap"><table>
+<tr><th>Level</th><th>What Contoso tests</th><th>Where it runs</th><th>Who</th></tr>
+<tr><td>Unit</td><td>WorkOrderValidation plug-in, Function risk calculation, HealthGauge PCF</td><td>Developer machine + CI build</td><td>Dev</td></tr>
+<tr><td>Integration</td><td>Submit WO → approval flow → Service Bus → Function → simulated Maximo; check <code>cu_integrationlog</code></td><td>Contoso-AWOM-Test, app user, seeded data</td><td>Dev + tester</td></tr>
+<tr><td>UI (automated)</td><td>Field Inspector smoke + R-07 regression + column security with Playwright</td><td>Pipeline after deploy to Test</td><td>Tester</td></tr>
+<tr><td>UAT</td><td>Scripts per persona mapped to R-01…R-12, offline scenario in a real depot</td><td>Contoso-AWOM-UAT</td><td>Priya, Marcus, Elena (sign-off)</td></tr>
+<tr><td>Non-functional</td><td>Load on approval flows, service protection behaviour, accessibility</td><td>Test / UAT</td><td>Architect</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 170" role="img" aria-label="Quality gates in the deployment pipeline">
+    <defs><marker id="a8e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="10" y="30" width="110" height="64" rx="10" class="s-blue-soft"/><text x="65" y="58" text-anchor="middle" class="s-blue" font-weight="700">Commit</text><text x="65" y="76" text-anchor="middle" class="s-ink2" font-size="11">unpacked solution</text>
+      <rect x="142" y="30" width="120" height="64" rx="10" class="s-teal-soft"/><text x="202" y="58" text-anchor="middle" class="s-teal" font-weight="700">Build</text><text x="202" y="76" text-anchor="middle" class="s-ink2" font-size="11">unit tests · pack</text>
+      <rect x="284" y="30" width="120" height="64" rx="10" class="s-teal-soft"/><text x="344" y="58" text-anchor="middle" class="s-teal" font-weight="700">Checker gate</text><text x="344" y="76" text-anchor="middle" class="s-ink2" font-size="11">0 critical / high</text>
+      <rect x="426" y="30" width="120" height="64" rx="10" class="s-brand-soft"/><text x="486" y="58" text-anchor="middle" class="s-brand" font-weight="700">Deploy Test</text><text x="486" y="76" text-anchor="middle" class="s-ink2" font-size="11">Playwright UI tests</text>
+      <rect x="568" y="30" width="110" height="64" rx="10" class="s-brand-soft"/><text x="623" y="58" text-anchor="middle" class="s-brand" font-weight="700">UAT</text><text x="623" y="76" text-anchor="middle" class="s-ink2" font-size="11">sign-off</text>
+      <rect x="700" y="30" width="110" height="64" rx="10" class="s-amber-soft"/><text x="755" y="58" text-anchor="middle" class="s-amber" font-weight="700">Prod</text><text x="755" y="76" text-anchor="middle" class="s-ink2" font-size="11">approval + Block</text>
+      <g class="s-ink-st" stroke-width="2"><path d="M120 62 L140 62" marker-end="url(#a8e)"/><path d="M262 62 L282 62" marker-end="url(#a8e)"/><path d="M404 62 L424 62" marker-end="url(#a8e)"/><path d="M546 62 L566 62" marker-end="url(#a8e)"/><path d="M678 62 L698 62" marker-end="url(#a8e)"/></g>
+      <text x="410" y="128" text-anchor="middle" class="s-ink2">Every gate can stop the release. Managed Environment enforcement in Prod repeats the checker gate at import time.</text>
+      <text x="410" y="150" text-anchor="middle" class="s-ink3" font-size="11.5">Pipeline mechanics: Module 07 and Demos D10/D11.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.9 · Quality gates in the AWOM release pipeline.</b> Quality is automated wherever it can be, and human only where judgement is needed (UAT, the Prod approval).</figcaption>
+</figure>
+
+<!-- ===================================================== -->
+<h2 id="s10"><span class="num">08.10</span>Documentation that stays alive</h2>
+<p>Last, the thing that decides whether AWOM is still supportable after Dev moves on to the next project. You have almost certainly inherited a Nintex workflow or a Maximo escalation that nobody understood, with a design document last updated three versions ago. Documentation fails when it lives in a Word file nobody updates. Treat it like code: in the repo, next to the unpacked solution, reviewed in pull requests.</p>
+<div class="table-wrap"><table>
+<tr><th>Artefact</th><th>Purpose</th><th>Where it lives</th></tr>
+<tr><td><b>Solution Design Document (SDD)</b></td><td>The big picture: context, requirements, architecture, data model, security, ALM (Module 01)</td><td><code>/docs/sdd.md</code>, versioned per release</td></tr>
+<tr><td><b>Architecture Decision Records (ADRs)</b></td><td>Why each significant decision was made; immutable, dated</td><td><code>/docs/adr/NNNN-title.md</code></td></tr>
+<tr><td><b>Generated solution docs</b></td><td>Inventory of tables, columns, flows, connectors, app formulas. Community tools (for example Power Docu, XrmToolBox metadata document generators) produce these from the solution files</td><td>Generated in the build, published as an artefact</td></tr>
+<tr><td><b>Descriptions in the platform</b></td><td>Table/column descriptions, flow descriptions (Copilot can draft one from the flow), comments in Power Fx, action notes</td><td>Inside the solution itself</td></tr>
+<tr><td><b>Runbook</b></td><td>Support procedures: monitoring, DLQ handling, re-running flows, rotating secrets</td><td><code>/docs/runbook.md</code>; owned by the app-support team</td></tr>
+<tr><td><b>Security design</b></td><td>Role matrix, BU/team design, DLP specification</td><td><a href="../code/security/awom-role-matrix.md">awom-role-matrix.md</a>, <a href="../code/security/dlp-contoso-baseline.json">dlp-contoso-baseline.json</a></td></tr>
+</table></div>
+<div class="callout tip"><div class="label">Tip · for your app-support team</div><p>Make "description filled in" part of the definition of done. A flow named <code>WO | Approval on Submit</code>, with renamed actions, Try/Catch scopes and a two-line description, needs almost no separate documentation for first-line support.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s11"><span class="num">08.11</span>Self-check</h2>
+<div class="selfcheck">
+<ol>
+  <li><b>A canvas app was shared with Priya but the asset gallery is empty. Name the two most likely causes, in order.</b>
+    <details class="answer"><summary>Answer</summary>1) She has no AWOM Field Technician role (directly or via the Entra group team), so she has no Read privilege. 2) She has the role at Business Unit level but the North assets are owned by a team in another BU (or her team membership has not synced yet; ask her to sign out and in).</details></li>
+  <li><b>Which access level does an organization-owned table support?</b>
+    <details class="answer"><summary>Answer</summary>Only None or Organization. There is no owner, so User/BU/Parent:Child do not apply.</details></li>
+  <li><b>A tenant policy puts SharePoint in Business; an environment policy on Prod blocks it. Can a Prod flow use SharePoint?</b>
+    <details class="answer"><summary>Answer</summary>No. Policies are combined and the most restrictive outcome wins.</details></li>
+  <li><b>What happens to an existing, running flow when a new DLP policy makes it non-compliant?</b>
+    <details class="answer"><summary>Answer</summary>It is suspended (turned off) and the owner is notified. That is why you run an impact analysis before changing policies.</details></li>
+  <li><b>Name three Managed Environment features that directly improve quality or security.</b>
+    <details class="answer"><summary>Answer</summary>For example: solution checker enforcement (Block), sharing limits, IP firewall; also the weekly usage digest, maker welcome content, customer-managed key.</details></li>
+  <li><b>Why is a plug-in rule easier to regression-test than the same rule in a canvas formula?</b>
+    <details class="answer"><summary>Answer</summary>A plug-in is a .NET class that can be unit tested in milliseconds with FakeXrmEasy or mocks in every build. A canvas formula needs a UI test (Playwright) with a browser, users and an environment.</details></li>
+</ol>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s12"><span class="num">08.12</span>Course review</h2>
+<p>Let's go back to where we started. In Module 01, Contoso Utilities had a problem you have probably lived yourself: field crews on paper and spreadsheets, approvals buried in email chains, and IBM Maximo as a system of record that nobody wanted to touch. Priya wanted to record an inspection without driving back to the depot. Marcus wanted to plan work he could actually see. Elena wanted to approve spend without chasing anyone. Sam wanted a platform that would not turn into another estate of orphaned apps. And Dev wanted to build it properly.</p>
+<p>Eight modules later, every one of them has what they asked for. Eight modules, one case. Here is the whole journey on one page.</p>
+
+<div class="table-wrap"><table>
+<tr><th>#</th><th>Module</th><th>The big idea</th><th>Contoso artefacts</th><th>Demos</th></tr>
+<tr><td>01</td><td><a href="01-design-principles.html">Design principles</a></td><td>SoC, modularity, reuse, loose coupling, DRY, KISS apply to low-code; decisions are recorded (SDD, ADR)</td><td>R-07 decision table, ADR-0003</td><td>D1</td></tr>
+<tr><td>02</td><td><a href="02-solution-architecture.html">Solution architecture</a></td><td>Pick components per requirement; model data with ownership and relationship behaviour; choose integration patterns and an environment strategy</td><td>5 tables, segmented solutions, 5 environments</td><td>D2</td></tr>
+<tr><td>03</td><td><a href="03-power-apps-best-practices.html">Power Apps best practices</a></td><td>Component libraries, naming, named formulas, model-driven forms/views/business rules, performance</td><td>Field Inspector, AWOM UI Kit, Back Office</td><td>D3</td></tr>
+<tr><td>04</td><td><a href="04-automate-dataverse-best-practices.html">Power Automate &amp; Dataverse</a></td><td>Child flows, Try/Catch/Finally scopes, retries, monitoring; choose rule vs flow vs plug-in</td><td>WO | Approval on Submit, CHILD flows, WorkOrderValidation</td><td>D4, D5</td></tr>
+<tr><td>05</td><td><a href="05-extensibility.html">Extensibility</a></td><td>Custom connectors, PCF and Azure (Functions, Service Bus, Logic Apps) extend the platform through contracts</td><td>Contoso Asset Risk API, HealthGauge, sb-contoso-awom-dev</td><td>D6, D7, D8</td></tr>
+<tr><td>06</td><td><a href="06-scale-performance.html">Scale &amp; monitoring</a></td><td>Delegation, request and service protection limits, capacity, monitoring</td><td>Delegable queries, App Insights, Integration Log</td><td>D9</td></tr>
+<tr><td>07</td><td><a href="07-alm-devops.html">ALM &amp; DevOps</a></td><td>Solutions + env vars + connection references; managed downstream; pipelines; source control</td><td>Pipelines host, GitHub Actions / Azure DevOps</td><td>D10, D11</td></tr>
+<tr><td>08</td><td>Security, governance &amp; quality</td><td>Layered security, DLP, Managed Environments, CoE, checkers, tests, living docs</td><td>4 roles, Cost Visibility profile, Contoso Baseline</td><td>D12</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 520" role="img" aria-label="End-to-end Contoso AWOM architecture">
+    <defs><marker id="a8f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- people -->
+    <g font-size="12">
+      <rect x="20" y="14" width="780" height="40" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="36" y="39" class="s-ink3" font-weight="700">PEOPLE</text>
+      <text x="110" y="39" class="s-ink2">Priya (technician) · Marcus (planner) · Elena (approver) · Sam (admin/CoE) · Dev (pro dev) · contractors</text>
+    </g>
+    <!-- experience -->
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="70" width="180" height="62" rx="10" class="s-brand-soft"/><text x="110" y="96" text-anchor="middle" class="s-brand">AWOM Field Inspector</text><text x="110" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">canvas · offline · UI Kit · PCF</text>
+      <rect x="214" y="70" width="180" height="62" rx="10" class="s-brand-soft"/><text x="304" y="96" text-anchor="middle" class="s-brand">AWOM Back Office</text><text x="304" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">model-driven · HealthGauge</text>
+      <rect x="408" y="70" width="124" height="62" rx="10" class="s-brand-soft"/><text x="470" y="96" text-anchor="middle" class="s-brand">Contractor Portal</text><text x="470" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Power Pages</text>
+      <rect x="546" y="70" width="120" height="62" rx="10" class="s-brand-soft"/><text x="606" y="96" text-anchor="middle" class="s-brand">Asset Health</text><text x="606" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Power BI</text>
+      <rect x="680" y="70" width="120" height="62" rx="10" class="s-brand-soft"/><text x="740" y="92" text-anchor="middle" class="s-brand">Maintenance</text><text x="740" y="108" text-anchor="middle" class="s-brand">Assistant</text><text x="740" y="124" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Copilot Studio</text>
+    </g>
+    <!-- logic -->
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="152" width="250" height="70" rx="10" class="s-teal-soft"/><text x="145" y="176" text-anchor="middle" class="s-teal">Power Automate</text><text x="145" y="194" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">WO | Approval on Submit → CHILD flows</text><text x="145" y="210" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">INT | Push WO to Maximo</text>
+      <rect x="284" y="152" width="250" height="70" rx="10" class="s-teal-soft"/><text x="409" y="176" text-anchor="middle" class="s-teal">Dataverse server logic</text><text x="409" y="194" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">WorkOrderValidation plug-in (PreOp)</text><text x="409" y="210" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">service endpoint (async, cu_status)</text>
+      <rect x="548" y="152" width="252" height="70" rx="10" class="s-blue-soft"/><text x="674" y="176" text-anchor="middle" class="s-blue">Contoso Asset Risk API</text><text x="674" y="194" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">custom connector · x-functions-key</text><text x="674" y="210" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">(Entra ID OAuth in production)</text>
+    </g>
+    <!-- data -->
+    <rect x="20" y="242" width="514" height="70" rx="10" class="s-brand"/>
+    <text x="277" y="268" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">Microsoft Dataverse · Contoso-AWOM-Prod</text>
+    <text x="277" y="290" text-anchor="middle" fill="#fff" font-size="11.5">cu_location · cu_asset · cu_workorder · cu_inspection · cu_integrationlog</text>
+    <!-- azure -->
+    <g font-size="12" font-weight="700">
+      <rect x="548" y="242" width="120" height="70" rx="10" class="s-blue-soft"/><text x="608" y="270" text-anchor="middle" class="s-blue">Service Bus</text><text x="608" y="288" text-anchor="middle" class="s-ink2" font-weight="400" font-size="10.5">workorder-events</text>
+      <rect x="680" y="242" width="120" height="70" rx="10" class="s-blue-soft"/><text x="740" y="270" text-anchor="middle" class="s-blue">Function App</text><text x="740" y="288" text-anchor="middle" class="s-ink2" font-weight="400" font-size="10.5">func-contoso-awom</text>
+      <rect x="548" y="326" width="120" height="50" rx="10" class="s-blue-soft"/><text x="608" y="356" text-anchor="middle" class="s-blue">Key Vault</text>
+      <rect x="680" y="326" width="120" height="50" rx="10" class="s-sunk"/><text x="740" y="356" text-anchor="middle" class="s-ink">IBM Maximo</text>
+      <rect x="20" y="326" width="514" height="50" rx="10" class="s-sunk"/><text x="277" y="349" text-anchor="middle" class="s-ink">Monitoring: App Insights · flow run history · Integration Log</text><text x="277" y="366" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">admin center Usage · Monitor · Inventory</text>
+    </g>
+    <g class="s-ink-st" stroke-width="1.6" fill="none">
+      <path d="M534 277 L546 277" marker-end="url(#a8f)"/>
+      <path d="M668 277 L678 277" marker-end="url(#a8f)"/>
+      <path d="M740 312 L740 324" marker-end="url(#a8f)"/>
+      <path d="M674 222 L700 240" marker-end="url(#a8f)"/>
+      <path d="M700 312 L668 330" stroke-dasharray="4 3"/>
+    </g>
+    <!-- ALM band -->
+    <rect x="20" y="394" width="780" height="50" rx="10" class="s-teal-soft"/>
+    <text x="410" y="416" text-anchor="middle" class="s-teal" font-size="12.5" font-weight="800">ALM: ContosoAWOM_Core · _Apps · _Automation · _Integration → Dev → Test → UAT → Prod</text>
+    <text x="410" y="434" text-anchor="middle" class="s-ink2" font-size="11.5">env vars (cu_ApprovalThreshold, cu_MaximoBaseUrl…) · connection references (cu_CR_*) · pipelines · GitHub / Azure DevOps</text>
+    <!-- governance -->
+    <rect x="20" y="456" width="780" height="50" rx="10" class="s-amber-soft"/>
+    <text x="410" y="478" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="800">SECURITY &amp; GOVERNANCE: Entra ID · BUs + group teams · 4 AWOM roles · Cost Visibility</text>
+    <text x="410" y="496" text-anchor="middle" class="s-ink2" font-size="11.5">Contoso Baseline DLP · Managed Environment (checker = Block) · admin center Inventory · Playwright UI tests + unit tests</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 8.10 · Contoso AWOM, end to end.</b> Every box was covered by a module and most by a demo. Read it top-down as Priya's inspection becoming Elena's approval and a Maximo work order; read it bottom-up as Sam's operations team keeping it all healthy.</figcaption>
+</figure>
+
+<h3>Ten key takeaways</h3>
+<p>If you remember nothing else from our time together, remember these ten:</p>
+<ol>
+  <li><b>Design before you build.</b> The six principles are review questions for every artefact.</li>
+  <li><b>Pick components by requirement, not by habit.</b> Canvas for task and mobile, model-driven for data-dense back office, Pages for external, Copilot Studio for conversation.</li>
+  <li><b>The data model is the architecture.</b> Ownership, relationship behaviour and keys decide security, integration and performance.</li>
+  <li><b>Rules that must always hold go on the server.</b> Business rule (table scope) or plug-in, not a canvas formula.</li>
+  <li><b>Modular flows with explicit error handling</b> (child flows, Try/Catch/Finally, logging) are supportable flows.</li>
+  <li><b>Extend through contracts.</b> Custom connectors, PCF and queues keep Maximo and Azure loosely coupled.</li>
+  <li><b>Design for limits from day one.</b> Delegation, service protection and request limits are design inputs, not production surprises.</li>
+  <li><b>Everything ships in solutions.</b> Env vars, connection references, managed downstream, pipelines, source control.</li>
+  <li><b>Security is layered and least-privilege.</b> Entra groups, BUs, roles, column security, DLP, application users.</li>
+  <li><b>Quality is automated.</b> Checker gates, unit tests, Playwright UI tests, and docs that live in the repo.</li>
+</ol>
+
+<h3>Next steps</h3>
+<p>The course ends here, but your journey does not. Here is where I would go next:</p>
+<div class="table-wrap"><table>
+<tr><th>Next step</th><th>Why</th><th>Where</th></tr>
+<tr><td><b>AB-400T00</b> hands-on labs</td><td>Build the pro-code pieces yourself: plug-ins, PCF, custom connectors, Azure integration, AI extensions</td><td>Your scheduled lab course; course page on Microsoft Learn</td></tr>
+<tr><td><b>AB-400</b> exam → Microsoft Certified: Power Platform Developer Associate</td><td>Validates the developer skills of Modules 03–07, now including AI in solution logic. AB-400 replaced PL-400 (PL-400 retired on 30 October 2026); AB-400T00 is its course</td><td>Microsoft Learn: exam AB-400 and the Power Platform Developer Associate certification</td></tr>
+<tr><td><b>AB-100</b> exam → Agentic AI Business Solutions Architect Expert</td><td>The architect-level path for the skills of Modules 01, 02, 06–08 applied to AI and agent-based solutions. PL-600 (Power Platform Solution Architect) retired on 30 June 2026</td><td>Microsoft Learn: exam AB-100 (course AB-100T00)</td></tr>
+<tr><td>Power Platform well-architected</td><td>Reliability, security, operational excellence, performance and experience pillars, with assessments</td><td>Microsoft Learn</td></tr>
+<tr><td>Apply it at work</td><td>Run the anti-pattern review (Module 01) and the security layer walk (Figure 8.1) on one existing production app</td><td>Your own estate, with your support team</td></tr>
+</table></div>
+<p>All links are collected on <a href="../references.html">References &amp; next steps</a>. Keep <a href="../cheat-sheet.html">the architect's cheat sheet</a> open when you design.</p>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>A Power Platform solution is finished when it is secure by design, governed by default and proven by tests, not when the last screen works. Build the guardrails once, at platform level, and every maker and every solution inherits them.</p>
+</div>
+
+<div class="callout imagine"><div class="label">Epilogue · six months after go-live</div>
+<p>It is a quiet Monday at Contoso Utilities. Priya finishes an inspection at a South region valve, marks it as a Major Issue, and raises a work order before she is back in the van. Marcus sees it in his planning view a moment later and schedules a crew. The estimated cost is above the threshold, so Elena gets an approval in Teams and approves it from her phone. The work order lands in Maximo, and the correlation ID ties every step together in Application Insights. Sam glances at the weekly digest: no suspended flows, no orphaned apps. Dev is reviewing a pull request for the next release. Nobody is firefighting. That is what good architecture feels like from the inside: boring, in the best possible way.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · a closing word</div>
+<p>Thank you for spending this time with me. You came into this course already knowing how enterprise systems behave in real life: the upgrades, the integrations, the 2 a.m. tickets. My hope is that you leave it with a shared vocabulary and a set of patterns to bring that experience to Power Platform. Take one existing app back to your team this week, walk it through the layers and the anti-patterns, and see what you find. And when you build the next solution, design it so that the person supporting it in five years will thank you. That person might be you.</p></div>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-12-security-dlp-checker.html">Demo D12 · Security, DLP &amp; Solution Checker</a> builds the AWOM roles and column security, creates the Contoso Baseline policy and watches a flow get blocked, then runs Solution Checker and an automated Playwright UI test. Assets: <a href="../code/security/README.md">code/security</a>, <a href="../code/testing/README.md">code/testing</a>, and <a href="../assets.html">Ready-made assets</a>.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

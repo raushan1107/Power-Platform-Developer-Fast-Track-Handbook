@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · Extensibility with Custom Connectors, PCF, and Azure Services</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 05</div>
+<span class="kicker">Module 05 · Extensibility</span>
+<h1>Extensibility with Custom Connectors, PCF, and Azure Services</h1>
+<p class="lead">Low-code runs out somewhere. Every project I have seen reaches that point: an API nobody has wrapped, a control the platform does not ship, a workload that needs queues, retries and private networks. In this module I want to show you how to cross that line on purpose. You choose the lowest step that works, you build the pro-code piece as a clean component with a contract, and you ship it through the same solutions and pipelines as everything else.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demos: <a href="../demos/demo-06-custom-connector-azure-function.html">D6 · Connector + Function</a> · <a href="../demos/demo-07-pcf-control.html">D7 · PCF</a> · <a href="../demos/demo-08-service-bus-integration.html">D8 · Service Bus</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+</div>
+
+<div class="callout imagine"><div class="label">Picture this · Contoso Utilities, the planning desk</div>
+<p>Marcus is reviewing an approval request for a pump repair at a North Region site. The work order looks reasonable, but he has a nagging question: is this pump about to fail anyway? The asset analytics team has a risk model that knows. It sits behind an internal API, and the only way to use it today is to email someone and wait.</p>
+<p>Meanwhile, Priya is standing next to the pump with the AWOM Field Inspector app open. She can see the health score as a number, 38, but she has no idea whether 38 is good or bad. And downstairs, Sam is chasing a different problem: when Maximo was down for maintenance last weekend, approved work orders simply never arrived, and somebody spent Monday re-keying them.</p>
+<p>Dev listens to all three and says what you are probably thinking: "None of this is possible with the connectors we have. We need to build something."</p></div>
+
+<p>This is exactly the kind of problem this module is about. Not "can we write code?" (of course we can) but "where should the code go, how do we keep it governed, and how do we make sure we only write it when we really have to?"</p>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>Every enterprise Power Platform estate meets a system that has no standard connector. You have probably met it already: an Oracle Fusion endpoint, an on-premises Maximo, a home-grown .NET Core API. For Contoso it is IBM Maximo and the in-house asset risk model. You can wire the call into one canvas app with a hard-coded URL and a key in a formula. Or you can publish one governed, reusable, versioned connector that every app, flow and Copilot agent uses, backed by an Azure Function you can test, monitor and scale. The second option costs one extra day. Trust me, it also saves you the "who has the key?" incident six months later.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Use the extensibility ladder to justify when to move from configuration to custom connectors, PCF, plug-ins or Azure, and when not to.</li>
+    <li>Design, secure, test and ship a solution-aware custom connector: OpenAPI 2.0 definition, authentication (API key, OAuth 2.0 with Microsoft Entra ID), policies, custom code, connection references and environment variables.</li>
+    <li>Explain the Power Apps component framework (PCF): standard vs virtual (React) controls, field vs dataset, the manifest, the lifecycle, the test harness and the ALM build.</li>
+    <li>Pick the right Azure service (Functions, Logic Apps, Service Bus, Event Grid, API Management, Key Vault) for a Power Platform integration, and secure it with Entra ID and managed identities.</li>
+    <li>Draw and defend Contoso's integration reference architecture: app → connector → (APIM) → Function, and Dataverse → Service Bus → Function → Maximo.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">05.1</span>The extensibility ladder: when to go pro-code</h2>
+<p>Before Dev opens Visual Studio, I want him (and you) to answer one question: what is the <em>lowest</em> step that solves this? Module 01 gave you KISS as "configure, then low-code, then code". In practice there are six steps, not three. Each step up gives you more power. It also costs more: more skills, more testing, more ALM work, and often more licensing. The architect's job is to stop at the lowest step that meets the requirement, including the non-functional ones (volume, latency, security, supportability).</p>
+<p>You have lived the opposite. Think of the Maximo customisation that started as one Java class extension and turned into a blocker for every upgrade, or the SharePoint farm solution nobody dared to retire. Each was a perfectly reasonable climb at the time, and an expensive one later. At Contoso, Marcus's risk score, Priya's gauge and Sam's Maximo outage each land on a different rung. Here's the ladder.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 370" role="img" aria-label="The extensibility ladder from configuration to Azure services">
+    <defs><marker id="a51" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <text x="20" y="24" class="s-teal" font-size="12" font-weight="700" letter-spacing="1">← START HERE (KISS)</text>
+    <text x="800" y="24" text-anchor="end" class="s-amber" font-size="12" font-weight="700" letter-spacing="1">MORE POWER · MORE COST · MORE ALM →</text>
+    <line x1="20" y1="36" x2="800" y2="36" class="s-ink-st" stroke-width="1.5" marker-end="url(#a51)"/>
+    <g font-size="11.5">
+      <rect x="20" y="270" width="124" height="80" rx="10" class="s-teal-soft"/>
+      <text x="30" y="290" class="s-teal" font-weight="800" font-size="13">1 · Configure</text>
+      <text x="30" y="308" class="s-ink2">columns, views,</text><text x="30" y="323" class="s-ink2">business rules,</text><text x="30" y="338" class="s-ink2">formula columns</text>
+
+      <rect x="152" y="230" width="124" height="120" rx="10" class="s-teal-soft"/>
+      <text x="162" y="250" class="s-teal" font-weight="800" font-size="13">2 · Low-code</text>
+      <text x="162" y="268" class="s-ink2">Power Fx, UDFs,</text><text x="162" y="283" class="s-ink2">cloud flows,</text><text x="162" y="298" class="s-ink2">Dataverse Power Fx</text><text x="162" y="313" class="s-ink2">functions</text>
+
+      <rect x="284" y="190" width="124" height="160" rx="10" class="s-brand-soft"/>
+      <text x="294" y="210" class="s-brand" font-weight="800" font-size="13">3 · Connect</text>
+      <text x="294" y="228" class="s-ink2">1,000+ connectors,</text><text x="294" y="243" class="s-ink2">HTTP with Entra ID,</text><text x="294" y="258" class="s-ink2"><tspan font-weight="700">custom connector</tspan></text><text x="294" y="273" class="s-ink2">to an existing API</text>
+
+      <rect x="416" y="150" width="124" height="200" rx="10" class="s-blue-soft"/>
+      <text x="426" y="170" class="s-blue" font-weight="800" font-size="13">4 · Extend UI</text>
+      <text x="426" y="188" class="s-ink2"><tspan font-weight="700">PCF</tspan> code</text><text x="426" y="203" class="s-ink2">components,</text><text x="426" y="218" class="s-ink2">client scripts,</text><text x="426" y="233" class="s-ink2">command bar</text><text x="426" y="248" class="s-ink2">(Power Fx)</text>
+
+      <rect x="548" y="110" width="124" height="240" rx="10" class="s-blue-soft"/>
+      <text x="558" y="130" class="s-blue" font-weight="800" font-size="13">5 · Extend server</text>
+      <text x="558" y="148" class="s-ink2">plug-ins,</text><text x="558" y="163" class="s-ink2">custom APIs,</text><text x="558" y="178" class="s-ink2">business events,</text><text x="558" y="193" class="s-ink2">webhooks,</text><text x="558" y="208" class="s-ink2">service endpoints</text>
+
+      <rect x="680" y="70" width="120" height="280" rx="10" class="s-amber-soft"/>
+      <text x="690" y="90" class="s-amber" font-weight="800" font-size="13">6 · Azure</text>
+      <text x="690" y="108" class="s-ink2"><tspan font-weight="700">Functions</tspan>,</text><text x="690" y="123" class="s-ink2">Logic Apps,</text><text x="690" y="138" class="s-ink2"><tspan font-weight="700">Service Bus</tspan>,</text><text x="690" y="153" class="s-ink2">Event Grid,</text><text x="690" y="168" class="s-ink2">APIM, Key Vault</text>
+    </g>
+    <g font-size="11" class="s-ink3">
+      <text x="30" y="262">Maker</text>
+      <text x="162" y="222">Maker / fusion</text>
+      <text x="294" y="182">Fusion team</text>
+      <text x="426" y="142">Pro-dev (TS)</text>
+      <text x="558" y="102">Pro-dev (C#)</text>
+      <text x="690" y="62">Pro-dev + Azure ops</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.1 · The extensibility ladder.</b> Climb only when a lower step cannot meet a functional or non-functional requirement. The grey label above each step is who usually owns it. Steps 3 to 6 are this module; plug-ins and custom APIs (step 5) are covered in <a href="04-automate-dataverse-best-practices.html">Module 04</a> and <a href="../demos/demo-05-dataverse-plugin.html">Demo D5</a>.</figcaption>
+</figure>
+
+<h3>Signals that justify climbing</h3>
+<p>So how do you know when it is time to climb? Listen for these signals in the requirement. The right-hand column shows where each one shows up at Contoso.</p>
+<div class="table-wrap"><table>
+<tr><th>Signal in the requirement</th><th>Lowest step that usually meets it</th><th>Contoso example</th></tr>
+<tr><td>A system has a REST API but no connector, and several apps or flows need it</td><td>3 · Custom connector</td><td>Asset risk score from the risk model API</td></tr>
+<tr><td>Same call from one flow only, rarely, admin-owned</td><td>3 · HTTP action (with Entra ID auth), or HTTP with Microsoft Entra ID connector</td><td>A nightly call to an internal reporting API</td></tr>
+<tr><td>A UI interaction the platform controls cannot deliver (gauge, map, signature, rich grid)</td><td>4 · PCF</td><td><code>Contoso.HealthGauge</code> on the Asset form</td></tr>
+<tr><td>A rule must run inside the Dataverse transaction for every channel</td><td>5 · Plug-in (or Dataverse Power Fx function / business rule if simple enough)</td><td><code>WorkOrderValidation</code>: block WO on Retired asset</td></tr>
+<tr><td>Heavy compute, a library only .NET has, or a long-running job</td><td>6 · Azure Function behind a connector</td><td>Risk calculation; Maximo payload mapping</td></tr>
+<tr><td>Guaranteed delivery, buffering, a target system that goes down</td><td>6 · Service Bus (+ Function consumer)</td><td>Approved WOs to Maximo</td></tr>
+<tr><td>B2B/EDI, VNet-only targets, enterprise integration owned by Azure team</td><td>6 · Logic Apps Standard</td><td>Supplier invoices over AS2 (not in scope for AWOM)</td></tr>
+<tr><td>Many consumers, versioning, rate limits, one front door</td><td>6 · API Management</td><td>When the Contractor Portal and partners also call the risk API</td></tr>
+</table></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>Climbing the ladder is not "more advanced = better". A PCF control you did not need is a TypeScript project someone must maintain for years. A custom connector you did not need is a duplicate of a certified connector that Microsoft would have maintained for you.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>If you come from .NET, you already think this way. A custom connector is the platform's <em>typed HTTP client</em> (like a generated NSwag or Refit client). A PCF control is a <em>custom UI component</em> with a declared props contract. An Azure Function is a small Web API project with a different host. Service Bus is the same broker you would use between microservices. What changes is that the platform owns the hosting, the identity plumbing and the deployment unit (the solution).</p></div>
+
+<!-- ===================================================== -->
+<p>Let's start with Marcus's problem, because it is the most common one you will meet: a REST API that several apps and flows need, and no connector for it.</p>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">05.2</span>Custom connectors: anatomy</h2>
+<p>Here's the idea in plain terms: a custom connector teaches Power Platform how to talk to your API, once, so every maker can call it as if it were a built-in action. Think about the last time you integrated with an Oracle Fusion or Maximo REST endpoint from .NET: you generated a client from the spec, wrapped authentication in a handler and shared it as a library. A custom connector is that library, published to the platform.</p>
+<p>At Contoso, Dev wraps the asset risk model's API (hosted as <code>GET /api/assets/{assetId}/risk</code> on the Function App <code>func-contoso-awom-dev</code>) as the <i>Contoso Asset Risk API</i> connector. Here is what a connector is made of on the platform.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p>A <b>custom connector</b> is a wrapper around a REST API, described with an OpenAPI 2.0 definition plus Microsoft extensions, that lets Power Apps, Power Automate, Copilot Studio and Logic Apps call that API as typed actions and triggers. It runs on the same managed gateway infrastructure (built on Azure API Management) as Microsoft's own connectors.</p></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 400" role="img" aria-label="Anatomy of a custom connector">
+    <defs><marker id="a52" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- consumers -->
+    <text x="20" y="28" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">CONSUMERS</text>
+    <g font-size="12.5" font-weight="700">
+      <rect x="20" y="40" width="150" height="46" rx="9" class="s-brand-soft"/><text x="95" y="68" text-anchor="middle" class="s-brand">Canvas app</text>
+      <rect x="20" y="96" width="150" height="46" rx="9" class="s-teal-soft"/><text x="95" y="124" text-anchor="middle" class="s-teal">Cloud flow</text>
+      <rect x="20" y="152" width="150" height="46" rx="9" class="s-brand-soft"/><text x="95" y="180" text-anchor="middle" class="s-brand">Copilot Studio agent</text>
+      <rect x="20" y="208" width="150" height="46" rx="9" class="s-blue-soft"/><text x="95" y="236" text-anchor="middle" class="s-blue">Logic Apps</text>
+    </g>
+    <!-- connection -->
+    <rect x="200" y="100" width="130" height="96" rx="10" class="s-sunk"/>
+    <text x="265" y="126" text-anchor="middle" class="s-ink" font-size="13" font-weight="700">Connection</text>
+    <text x="265" y="146" text-anchor="middle" class="s-ink2" font-size="11">holds credentials</text>
+    <text x="265" y="162" text-anchor="middle" class="s-ink2" font-size="11">(key / tokens)</text>
+    <text x="265" y="180" text-anchor="middle" class="s-ink3" font-size="10.5">via connection ref</text>
+    <line x1="170" y1="148" x2="198" y2="148" class="s-ink-st" stroke-width="2" marker-end="url(#a52)"/>
+    <!-- connector box -->
+    <rect x="350" y="30" width="300" height="300" rx="12" class="s-soft s-line" stroke-width="1.5"/>
+    <text x="500" y="54" text-anchor="middle" class="s-ink" font-size="14" font-weight="800">Custom connector (definition)</text>
+    <g font-size="12">
+      <rect x="366" y="66" width="268" height="42" rx="8" class="s-brand-soft"/><text x="380" y="85" class="s-brand" font-weight="700">1 · General</text><text x="380" y="100" class="s-ink2" font-size="11">host, base URL, scheme, icon, description</text>
+      <rect x="366" y="114" width="268" height="42" rx="8" class="s-red-soft"/><text x="380" y="133" class="s-red" font-weight="700">2 · Security</text><text x="380" y="148" class="s-ink2" font-size="11">none · API key · basic · OAuth 2.0 (Entra ID…)</text>
+      <rect x="366" y="162" width="268" height="42" rx="8" class="s-teal-soft"/><text x="380" y="181" class="s-teal" font-weight="700">3 · Definition</text><text x="380" y="196" class="s-ink2" font-size="11">actions, triggers, schemas (OpenAPI 2.0)</text>
+      <rect x="366" y="210" width="268" height="42" rx="8" class="s-amber-soft"/><text x="380" y="229" class="s-amber" font-weight="700">4 · Policies</text><text x="380" y="244" class="s-ink2" font-size="11">set host URL, set header, route, convert…</text>
+      <rect x="366" y="258" width="268" height="42" rx="8" class="s-blue-soft"/><text x="380" y="277" class="s-blue" font-weight="700">5 · Code (optional)</text><text x="380" y="292" class="s-ink2" font-size="11">C# script: transform request/response, 5 s</text>
+    </g>
+    <text x="500" y="320" text-anchor="middle" class="s-ink3" font-size="11">runs on the Power Platform connector gateway</text>
+    <line x1="330" y1="148" x2="348" y2="148" class="s-ink-st" stroke-width="2" marker-end="url(#a52)"/>
+    <!-- API -->
+    <line x1="650" y1="180" x2="678" y2="180" class="s-ink-st" stroke-width="2" marker-end="url(#a52)"/>
+    <rect x="680" y="120" width="120" height="120" rx="10" class="s-blue-soft"/>
+    <text x="740" y="150" text-anchor="middle" class="s-blue" font-size="13" font-weight="800">Your API</text>
+    <text x="740" y="172" text-anchor="middle" class="s-ink2" font-size="11">Azure Function,</text>
+    <text x="740" y="188" text-anchor="middle" class="s-ink2" font-size="11">APIM, App Service,</text>
+    <text x="740" y="204" text-anchor="middle" class="s-ink2" font-size="11">SaaS, on-prem via</text>
+    <text x="740" y="220" text-anchor="middle" class="s-ink2" font-size="11">data gateway</text>
+    <!-- solution band -->
+    <rect x="20" y="350" width="780" height="38" rx="8" class="s-amber-soft"/>
+    <text x="410" y="374" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="700">SOLUTION ContosoAWOM: custom connector · connection reference cu_CR_AssetRiskApi · env var cu_AssetRiskApiHost</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.2 · Custom connector anatomy.</b> The five tabs of the connector wizard map to five layers of the definition. The connection (credentials) is separate from the connector (definition): you deploy the definition with the solution and create connections per environment.</figcaption>
+</figure>
+
+<h3>The OpenAPI definition and the <code>x-ms-*</code> extensions</h3>
+<p>Everything starts with the definition. Get it right and makers get typed fields and IntelliSense; get it wrong and they parse JSON by hand forever. Custom connectors accept <b>OpenAPI 2.0 (Swagger)</b>. If your API publishes OpenAPI 3.x (ASP.NET Core with Swashbuckle does by default), either emit a 2.0 document (<code>SerializeAsV2</code> in Swashbuckle, or a 2.0 export from API Management) or convert it before import. Microsoft adds vendor extensions that change how the operation looks to makers:</p>
+<div class="table-wrap"><table>
+<tr><th>Extension</th><th>What it does</th><th>Example in <code>apiDefinition.swagger.json</code></th></tr>
+<tr><td><code>operationId</code> (standard)</td><td>Becomes the action name in Power Fx and flows. Change it and you break every consumer.</td><td><code>GetAssetRisk</code> → <code>ContosoAssetRiskAPI.GetAssetRisk(…)</code></td></tr>
+<tr><td><code>summary</code> / <code>description</code></td><td>Action title and help text in the designer</td><td>"Get asset risk"</td></tr>
+<tr><td><code>x-ms-summary</code></td><td>Friendly name for a parameter or response property</td><td><code>riskScore</code> → "Risk score"</td></tr>
+<tr><td><code>x-ms-visibility</code></td><td><code>important</code> (always shown), <code>advanced</code> (under "Show advanced options"), <code>internal</code> (hidden; must have a default if required)</td><td><code>includeFactors</code> is advanced</td></tr>
+<tr><td><code>x-ms-dynamic-values</code> / <code>x-ms-dynamic-schema</code></td><td>Drop-down values or response shape fetched at design time from another operation</td><td>A future "List assets" drop-down</td></tr>
+<tr><td><code>x-ms-trigger</code></td><td>Marks an operation as a trigger: <code>single</code> / <code>batch</code> for polling, or a webhook trigger with <code>x-ms-notification-url</code></td><td>Not used (we use Service Bus for events)</td></tr>
+<tr><td><code>x-ms-url-encoding</code></td><td><code>single</code> or <code>double</code> encoding of path parameters</td><td><code>assetId</code></td></tr>
+<tr><td><code>x-ms-connector-metadata</code></td><td>Website, privacy policy, categories (needed for certification)</td><td>Contoso links</td></tr>
+</table></div>
+
+<div class="code" data-title="code/custom-connector/apiDefinition.swagger.json (excerpt)"><pre><code>"/assets/{assetId}/risk": {
+  "get": {
+    "operationId": "GetAssetRisk",
+    "summary": "Get asset risk",
+    "x-ms-visibility": "important",
+    "parameters": [
+      { "name": "assetId", "in": "path", "required": true, "type": "string",
+        "x-ms-summary": "Asset ID", "x-ms-url-encoding": "single" },
+      { "name": "includeFactors", "in": "query", "required": false, "type": "boolean",
+        "default": true, "x-ms-summary": "Include factors", "x-ms-visibility": "advanced" }
+    ],
+    "responses": {
+      "200": { "description": "Risk assessment", "schema": { "$ref": "#/definitions/AssetRisk" } },
+      "404": { "description": "Asset not found", "schema": { "$ref": "#/definitions/ApiError" } }
+    }
+  }
+},
+"securityDefinitions": {
+  "api_key": { "type": "apiKey", "in": "header", "name": "x-functions-key" }
+}</code></pre></div>
+<dl class="read-like">
+  <dt>operationId: "GetAssetRisk"</dt><dd>The stable contract name. Treat it like a public method name in a NuGet package: add new operations rather than renaming.</dd>
+  <dt>"$ref": "#/definitions/AssetRisk"</dt><dd>A typed response schema. Without it, Power Fx sees an untyped blob and makers must parse JSON by hand. With it, they get <code>.riskScore</code> and <code>.riskBand</code> in IntelliSense.</dd>
+  <dt>securityDefinitions.api_key</dt><dd>Tells the platform to ask for a key when a connection is created and to send it in the <code>x-functions-key</code> header on every call. The key lives in the connection, never in the app.</dd>
+</dl>
+
+<h3>Actions and triggers</h3>
+<p>A connector exposes two kinds of operation. Marcus's risk lookup is an action. A trigger would be the API telling <em>us</em> something happened.</p>
+<ul>
+  <li><b>Actions</b> are request/response operations. A canvas app or flow calls them synchronously. A connector call must answer in about two minutes. For longer work, return <code>202 Accepted</code> with a <code>Location</code> header; Power Automate follows the asynchronous polling pattern automatically.</li>
+  <li><b>Polling triggers</b> (<code>x-ms-trigger: single|batch</code>) are called on a schedule and return new items since a state token. Simple, but they consume requests even when nothing changes.</li>
+  <li><b>Webhook triggers</b> register a callback URL with the API (<code>x-ms-notification-url</code>) and need a matching "delete subscription" operation. Use them when the source can push events.</li>
+</ul>
+
+<h3>Policies (no-code request and response shaping)</h3>
+<p>Real APIs are rarely shaped exactly the way makers need. Before you reach for code, try policies. Policies are a short list of pre-built templates applied by the gateway, a bit like the request and response transformations you may have configured in an integration middleware. The ones you will use most:</p>
+<div class="table-wrap"><table>
+<tr><th>Policy template</th><th>Typical use</th></tr>
+<tr><td><b>Set host URL</b> (<code>dynamichosturl</code>)</td><td>Choose the host at run time: from a connection parameter or, in a solution, from an environment variable. This is how one definition points at Dev, Test and Prod APIs.</td></tr>
+<tr><td><b>Set HTTP header</b> / <b>Set query string parameter</b></td><td>Add a fixed API version header, a tenant code, or a header a legacy API expects.</td></tr>
+<tr><td><b>Route request</b></td><td>Rewrite the path for one operation (for example, map a clean public path onto an ugly backend path).</td></tr>
+<tr><td><b>Convert object to array / array to object</b>, <b>Set property</b></td><td>Fix response shapes that Power Fx or the flow designer handle poorly.</td></tr>
+</table></div>
+
+<h3>Custom code (C# script)</h3>
+<p>When policies are not enough, there is one more rung inside the connector itself. You can add a C# script on the <b>Code</b> tab. It is a class named <code>Script</code> deriving from <code>ScriptBase</code> with one method, <code>ExecuteAsync</code>. You can see the request, call the backend with <code>Context.SendAsync</code>, and change the response.</p>
+<div class="code" data-title="code/custom-connector/script.csx (excerpt)"><pre><code>public class Script : ScriptBase
+{
+    public override async Task&lt;HttpResponseMessage&gt; ExecuteAsync()
+    {
+        HttpResponseMessage response = await this.Context
+            .SendAsync(this.Context.Request, this.CancellationToken).ConfigureAwait(false);
+
+        if (this.Context.OperationId == "GetAssetRisk" &amp;&amp; response.IsSuccessStatusCode)
+        {
+            JObject json = JObject.Parse(await response.Content.ReadAsStringAsync());
+            json["riskColour"] = (string)json["riskBand"] == "Critical" ? "#B42318" : "#0F7B6C";
+            response.Content = CreateJsonContent(json.ToString());
+        }
+        return response;
+    }
+}</code></pre></div>
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Putting business logic in connector custom code. At time of writing the script must finish within <b>5 seconds</b>, only a short list of namespaces is allowed, there is no debugger, and the code is hidden from most code reviews. Use it for small shape fixes. Anything that needs tests, libraries or state belongs in the API itself (the Function).</p></div>
+
+<!-- ===================================================== -->
+<p>The connector now has a shape. The next question is the one your security team will ask first: who is calling, and how do we know?</p>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">05.3</span>Authentication options</h2>
+<p>Authentication is the decision that most affects security, licensing conversations and the user experience. Choose it per API, not per app.</p>
+<p>Think about the integrations you have supported over the years. Some used a shared service account whose password lived in three config files; when it expired, everything stopped at once and nobody could say who had actually called what. Others used proper tokens, and the audit trail named a real person. At Contoso, Dev starts with an API key in Dev because it is fast, and plans the move to Microsoft Entra ID before go-live, because auditors will want to know which planner requested each risk score. Here are your options on the platform.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Who the API sees</th><th>Where the secret lives</th><th>Use it for</th><th>Watch out</th></tr>
+<tr><td><b>No authentication</b></td><td>Anyone</td><td>Nowhere</td><td>Public read-only data</td><td>Almost never right for enterprise APIs</td></tr>
+<tr><td><b>API key</b></td><td>"Some caller with the key"</td><td>In each connection</td><td>Dev, internal APIs, Azure Function keys, APIM subscription keys</td><td>Shared secret, no user identity; rotation means updating every connection. Connections with shared credentials can be shared implicitly when an app is shared.</td></tr>
+<tr><td><b>Basic</b></td><td>A service account</td><td>In each connection</td><td>Legacy APIs only (some Maximo installs)</td><td>Password in a connection; no MFA; avoid for new work</td></tr>
+<tr><td><b>OAuth 2.0 · Microsoft Entra ID</b></td><td>The signed-in <em>user</em> (delegated)</td><td>Client secret in connector; tokens per connection</td><td>Production APIs in your tenant (Function with Easy Auth, APIM, Graph-style APIs)</td><td>Two app registrations, consent, redirect URI per connector</td></tr>
+<tr><td><b>OAuth 2.0 · generic / other providers</b></td><td>The user at that provider</td><td>Client secret in connector</td><td>SaaS APIs (Salesforce, ServiceNow, Google, custom IdPs)</td><td>Provider-specific scopes and refresh behaviour</td></tr>
+</table></div>
+
+<h3>Microsoft Entra ID OAuth, step by step</h3>
+<p>This is the option I'd want for any production API you own, so let me walk you through it carefully. For an API you own, you register <b>two</b> applications in Microsoft Entra ID. If you have secured a SPA calling a .NET Core Web API, this is exactly the same pattern, with the connector playing the client.</p>
+<ol>
+  <li><b>API app registration</b> (<i>Contoso AWOM Risk API</i>): <span class="ui">Expose an API</span> → Application ID URI <code>api://contoso-awom-risk-api</code> → add scope <code>user_impersonation</code>. On the Function App enable <span class="ui">Authentication</span> → Microsoft identity provider → use this registration → require authentication → allowed audience <code>api://contoso-awom-risk-api</code>.</li>
+  <li><b>Client app registration</b> (<i>Contoso AWOM Risk Connector</i>): create a client secret; <span class="ui">API permissions</span> → add the API's <code>user_impersonation</code> scope → grant admin consent.</li>
+  <li><b>Connector Security tab</b>: OAuth 2.0 → Identity provider <span class="ui">Microsoft Entra ID</span> → client ID and secret of the client app → Resource URL <code>api://contoso-awom-risk-api</code> → Scope <code>api://contoso-awom-risk-api/user_impersonation</code> (or leave empty and rely on the resource) → save. The wizard then shows a <b>Redirect URL</b> unique to this connector (format <code>https://global.consent.azure-apim.net/redirect/…</code>). Add it to the client app registration as a Web redirect URI.</li>
+  <li>Store the client secret in Key Vault and reference it through a secret-type environment variable in the solution (supported for custom connector OAuth settings; verify the current list of supported fields in Learn).</li>
+</ol>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 400" role="img" aria-label="OAuth 2.0 sequence between user, connector, Entra ID and API">
+    <defs><marker id="a53" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5" font-weight="700" text-anchor="middle">
+      <rect x="30" y="14" width="140" height="40" rx="8" class="s-brand-soft"/><text x="100" y="39" class="s-brand">User (Priya)</text>
+      <rect x="230" y="14" width="160" height="40" rx="8" class="s-teal-soft"/><text x="310" y="39" class="s-teal">Connector + connection</text>
+      <rect x="450" y="14" width="140" height="40" rx="8" class="s-sunk"/><text x="520" y="39" class="s-ink">Microsoft Entra ID</text>
+      <rect x="650" y="14" width="150" height="40" rx="8" class="s-blue-soft"/><text x="725" y="39" class="s-blue">Function (Easy Auth)</text>
+    </g>
+    <g class="s-line" stroke-width="1.5" stroke-dasharray="4 4">
+      <line x1="100" y1="54" x2="100" y2="390" class="s-ink-st"/>
+      <line x1="310" y1="54" x2="310" y2="390" class="s-ink-st"/>
+      <line x1="520" y1="54" x2="520" y2="390" class="s-ink-st"/>
+      <line x1="725" y1="54" x2="725" y2="390" class="s-ink-st"/>
+    </g>
+    <g font-size="11.5" class="s-ink2">
+      <line x1="100" y1="82" x2="306" y2="82" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="108" y="76">1 · Create connection (first use)</text>
+      <line x1="310" y1="112" x2="516" y2="112" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="318" y="106">2 · Sign-in redirect (client ID, resource)</text>
+      <line x1="520" y1="142" x2="104" y2="142" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="330" y="136">3 · User signs in, MFA, consents</text>
+      <line x1="520" y1="172" x2="314" y2="172" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="328" y="166">4 · Auth code to connector redirect URL</text>
+      <line x1="310" y1="202" x2="516" y2="202" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="318" y="196">5 · Code + client secret → token</text>
+      <line x1="520" y1="232" x2="314" y2="232" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="328" y="226">6 · Access + refresh token (stored)</text>
+      <rect x="20" y="248" width="780" height="22" rx="4" class="s-soft"/>
+      <text x="410" y="263" text-anchor="middle" class="s-ink3" font-size="11" font-weight="700">AT RUN TIME (every call, token refreshed silently)</text>
+      <line x1="310" y1="298" x2="721" y2="298" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="318" y="292">7 · GET /api/assets/MX-100102/risk · Authorization: Bearer …</text>
+      <text x="735" y="322" font-size="11">8 · validate issuer,</text>
+      <text x="735" y="337" font-size="11">audience, expiry</text>
+      <line x1="725" y1="358" x2="314" y2="358" class="s-ink-st" stroke-width="2" marker-end="url(#a53)"/>
+      <text x="330" y="352">9 · 200 JSON (API knows the user: X-MS-CLIENT-PRINCIPAL)</text>
+      <path d="M725 372 q 40 10 0 18" class="s-ink-st" fill="none" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <text x="560" y="386" font-size="11" class="s-ink3">optional OBO → downstream API</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.3 · Microsoft Entra ID OAuth for a custom connector.</b> Steps 1 to 6 happen once per connection (the authorization code flow). Steps 7 to 9 happen on every call. The API sees a real user, so it can audit, authorise per role and, if needed, use the on-behalf-of flow to call the next API as that user.</figcaption>
+</figure>
+
+<h3>On-behalf-of (OBO): passing the user further down</h3>
+<p>Sometimes the user's identity needs to travel further than one hop. Picture the risk API needing to read Maximo data that is itself protected by Entra ID, and Contoso wanting Maximo to see Marcus, not a service account. The on-behalf-of flow is what your <em>API</em> does with the user's token when it must call another protected API (Microsoft Graph, Dataverse, or Maximo behind Entra ID) as the same user. The Function receives the bearer token, exchanges it at Entra ID for a token for the downstream resource (<code>Microsoft.Identity.Web</code> does this with <code>ITokenAcquisition</code>), and calls on. The user's permissions apply end to end. The connector's Security tab also has an "Enable on-behalf-of login" option for specific Entra ID scenarios; read the current Learn guidance before ticking it, because it changes how tokens are acquired.</p>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>"Users must only see data they are allowed to see in the backend system" → OAuth 2.0 with Microsoft Entra ID (delegated, per-user connections), not an API key. "Minimise effort, internal API, service-level access" → API key or APIM subscription key. "Connector must call different URLs in Dev/Test/Prod" → environment variable for the host (policy) in a solution, not separate connectors.</p></div>
+
+<!-- ===================================================== -->
+<p>We know what a connector is made of and how it authenticates. Now let's actually build one, test it properly and get it from Dev to Prod without anyone editing it by hand.</p>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">05.4</span>Build, test and ship a custom connector</h2>
+<p>A pattern I see again and again: the connector works beautifully in Dev, and then someone imports the solution into Test, opens the connector and "just fixes the URL". From that moment it is no longer the same component in each environment. In this section I'll show you how Dev builds the <i>Contoso Asset Risk API</i> connector so that never has to happen.</p>
+
+<h3>Five ways to create the definition</h3>
+<div class="table-wrap"><table>
+<tr><th>Start from</th><th>Where</th><th>When it fits</th></tr>
+<tr><td><b>Blank</b></td><td>Solutions → New → Automation → Custom connector → <i>Create from blank</i></td><td>Small API, no spec. Use <i>Import from sample</i> per operation to infer schemas from a sample request/response.</td></tr>
+<tr><td><b>OpenAPI file or URL</b></td><td>… → <i>Import an OpenAPI file</i> / <i>Import an OpenAPI from URL</i></td><td>Your API publishes Swagger 2.0. Best for code-first APIs. Demo D6 uses this.</td></tr>
+<tr><td><b>Postman collection</b></td><td>… → <i>Import a Postman collection</i> (v1 format)</td><td>The team tests with Postman already. Review the generated schemas carefully.</td></tr>
+<tr><td><b>Azure API Management</b></td><td>Azure portal → API Management → APIs → API → <span class="ui">Create a Power Connector</span></td><td>APIM is your front door. The connector is generated with APIM's host and subscription-key security.</td></tr>
+<tr><td><b>GitHub / CLI</b></td><td><code>pac connector create</code> or <code>paconn create</code> from definition files</td><td>Connector as code in source control, CI-built (independent publisher connectors use this route)</td></tr>
+</table></div>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerapps.com · Solutions › ContosoAWOM › Contoso Asset Risk API</span></div>
+  <svg viewBox="0 0 820 360" role="img" aria-label="Custom connector wizard mockup">
+    <rect x="0" y="0" width="820" height="360" class="s-bg"/>
+    <rect x="0" y="0" width="820" height="50" class="s-soft"/>
+    <rect x="16" y="12" width="26" height="26" rx="6" class="s-brand"/>
+    <text x="54" y="31" class="s-ink" font-size="15" font-weight="700">Contoso Asset Risk API</text>
+    <rect x="560" y="12" width="120" height="26" rx="6" class="s-brand"/><text x="620" y="30" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Update connector</text>
+    <rect x="690" y="12" width="114" height="26" rx="6" class="s-sunk"/><text x="747" y="30" text-anchor="middle" class="s-ink2" font-size="12">Swagger editor</text>
+    <g font-size="12.5">
+      <text x="24" y="78" class="s-ink3">1. General</text>
+      <text x="124" y="78" class="s-ink3">2. Security</text>
+      <text x="226" y="78" class="s-brand" font-weight="700">3. Definition</text>
+      <rect x="226" y="84" width="76" height="3" class="s-brand"/>
+      <text x="334" y="78" class="s-ink3">4. Code</text>
+      <text x="414" y="78" class="s-ink3">5. Test</text>
+    </g>
+    <line x1="0" y1="96" x2="820" y2="96" class="s-line" stroke-width="1"/>
+    <!-- left list -->
+    <rect x="16" y="110" width="200" height="236" rx="8" class="s-soft"/>
+    <text x="28" y="132" class="s-ink3" font-size="11" font-weight="700">ACTIONS (3)</text>
+    <rect x="24" y="142" width="184" height="28" rx="6" class="s-brand-soft"/><text x="34" y="161" class="s-brand" font-size="12" font-weight="700">GetAssetRisk</text>
+    <text x="34" y="191" class="s-ink2" font-size="12">CreateMaximoWorkOrder</text>
+    <text x="34" y="217" class="s-ink2" font-size="12">GetMaximoWorkOrder</text>
+    <text x="28" y="250" class="s-ink3" font-size="11" font-weight="700">TRIGGERS (0)</text>
+    <text x="28" y="282" class="s-ink3" font-size="11" font-weight="700">REFERENCES (5)</text>
+    <text x="28" y="314" class="s-ink3" font-size="11" font-weight="700">POLICIES (1)</text>
+    <text x="34" y="334" class="s-ink2" font-size="11.5">Set host URL ← cu_AssetRiskApiHost</text>
+    <!-- main -->
+    <text x="236" y="128" class="s-ink" font-size="13" font-weight="700">General</text>
+    <text x="236" y="150" class="s-ink3" font-size="11">Summary</text>
+    <rect x="236" y="156" width="270" height="24" rx="4" class="s-soft s-line" stroke-width="1"/><text x="244" y="172" class="s-ink" font-size="12">Get asset risk</text>
+    <text x="520" y="150" class="s-ink3" font-size="11">Operation ID</text>
+    <rect x="520" y="156" width="280" height="24" rx="4" class="s-soft s-line" stroke-width="1"/><text x="528" y="172" class="s-ink" font-size="12">GetAssetRisk</text>
+    <text x="236" y="204" class="s-ink" font-size="13" font-weight="700">Request</text>
+    <rect x="236" y="212" width="564" height="34" rx="6" class="s-soft"/>
+    <rect x="246" y="219" width="46" height="20" rx="4" class="s-teal"/><text x="269" y="233" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">GET</text>
+    <text x="302" y="234" class="s-ink2" font-size="12" font-family="monospace">https://{host}/api/assets/{assetId}/risk</text>
+    <text x="246" y="268" class="s-ink3" font-size="11">Path</text>
+    <rect x="280" y="256" width="70" height="20" rx="10" class="s-brand-soft"/><text x="315" y="270" text-anchor="middle" class="s-brand" font-size="11">assetId</text>
+    <text x="370" y="268" class="s-ink3" font-size="11">Query</text>
+    <rect x="410" y="256" width="100" height="20" rx="10" class="s-brand-soft"/><text x="460" y="270" text-anchor="middle" class="s-brand" font-size="11">includeFactors</text>
+    <text x="236" y="302" class="s-ink" font-size="13" font-weight="700">Response</text>
+    <rect x="236" y="310" width="564" height="34" rx="6" class="s-soft"/>
+    <rect x="246" y="317" width="46" height="20" rx="4" class="s-teal-soft"/><text x="269" y="331" text-anchor="middle" class="s-teal" font-size="11" font-weight="700">200</text>
+    <text x="302" y="332" class="s-ink2" font-size="12">assetId · riskScore · riskBand · failureProbability90d · recommendedAction · factors</text>
+  </svg>
+  <figcaption><b>Figure 5.4 · The custom connector wizard, Definition tab.</b> Actions on the left, the selected operation's request and typed response on the right, and the policy that reads the host from an environment variable. Toggle <b>Swagger editor</b> to edit the raw OpenAPI.</figcaption>
+</figure>
+
+<h3>Testing</h3>
+<p>Test from the inside out. When something breaks, you want to know which layer broke, not just that "the app shows an error".</p>
+<ol>
+  <li><b>Test the API first, without the platform.</b> <code>curl</code>, a <code>.http</code> file in VS Code, or Postman, with the same header the connector will send. If it fails here, it will fail in the connector with a less helpful message.</li>
+  <li><b>Connector Test tab.</b> <span class="ui">Update connector</span> → <span class="ui">New connection</span> → choose the operation → enter parameters → <span class="ui">Test operation</span>. You see the exact request URL, headers (secrets masked) and the raw response. Use <i>Schema validation</i> to catch responses that do not match the definition.</li>
+  <li><b>Consumer test.</b> One canvas formula and one flow action. Check that the typed fields appear and that error responses (400/404) surface usefully: in Power Fx wrap calls with <code>IfError()</code>; in flows use the Try/Catch scopes from Module 04.</li>
+  <li><b>Automated.</b> Keep API-level tests in the Function project (xUnit). The connector itself is a thin contract; validate it in CI with <code>paconn validate --api-def</code>.</li>
+</ol>
+
+<h3>Solution-aware connectors, sharing and connection references</h3>
+<p>Here's where the connector joins the rest of AWOM. Everything you learned about solutions and connection references in Module 04 applies here too, with a few connector-specific twists.</p>
+<ul>
+  <li><b>Create connectors inside a solution</b> (Solutions → <i>ContosoAWOM</i> → New → Automation → Custom connector). Connectors created outside solutions can be added with <span class="ui">Add existing</span>, but you then have to remember to do it.</li>
+  <li><b>Definition vs connection.</b> The solution carries the definition. Connections (credentials) are never exported. Each environment needs its own connection, created by the person or service principal that owns it.</li>
+  <li><b>Connection reference</b> <code>cu_CR_AssetRiskApi</code> is what the flow binds to. At import you map it to a connection in the target environment, interactively or through the deployment settings file (<code>pac solution create-settings</code>; see <a href="07-alm-devops.html">Module 07</a>).</li>
+  <li><b>Sharing.</b> A connector that is not in a solution is shared like an app (<span class="ui">Share</span> → Can use / Can edit). When you share a canvas app that uses a custom connector, the connector is shared with app users automatically; each user then creates (or is given) a connection. Shared-credential connections (API key, basic) can be <em>implicitly</em> shared with app users, which means the key effectively belongs to the app. That is a security decision, so make it explicitly.</li>
+  <li><b>Licensing.</b> Custom connectors are premium. Users of apps and flows that use them need a premium licence (Power Apps Premium / per app, Power Automate Premium or Process, or pay-as-you-go). Agree this before the design is signed off.</li>
+  <li><b>DLP.</b> Custom connectors appear in DLP policies. Classify <i>Contoso Asset Risk API</i> as <b>Business</b> in <i>Contoso Baseline</i>; you can also set a default rule for custom connectors by host URL pattern (for example allow <code>*.contoso.com</code>, block everything else). See <a href="08-security-governance.html">Module 08</a>.</li>
+</ul>
+
+<h3>The host for ALM: environment variable, not a hard-coded URL</h3>
+<p>This is the fix for the "just fix the URL in Test" problem. The Dev environment calls <code>func-contoso-awom-dev</code>, Prod calls <code>func-contoso-awom-prod</code>. You do not want three connectors. In a solution-aware connector, reference an environment variable instead of a fixed host, using the syntax <code>@environmentVariables("cu_AssetRiskApiHost")</code>. The usual place is the <b>Set host URL</b> policy:</p>
+<div class="code" data-title="code/custom-connector/apiProperties.json (excerpt)"><pre><code>"policyTemplateInstances": [
+  {
+    "templateId": "dynamichosturl",
+    "title": "Set host URL from environment variable",
+    "parameters": {
+      "x-ms-apimTemplateParameter.urlTemplate": "@environmentVariables(\"cu_AssetRiskApiHost\")/api"
+    }
+  }
+]</code></pre></div>
+<dl class="read-like">
+  <dt>templateId: "dynamichosturl"</dt><dd>The internal name of the <i>Set host URL</i> policy template.</dd>
+  <dt>@environmentVariables("cu_AssetRiskApiHost")</dt><dd>Resolved at run time from the env var in the current environment. Value in Dev: <code>https://func-contoso-awom-dev.azurewebsites.net</code>. The env var must be in the same solution as the connector, and you set the per-environment value in the deployment settings file.</dd>
+</dl>
+<div class="callout tip"><div class="label">Tip · fallback if your tenant behaves differently</div>
+<p>Support for env vars in connector fields has grown over time (host, policy parameters, OAuth client ID and secret). If a field does not accept the expression in your tenant, keep the Dev host in the definition and run <code>pac connector update</code> with a per-environment definition file in the release pipeline. Either way, never edit a managed connector by hand in Test or Prod.</p></div>
+
+<h3>Connectors from the command line</h3>
+<p>If you prefer to keep the connector as code, alongside the Function in source control, the CLI is your friend. This is how Dev keeps the definition and the API in step.</p>
+<div class="tabs">
+<div class="tab-panel" data-tab="pac connector (recommended)">
+<div class="code" data-title="PowerShell · Power Platform CLI"><pre><code>pac auth create --name awom-dev --environment "https://contoso-awom-dev.crm.dynamics.com"
+
+# create inside the solution
+pac connector create `
+  --api-definition-file .\apiDefinition.swagger.json `
+  --api-properties-file .\apiProperties.json `
+  --script-file .\script.csx `
+  --solution-unique-name ContosoAWOM
+
+pac connector list
+pac connector update --connector-id &lt;id&gt; --api-definition-file .\apiDefinition.swagger.json
+pac connector download --connector-id &lt;id&gt; --outputDirectory .\downloaded
+
+# scaffold a new connector project (definition, properties, optional script/settings)
+pac connector init --outputDirectory .\NewConnector --generate-script-file --generate-settings-file</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="paconn (legacy)">
+<div class="code" data-title="PowerShell · paconn (Python)"><pre><code>pip install paconn
+paconn login
+paconn validate --api-def apiDefinition.swagger.json
+paconn create  --api-prop apiProperties.json --api-def apiDefinition.swagger.json --script script.csx
+paconn update  --settings settings.json
+paconn download --environment &lt;env-id&gt; --connector-id &lt;id&gt;</code></pre></div>
+<p><code>paconn</code> does not add the connector to a solution. Prefer <code>pac connector</code> for ALM; keep <code>paconn validate</code> for CI and for certification submissions.</p>
+</div>
+</div>
+
+<h3>Throttling and limits</h3>
+<p>Now imagine go-live: 300 technicians open assets at the start of the shift and every screen asks for a risk score. Here's what limits you.</p>
+<ul>
+  <li><b>Per connection.</b> The platform throttles each connection. At time of writing, custom connectors allow around <b>500 requests per minute per connection</b>; verify the current number in Learn. One shared API-key connection used by 300 technicians hits that sooner than 300 per-user OAuth connections.</li>
+  <li><b>Per user / per flow.</b> Power Platform request limits per licence per 24 hours, and Power Automate action limits, still apply on top (Module 06).</li>
+  <li><b>Your API.</b> Return <code>429 Too Many Requests</code> with <code>Retry-After</code> when overloaded. Power Automate's default retry policy honours it. Canvas apps do not retry automatically, so design formulas to fail gracefully.</li>
+  <li><b>Real rate limiting</b> (per consumer, per product, quotas) is an API Management policy (<code>rate-limit-by-key</code>, <code>quota-by-key</code>), not a connector feature.</li>
+</ul>
+
+<h3>Certification and independent publishers (brief)</h3>
+<p>Connectors can be published for all tenants. <b>Verified publisher</b> connectors are submitted by the company that owns the API, through the certification process (Partner Center) with a definition, icon, test credentials and documentation. <b>Independent publisher</b> connectors are built by community members who do not own the API, submitted through the <code>microsoft/PowerPlatformConnectors</code> GitHub repository. Both pass Microsoft review. For Contoso, a private, solution-aware connector is correct: the API is internal.</p>
+
+<details class="tryit">
+  <summary>Try it now · pick the authentication</summary>
+  <div class="q">Choose the connector authentication for each case and say why.</div>
+  <ol>
+    <li>The risk API in the Dev environment, used by two developers.</li>
+    <li>The same API in Prod. Auditors want to know which planner requested each risk score.</li>
+    <li>A legacy Maximo 7.6 REST API that only supports a service account and password, read-only.</li>
+    <li>A partner's SaaS asset registry that uses its own OAuth server.</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>API key (function key). Fast, fine for dev, rotated easily.</li>
+    <li>OAuth 2.0 with Microsoft Entra ID (delegated). The Function sees the user's identity and can log it.</li>
+    <li>Basic as a stop-gap, better: put API Management in front, keep the Maximo credential in APIM (named value from Key Vault) and expose Entra ID or subscription-key auth to the platform.</li>
+    <li>OAuth 2.0 generic (or the provider's template) with that provider's authorize and token URLs.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<p>Marcus now has his risk score, in the app, in the flow, and soon in the Maintenance Assistant agent, all through one connector. Let's turn to Priya, still looking at a bare number on her phone.</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">05.5</span>Power Apps component framework (PCF)</h2>
+<p>Here's the concept: sometimes the problem is not data, it is presentation. The platform's standard controls show a whole number as a text box. Priya needs to see, at a glance and in bright sunlight, whether 38 means "fine" or "call someone". That needs a control the platform does not ship.</p>
+<p>You have probably been here before: a SharePoint page that needed a custom web part, or a Maximo screen that needed a custom control class. On Power Platform the answer is a <b>code component</b>. At Contoso, Dev builds <code>Contoso.HealthGauge</code>, bound to <code>cu_healthscore</code>, for both the AWOM Back Office form and the AWOM Field Inspector app.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p>A <b>code component</b> built with the <b>Power Apps component framework</b> is a TypeScript (optionally React) control, described by a manifest, that the platform hosts inside model-driven forms and views, canvas apps and Power Pages. It receives data and configuration from the host, renders its own UI, and returns changed values to the host.</p></div>
+
+<p>PCF replaced the old "HTML web resource in an iframe" approach. A code component runs in the same page as the form, has access to the platform's context (formatting, user settings, device APIs, and in model-driven apps the Web API), is packaged in a solution, and is reusable across apps. If you have built web parts for SharePoint Framework (SPFx), the shape is very similar: a manifest, a TypeScript class, a local workbench, and a package you deploy.</p>
+
+<h3>Standard vs virtual (React) controls</h3>
+<p>Your first decision when you run <code>pac pcf init</code> is which kind of control to build. Here's how I think about it.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Standard control</th><th>Virtual control (React)</th></tr>
+<tr><td><b>Init</b></td><td><code>pac pcf init --template field</code></td><td><code>pac pcf init --template field --framework react</code></td></tr>
+<tr><td><b>Rendering</b></td><td>You own a <code>div</code> and manipulate the DOM (or mount your own React tree)</td><td><code>updateView</code> returns a <code>React.ReactElement</code>; the platform renders it in its own React tree</td></tr>
+<tr><td><b>Libraries</b></td><td>You bundle everything you import</td><td>React and Fluent UI come from the platform (<code>&lt;platform-library name="React"…/&gt;</code>, <code>&lt;platform-library name="Fluent"…/&gt;</code>), so bundles are much smaller</td></tr>
+<tr><td><b>Performance</b></td><td>Good for small, dependency-free controls</td><td>Better when many instances appear (grids, galleries) and for Fluent look and feel</td></tr>
+<tr><td><b>Manifest</b></td><td><code>control-type="standard"</code></td><td><code>control-type="virtual"</code></td></tr>
+<tr><td><b>Contoso choice</b></td><td><code>Contoso.HealthGauge</code>: one SVG, no dependencies</td><td>A future Fluent-based work-order grid</td></tr>
+</table></div>
+
+<h3>Field vs dataset components</h3>
+<p>The second decision is what the control binds to: one value, or a list of records. The gauge shows one asset's score, so it is a field component.</p>
+<ul>
+  <li><b>Field</b> (<code>--template field</code>): bound to one column through a <code>property</code> with <code>usage="bound"</code>. Replaces the control for that column on a form, or is bound to a value in a canvas app. Examples: gauge, star rating, masked input, signature.</li>
+  <li><b>Dataset</b> (<code>--template dataset</code>): bound to a view or subgrid through a <code>data-set</code> element. Receives records, columns, sorting, filtering and paging (<code>dataset.sortedRecordIds</code>, <code>dataset.paging.loadNextPage()</code>). Examples: calendar, kanban, map of assets, editable grid.</li>
+</ul>
+
+<h3>The manifest: the component's contract</h3>
+<p>Just like the OpenAPI file is the connector's contract, the manifest is the control's contract. It tells the platform what the control is called, what it binds to and what it needs. Here's the one for <code>Contoso.HealthGauge</code>.</p>
+<div class="code" data-title="code/pcf/HealthGauge/HealthGauge/ControlManifest.Input.xml (excerpt)"><pre><code>&lt;control namespace="Contoso" constructor="HealthGauge" version="1.0.0"
+         display-name-key="HealthGauge_Display_Key" description-key="HealthGauge_Desc_Key"
+         control-type="standard"&gt;
+  &lt;external-service-usage enabled="false"&gt;&lt;/external-service-usage&gt;
+
+  &lt;property name="healthScore" display-name-key="HealthScore_Display_Key"
+            of-type="Whole.None" usage="bound" required="true" /&gt;
+  &lt;property name="warningThreshold" display-name-key="WarningThreshold_Display_Key"
+            of-type="Whole.None" usage="input" default-value="60" /&gt;
+
+  &lt;resources&gt;
+    &lt;code path="index.ts" order="1" /&gt;
+    &lt;css path="css/HealthGauge.css" order="1" /&gt;
+    &lt;resx path="strings/HealthGauge.1033.resx" version="1.0.0" /&gt;
+  &lt;/resources&gt;
+&lt;/control&gt;</code></pre></div>
+<dl class="read-like">
+  <dt>namespace + constructor</dt><dd>Together they form the component's unique name, <code>Contoso.HealthGauge</code>. With the publisher prefix it becomes <code>cu_Contoso.HealthGauge</code> in the solution.</dd>
+  <dt>version="1.0.0"</dt><dd>Must increase every time you deploy a change. If it does not, the platform and browsers keep serving the cached bundle and you will "see no change".</dd>
+  <dt>usage="bound" / "input" / "output"</dt><dd><i>bound</i> is two-way with the column; <i>input</i> is configuration set by the maker; <i>output</i> is a value the control publishes (useful in canvas apps).</dd>
+  <dt>of-type / of-type-group</dt><dd>The column types the property accepts. A <code>type-group</code> lets one control bind to several numeric types.</dd>
+  <dt>external-service-usage</dt><dd>Set <code>enabled="true"</code> and list the domains if the control calls external services. That makes apps using it premium.</dd>
+  <dt>feature-usage (not shown)</dt><dd>Declare <code>&lt;uses-feature name="WebAPI" required="true"/&gt;</code> (or <code>Device.captureImage</code>, <code>Utility</code>) before using those APIs.</dd>
+</dl>
+
+<h3>The lifecycle</h3>
+<p>If you have written React components or SPFx web parts, the lifecycle will feel familiar. The one rule to remember: the host owns the data, and your control owns the pixels.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 380" role="img" aria-label="PCF lifecycle sequence">
+    <defs><marker id="a55" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="13" font-weight="700" text-anchor="middle">
+      <rect x="60" y="14" width="220" height="40" rx="8" class="s-brand-soft"/><text x="170" y="39" class="s-brand">Host (form / canvas runtime)</text>
+      <rect x="540" y="14" width="220" height="40" rx="8" class="s-blue-soft"/><text x="650" y="39" class="s-blue">Code component (index.ts)</text>
+    </g>
+    <line x1="170" y1="54" x2="170" y2="370" class="s-ink-st" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <line x1="650" y1="54" x2="650" y2="370" class="s-ink-st" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <g font-size="12" class="s-ink2">
+      <line x1="170" y1="86" x2="646" y2="86" class="s-brand-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="190" y="80"><tspan font-weight="700" class="s-ink">init</tspan>(context, notifyOutputChanged, state, container) · once: build DOM, wire events</text>
+      <line x1="170" y1="126" x2="646" y2="126" class="s-brand-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="190" y="120"><tspan font-weight="700" class="s-ink">updateView</tspan>(context) · first render, then on every data, size or mode change</text>
+      <rect x="660" y="150" width="150" height="46" rx="8" class="s-soft"/>
+      <text x="735" y="170" text-anchor="middle" font-size="11.5">user drags the slider</text>
+      <text x="735" y="186" text-anchor="middle" font-size="11.5">(local state: value = 72)</text>
+      <line x1="650" y1="216" x2="174" y2="216" class="s-teal-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="300" y="210"><tspan font-weight="700" class="s-ink">notifyOutputChanged</tspan>() · "I have a new value"</text>
+      <line x1="170" y1="252" x2="646" y2="252" class="s-brand-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="190" y="246"><tspan font-weight="700" class="s-ink">getOutputs</tspan>() → { healthScore: 72 } · host writes the column (form becomes dirty)</text>
+      <line x1="170" y1="290" x2="646" y2="290" class="s-brand-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="190" y="284"><tspan font-weight="700" class="s-ink">updateView</tspan>(context) · value echoed back; re-render (cheap, idempotent)</text>
+      <line x1="170" y1="342" x2="646" y2="342" class="s-red-st" stroke-width="2" marker-end="url(#a55)"/>
+      <text x="190" y="336"><tspan font-weight="700" class="s-ink">destroy</tspan>() · remove listeners, timers, subscriptions</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.5 · The code component lifecycle.</b> The host owns the data; the component owns the pixels. The component never writes to Dataverse directly for a bound value. It asks the host to call <code>getOutputs</code>, and the host saves with the rest of the form.</figcaption>
+</figure>
+
+<div class="code" data-title="code/pcf/HealthGauge/HealthGauge/index.ts (excerpt)"><pre><code>public updateView(context: ComponentFramework.Context&lt;IInputs&gt;): void {
+    this.context = context;
+    const score = context.parameters.healthScore;
+    this.value = score.raw === null ? null : this.clamp(score.raw);
+
+    const securityDenies = score.security ? !score.security.editable : false;
+    const readOnly = context.mode.isControlDisabled || securityDenies
+                     || context.parameters.allowEdit?.raw === "no";
+
+    this.slider.hidden = readOnly;
+    this.slider.disabled = readOnly;
+    this.render(this.value, true);           // update existing nodes; never rebuild the DOM
+}
+
+public getOutputs(): IOutputs {
+    return { healthScore: this.value ?? undefined };
+}</code></pre></div>
+<dl class="read-like">
+  <dt>score.raw</dt><dd>The typed value (<code>number | null</code>). <code>score.formatted</code> gives the user-locale string.</dd>
+  <dt>context.mode.isControlDisabled</dt><dd>True when the form is read-only, the record is inactive, the user lacks write privilege, or a canvas maker set <code>DisplayMode.View</code>/<code>Disabled</code>. A well-behaved control must respect it.</dd>
+  <dt>score.security?.editable</dt><dd>Column-level security. If a column security profile denies update, the control must not offer editing even if the form is editable.</dd>
+  <dt>getOutputs()</dt><dd>Returns only the bound properties that changed. Returning <code>undefined</code> clears the column.</dd>
+</dl>
+
+<h3>Toolchain: from <code>pac pcf init</code> to a managed solution</h3>
+<p>There are two loops here, and mixing them up is how teams end up with a control that works on Dev's machine and nowhere else. The inner loop is for Dev iterating quickly; the ALM path is for everything that leaves Dev.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="PCF developer loop and ALM path">
+    <defs><marker id="a56" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <text x="20" y="24" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">INNER LOOP (developer machine → Dev environment)</text>
+    <g font-size="12">
+      <rect x="20" y="36" width="170" height="70" rx="10" class="s-blue-soft"/><text x="105" y="62" text-anchor="middle" class="s-blue" font-weight="800">pac pcf init</text><text x="105" y="80" text-anchor="middle" class="s-ink2" font-size="11">--namespace Contoso</text><text x="105" y="95" text-anchor="middle" class="s-ink2" font-size="11">--template field</text>
+      <path d="M192 71 L218 71" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="220" y="36" width="170" height="70" rx="10" class="s-blue-soft"/><text x="305" y="62" text-anchor="middle" class="s-blue" font-weight="800">npm run build</text><text x="305" y="80" text-anchor="middle" class="s-ink2" font-size="11">TypeScript + webpack</text><text x="305" y="95" text-anchor="middle" class="s-ink2" font-size="11">ManifestTypes.d.ts</text>
+      <path d="M392 71 L418 71" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="420" y="36" width="170" height="70" rx="10" class="s-teal-soft"/><text x="505" y="62" text-anchor="middle" class="s-teal" font-weight="800">npm start watch</text><text x="505" y="80" text-anchor="middle" class="s-ink2" font-size="11">test harness :8181</text><text x="505" y="95" text-anchor="middle" class="s-ink2" font-size="11">live reload, mock data</text>
+      <path d="M592 71 L618 71" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="620" y="36" width="180" height="70" rx="10" class="s-amber-soft"/><text x="710" y="62" text-anchor="middle" class="s-amber" font-weight="800">pac pcf push</text><text x="710" y="80" text-anchor="middle" class="s-ink2" font-size="11">--publisher-prefix cu</text><text x="710" y="95" text-anchor="middle" class="s-ink2" font-size="11">Dev env only · unmanaged</text>
+    </g>
+    <text x="20" y="150" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">ALM PATH (build agent → pipelines)</text>
+    <g font-size="12">
+      <rect x="20" y="162" width="170" height="80" rx="10" class="s-brand-soft"/><text x="105" y="188" text-anchor="middle" class="s-brand" font-weight="800">pac solution init</text><text x="105" y="206" text-anchor="middle" class="s-ink2" font-size="11">--publisher-name</text><text x="105" y="221" text-anchor="middle" class="s-ink2" font-size="11">contosoutilities · cu</text>
+      <path d="M192 202 L218 202" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="220" y="162" width="170" height="80" rx="10" class="s-brand-soft"/><text x="305" y="188" text-anchor="middle" class="s-brand" font-weight="800">pac solution</text><text x="305" y="204" text-anchor="middle" class="s-brand" font-weight="800">add-reference</text><text x="305" y="222" text-anchor="middle" class="s-ink2" font-size="11">--path ..\HealthGauge</text>
+      <path d="M392 202 L418 202" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="420" y="162" width="170" height="80" rx="10" class="s-brand-soft"/><text x="505" y="188" text-anchor="middle" class="s-brand" font-weight="800">dotnet build</text><text x="505" y="206" text-anchor="middle" class="s-ink2" font-size="11">or msbuild /restore</text><text x="505" y="221" text-anchor="middle" class="s-ink2" font-size="11">-c Release → .zip</text>
+      <path d="M592 202 L618 202" class="s-ink-st" stroke-width="2" marker-end="url(#a56)"/>
+      <rect x="620" y="162" width="180" height="80" rx="10" class="s-brand"/><text x="710" y="190" text-anchor="middle" fill="#fff" font-weight="800">Managed solution</text><text x="710" y="208" text-anchor="middle" fill="#fff" font-size="11">imported Test → Prod</text><text x="710" y="223" text-anchor="middle" fill="#fff" font-size="11">by pipeline (Module 07)</text>
+    </g>
+    <rect x="20" y="258" width="780" height="32" rx="8" class="s-red-soft"/>
+    <text x="410" y="279" text-anchor="middle" class="s-red" font-size="12" font-weight="700">pac pcf push is for the inner loop only. Never treat the PowerAppsTools_cu solution it creates as a deployable artefact.</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.6 · Two paths for a code component.</b> The inner loop gets the control onto a Dev form in under a minute. The ALM path builds it reproducibly from source on a build agent and ships it inside the solution (in the case study, <code>ContosoAWOM_Apps</code>).</figcaption>
+</figure>
+
+<div class="code" data-title="PowerShell · PCF commands you will use"><pre><code># scaffold (field, standard) and install packages
+pac pcf init --namespace Contoso --name HealthGauge --template field --run-npm-install
+
+npm run build                 # compile, lint, generate ManifestTypes.d.ts
+npm start watch               # test harness on http://localhost:8181
+
+# inner loop: push straight into the Dev environment (temporary solution PowerAppsTools_cu)
+pac auth create --name awom-dev --environment "https://contoso-awom-dev.crm.dynamics.com"
+pac pcf push --publisher-prefix cu
+
+# ALM: a solution project that references the control project
+mkdir ContosoAWOM_Controls; cd ContosoAWOM_Controls
+pac solution init --publisher-name contosoutilities --publisher-prefix cu
+pac solution add-reference --path ..\HealthGauge
+dotnet build -c Release       # minified bundle; set SolutionPackageType in .cdsproj for managed/both</code></pre></div>
+
+<h3>Using the control</h3>
+<p>Once the gauge is in the solution, makers add it to the two AWOM apps. The steps differ a little between model-driven and canvas.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Model-driven app (<i>AWOM Back Office</i>)</th><th>Canvas app (<i>AWOM Field Inspector</i>)</th></tr>
+<tr><td><b>Prerequisite</b></td><td>None</td><td>Environment setting: Power Platform admin center → environment → <span class="ui">Settings</span> → <span class="ui">Product</span> → <span class="ui">Features</span> → <i>Allow publishing of canvas apps with code components</i> = On</td></tr>
+<tr><td><b>Add</b></td><td>Form designer → select <i>Health Score</i> → <span class="ui">+ Component</span> → <i>Contoso Health Gauge</i> → set thresholds → choose Web / Mobile / Tablet</td><td><span class="ui">Insert</span> → <span class="ui">Get more components</span> → <span class="ui">Code</span> tab → import → insert from <i>Code components</i></td></tr>
+<tr><td><b>Binding</b></td><td>Automatic to the column</td><td>Set <code>healthScore</code> to an expression, e.g. <code>galAssets.Selected.'Health Score'</code>; read changes from the control's output in <code>OnChange</code> and <code>Patch</code></td></tr>
+<tr><td><b>Context APIs</b></td><td>Full set incl. <code>context.webAPI</code>, <code>context.navigation</code></td><td>Subset; check the API availability table in Learn before relying on an API</td></tr>
+</table></div>
+
+<h3>Fluent UI, performance and accessibility</h3>
+<p>A control that works is not finished. Priya uses the gauge outdoors, on a phone, sometimes with gloves on, and another technician might use a screen reader. These are the qualities that separate a demo control from a production one.</p>
+<ul>
+  <li><b>Fluent UI.</b> Users expect controls to look like the rest of the app. For React controls use Fluent UI v9 (<code>@fluentui/react-components</code>) supplied as a platform library, so you do not ship it in your bundle. Model-driven apps can pass the current theme to the control (the <code>fluentDesignLanguage</code> context property) so the control follows the app's theme.</li>
+  <li><b>Performance.</b> Keep <code>init</code> light and <code>updateView</code> idempotent: update existing nodes, never rebuild the whole DOM. Use <code>context.updatedProperties</code> to skip work when only the size changed. Avoid Web API calls in <code>updateView</code> without caching. Watch bundle size (import single functions, not whole libraries; build with <code>PcfBuildMode=production</code>). For dataset controls, page instead of loading everything.</li>
+  <li><b>Accessibility.</b> Every interactive element reachable by keyboard; native inputs where possible; ARIA roles and labels (the gauge uses <code>role="meter"</code> with <code>aria-valuenow</code> and <code>aria-valuetext</code>); colour never the only signal (the gauge also prints "Good / Warning / Critical"); visible focus; support high contrast (<code>forced-colors</code>) and reduced motion; all strings in <code>.resx</code> files for localisation.</li>
+  <li><b>Scoping.</b> Prefix every CSS selector with the control's root class. A global <code>input { … }</code> in your CSS restyles the whole form.</li>
+</ul>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Building a PCF control to work around a data problem. A control that calls the Web API to compute a value on every form load, for example, is doing the server's job in the browser. Compute <code>cu_healthscore</code> on the server (formula column, plug-in or the risk Function) and let the control only <em>display</em> it.</p></div>
+
+<!-- ===================================================== -->
+<p>Priya now sees a coloured gauge that says "Critical" in words, not just a number. That leaves Sam's weekend: approved work orders that never reached Maximo. No connector or control fixes that. It needs Azure.</p>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">05.6</span>Azure services for Power Platform</h2>
+<p>Azure is step 6 of the ladder. Six services cover almost every Power Platform integration. The skill is to combine them with clear responsibilities, and to secure the links between them with Entra ID rather than shared secrets wherever you can.</p>
+<p>If you have run an Oracle Fusion or Maximo integration in production, you already know the shape of what we need: somewhere to host code, a queue that holds messages while the target is down, an error queue someone can reprocess, and a safe place for credentials. Azure gives you a managed service for each. Let me take them one at a time, always asking: what does Contoso use this for?</p>
+
+<h3>Azure Functions: your API behind the connector</h3>
+<p>Let's start with the piece that sits behind Marcus's connector. An Azure Function is the natural backend for a custom connector: small, event-driven, pay-per-use, and written in the language your team already knows. Contoso's Function App <code>func-contoso-awom-dev</code> uses the <b>.NET isolated worker model</b> with ASP.NET Core integration.</p>
+<div class="callout trainer"><div class="label">From the trainer · the .NET Core / Web API bridge</div>
+<p>With ASP.NET Core integration, an HTTP-triggered function looks almost exactly like a controller action. <code>Program.cs</code> uses the same host builder, dependency injection, <code>IHttpClientFactory</code>, <code>ILogger&lt;T&gt;</code> and configuration you use in a Web API. <code>[HttpTrigger(..., Route = "assets/{assetId}/risk")]</code> is your <code>[HttpGet("assets/{assetId}/risk")]</code>. You return <code>IActionResult</code>. The differences are the host (Functions runtime instead of Kestrel-only hosting), the scale model, and the trigger and binding attributes for non-HTTP events like Service Bus.</p></div>
+
+<div class="code" data-title="code/azure-function/AssetRiskFunctions.cs (excerpt)"><pre><code>[Function("GetAssetRisk")]
+public IActionResult GetAssetRisk(
+    [HttpTrigger(AuthorizationLevel.Function, "get", Route = "assets/{assetId}/risk")] HttpRequest req,
+    string assetId)
+{
+    if (!AssetIdPattern().IsMatch(assetId))
+        return new BadRequestObjectResult(new ApiError("InvalidAssetId", "…", correlationId));
+
+    AssetRiskResponse result = calculator.Calculate(assetId, includeFactors, correlationId);
+    logger.LogInformation("Risk for {AssetId}: {RiskScore} ({RiskBand})", result.AssetId, result.RiskScore, result.RiskBand);
+    return new OkObjectResult(result);
+}</code></pre></div>
+<dl class="read-like">
+  <dt>AuthorizationLevel.Function</dt><dd>The caller must present a function or host key (<code>x-functions-key</code> header or <code>?code=</code>). This is the API-key option of the connector.</dd>
+  <dt>Route = "assets/{assetId}/risk"</dt><dd>With the default <code>api</code> route prefix the URL is <code>/api/assets/{assetId}/risk</code>, matching <code>basePath</code> + path in the OpenAPI file.</dd>
+  <dt>ApiError</dt><dd>One error shape for every 4xx/5xx, declared in the OpenAPI file, so makers can read <code>.message</code> in a flow's Catch scope.</dd>
+</dl>
+
+<div class="table-wrap"><table>
+<tr><th>Decision</th><th>Options</th><th>Guidance</th></tr>
+<tr><td>Worker model</td><td>Isolated worker vs in-process</td><td>Isolated. The in-process model reaches end of support in November 2026. Target a supported .NET LTS (the course code uses .NET 8 to match the case study; new production work should move to the current LTS).</td></tr>
+<tr><td>Hosting plan</td><td>Flex Consumption, Premium, Dedicated (App Service), Container Apps</td><td>Flex Consumption for most APIs (scale to zero, VNet integration, always-ready instances optional). Premium when you need no cold start and long runs. Dedicated if you already run an App Service plan.</td></tr>
+<tr><td>Caller authentication</td><td>Function keys; App Service Authentication (Easy Auth) with Entra ID; APIM in front</td><td>Keys for dev and service-to-service with one caller. Easy Auth with Entra ID for production user-facing APIs. APIM when there are many consumers.</td></tr>
+<tr><td>Outbound authentication</td><td>Connection strings / keys; managed identity</td><td>Managed identity to Key Vault, Service Bus, Storage and Dataverse. No secrets in app settings.</td></tr>
+<tr><td>Observability</td><td>Application Insights</td><td>Always on. Log a correlation ID that also appears in Dataverse (<code>cu_integrationlog.cu_correlationid</code>).</td></tr>
+</table></div>
+
+<div class="callout tip"><div class="label">Function keys vs Easy Auth, in one line</div>
+<p>A function key says "this caller knows the secret". Easy Auth with Entra ID says "this is Priya, signed in with MFA, and the token was issued for this API". Use keys to get started; plan the move to Entra ID before go-live.</p></div>
+
+<h3>Logic Apps or Power Automate?</h3>
+<p>This is the question I get asked most often by teams that have both an Azure group and a Power Platform group. Both use the same workflow engine and the same connector catalogue. The difference is who owns them, how they are governed, and how they are paid for.</p>
+<div class="table-wrap"><table>
+<tr><th>Dimension</th><th>Power Automate (cloud flows)</th><th>Azure Logic Apps (Consumption / Standard)</th></tr>
+<tr><td><b>Typical owner</b></td><td>Makers, fusion teams, business-process owners</td><td>Integration / Azure engineering team</td></tr>
+<tr><td><b>Authoring</b></td><td>Browser designer, Copilot, in solutions</td><td>Azure portal or VS Code; Standard is a project you can version as code</td></tr>
+<tr><td><b>Governance</b></td><td>DLP policies, Managed Environments, environment roles, CoE Starter Kit</td><td>Azure RBAC, Azure Policy, resource locks, tags</td></tr>
+<tr><td><b>Networking</b></td><td>Multi-tenant SaaS; on-premises data gateway; Power Platform VNet support (subnet delegation) for supported connectors</td><td>Standard runs single-tenant with VNet integration and private endpoints; built-in connectors run in-process</td></tr>
+<tr><td><b>B2B / EDI</b></td><td>Not a strength</td><td>Integration account: AS2, X12, EDIFACT, schemas and maps</td></tr>
+<tr><td><b>Human workflow</b></td><td>Approvals, Teams, Outlook actionable messages, desktop flows (RPA)</td><td>Possible but not native; no RPA</td></tr>
+<tr><td><b>Pricing</b></td><td>Per user / per flow (Process) licences, or pay-as-you-go; premium connectors need premium licences</td><td>Consumption: per action execution. Standard: hosting plan (vCPU/memory), no per-user licence</td></tr>
+<tr><td><b>ALM</b></td><td>Solutions, environment variables, connection references, Power Platform pipelines, <code>pac</code></td><td>ARM/Bicep, Azure DevOps or GitHub Actions; app settings and parameters per environment</td></tr>
+<tr><td><b>Monitoring</b></td><td>Run history, flow analytics, admin centre; Application Insights integration for flows (check current availability)</td><td>Azure Monitor, Log Analytics, Application Insights out of the box</td></tr>
+<tr><td><b>Run duration</b></td><td>Up to 30 days</td><td>Consumption up to 90 days; Standard configurable</td></tr>
+</table></div>
+<div class="callout plain"><div class="label">In plain words</div>
+<p>If the process has people in it (approvals, Teams, forms) and lives with the app, use Power Automate in the solution. If it is system-to-system plumbing owned by the integration team, needs VNet isolation or EDI, or runs at high volume where per-action pricing wins, use Logic Apps. Contoso's approval flow is Power Automate; a future supplier EDI feed would be Logic Apps Standard.</p></div>
+
+<h3>Azure Service Bus: reliable, asynchronous delivery</h3>
+<p>Now we get to the heart of Sam's problem. When Maximo goes down, the approved work order must wait somewhere safe, not vanish. Think of a postbox: Dataverse drops the letter in, and the postal service delivers it when the recipient is home, however long that takes.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p><b>Azure Service Bus</b> is a fully managed enterprise message broker. A <b>queue</b> delivers each message to one competing consumer. A <b>topic</b> delivers a copy to each <b>subscription</b> (publish/subscribe, with filters). Messages are durable until a consumer completes them.</p></div>
+
+<p>Dataverse can post its execution context directly to Service Bus through a <b>service endpoint</b>, registered with the Plug-in Registration Tool. You register a step on a message (here: <code>Update</code> of <code>cu_workorder</code>, filtered on <code>cu_status</code>), and instead of running your plug-in code, Dataverse serialises the <code>RemoteExecutionContext</code> and sends it to the queue.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Service endpoint setting</th><th>Options</th><th>Contoso choice</th></tr>
+<tr><td>Designation (contract)</td><td>Queue, Topic, Event Hub, and legacy relay contracts (OneWay, TwoWay, REST)</td><td><b>Queue</b> <code>workorder-events</code> (one consumer today). Use a Topic when Finance and Maximo both need the event.</td></tr>
+<tr><td>Authentication</td><td>SAS key, SAS token, connection string</td><td>Queue-scoped SAS rule <code>dataverse-send</code> with <b>Send</b> right only</td></tr>
+<tr><td>Message format</td><td>.NETBinary, JSON, XML</td><td><b>JSON</b>: readable by a .NET isolated Function without the .NET Framework SDK</td></tr>
+<tr><td>Step mode</td><td>Asynchronous or synchronous</td><td><b>Asynchronous</b>: the user's save never waits for Azure; the async service retries posting if Service Bus is briefly unavailable</td></tr>
+<tr><td>Images</td><td>Pre / Post entity images with selected columns</td><td>Post image with the columns Maximo needs; keeps the consumer from calling back into Dataverse</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 400" role="img" aria-label="Service Bus delivery with retries and dead-letter">
+    <defs><marker id="a57" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5" font-weight="700" text-anchor="middle">
+      <rect x="20" y="14" width="150" height="40" rx="8" class="s-brand-soft"/><text x="95" y="39" class="s-brand">Dataverse</text>
+      <rect x="225" y="14" width="160" height="40" rx="8" class="s-blue-soft"/><text x="305" y="39" class="s-blue">Queue workorder-events</text>
+      <rect x="440" y="14" width="170" height="40" rx="8" class="s-blue-soft"/><text x="525" y="39" class="s-blue">ProcessWorkOrderEvent</text>
+      <rect x="665" y="14" width="135" height="40" rx="8" class="s-sunk"/><text x="732" y="39" class="s-ink">Maximo</text>
+    </g>
+    <g stroke-width="1.5" stroke-dasharray="4 4">
+      <line x1="95" y1="54" x2="95" y2="390" class="s-ink-st"/>
+      <line x1="305" y1="54" x2="305" y2="390" class="s-ink-st"/>
+      <line x1="525" y1="54" x2="525" y2="390" class="s-ink-st"/>
+      <line x1="732" y1="54" x2="732" y2="390" class="s-ink-st"/>
+    </g>
+    <g font-size="11.5" class="s-ink2">
+      <text x="10" y="78">WO-000123 saved,</text><text x="10" y="92">status → Approved</text>
+      <line x1="95" y1="108" x2="301" y2="108" class="s-ink-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="104" y="102">1 · async step posts context</text>
+      <line x1="305" y1="138" x2="521" y2="138" class="s-ink-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="314" y="132">2 · peek-lock, DeliveryCount 1</text>
+      <line x1="525" y1="168" x2="728" y2="168" class="s-ink-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="534" y="162">3 · POST /workorders</text>
+      <line x1="732" y1="192" x2="529" y2="192" class="s-red-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="560" y="186" class="s-red">4 · 503 (outage)</text>
+      <line x1="525" y1="216" x2="309" y2="216" class="s-red-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="330" y="210" class="s-red">5 · not completed → lock expires</text>
+      <line x1="305" y1="246" x2="521" y2="246" class="s-ink-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="314" y="240">6 · redelivered, DeliveryCount 2…</text>
+      <line x1="525" y1="270" x2="728" y2="270" class="s-ink-st" stroke-width="2" marker-end="url(#a57)"/>
+      <line x1="732" y1="294" x2="529" y2="294" class="s-teal-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="548" y="288" class="s-teal">7 · 201 MXWO-1001</text>
+      <line x1="525" y1="318" x2="309" y2="318" class="s-teal-st" stroke-width="2" marker-end="url(#a57)"/>
+      <text x="330" y="312" class="s-teal">8 · complete (message deleted)</text>
+      <line x1="525" y1="340" x2="99" y2="340" class="s-teal-st" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a57)"/>
+      <text x="120" y="334" class="s-teal">9 · write back cu_maximowonum (managed identity)</text>
+      <rect x="215" y="352" width="180" height="40" rx="8" class="s-red-soft"/>
+      <text x="305" y="369" text-anchor="middle" class="s-red" font-weight="700">$deadletterqueue</text>
+      <text x="305" y="385" text-anchor="middle" class="s-ink2" font-size="10.5">after MaxDeliveryCount, or poison</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.7 · At-least-once delivery with retries and dead-lettering.</b> A transient failure leaves the message on the queue for another attempt. After <code>MaxDeliveryCount</code> attempts, or immediately for a message that can never succeed, it moves to the dead-letter sub-queue, where an operator can inspect, fix and resubmit it.</figcaption>
+</figure>
+
+<h4>Four rules for a correct consumer</h4>
+<p>The queue keeps messages safe. The consumer, the Function that reads them, is where correctness lives. Here are the four rules I insist on.</p>
+<ol>
+  <li><b>At-least-once means duplicates.</b> The same event can arrive twice (a retry after the work succeeded but before completion; a re-post by the async service). Make the consumer <b>idempotent</b>: Contoso skips work orders that already have <code>cu_maximowonum</code>, and the Maximo call is idempotent on the Dataverse work order ID.</li>
+  <li><b>Order is not guaranteed.</b> Two quick status changes can arrive out of order. Read the current state (post image, or re-query) and compare versions rather than trusting arrival order. Service Bus <i>sessions</i> give FIFO per key if you control the sender; the Dataverse endpoint does not set a session ID.</li>
+  <li><b>Separate transient from permanent failure.</b> Retry 5xx, 429 and timeouts (throw, let Service Bus redeliver). Dead-letter immediately what will never succeed (unparseable JSON, a 400 from Maximo) with a clear <code>DeadLetterReason</code>.</li>
+  <li><b>Watch the dead-letter queue.</b> An alert on dead-letter message count &gt; 0 (Azure Monitor metric) is the cheapest operational control you will ever add. Somebody must own resubmission.</li>
+</ol>
+
+<div class="code" data-title="code/azure-function/ServiceBusProcessor.cs (excerpt)"><pre><code>[Function(nameof(ProcessWorkOrderEvent))]
+public async Task ProcessWorkOrderEvent(
+    [ServiceBusTrigger("%WorkOrderQueueName%", Connection = "ServiceBusConnection", AutoCompleteMessages = false)]
+    ServiceBusReceivedMessage message,
+    ServiceBusMessageActions messageActions,
+    CancellationToken cancellationToken)
+{
+    WorkOrderEvent evt;
+    try { evt = RemoteExecutionContextParser.Parse(message.Body.ToString()); }
+    catch (Exception ex) when (ex is JsonException or InvalidDataException)
+    {
+        await messageActions.DeadLetterMessageAsync(message,
+            deadLetterReason: "InvalidMessage", deadLetterErrorDescription: ex.Message,
+            cancellationToken: cancellationToken);
+        return;
+    }
+
+    if (evt.Status != WorkOrderStatus.Approved || !string.IsNullOrWhiteSpace(evt.MaximoWoNum))
+    {
+        await messageActions.CompleteMessageAsync(message, cancellationToken);   // nothing to do / idempotent skip
+        return;
+    }
+
+    MaximoResult result = await maximo.CreateWorkOrderAsync(request, cancellationToken);
+    if (result.Outcome == MaximoOutcome.Transient)
+        throw new MaximoUnavailableException(result.Detail);                      // redelivered later
+    …
+    await messageActions.CompleteMessageAsync(message, cancellationToken);
+}</code></pre></div>
+<dl class="read-like">
+  <dt>"%WorkOrderQueueName%"</dt><dd>The queue name comes from an app setting, so the same code serves Dev and Prod queues.</dd>
+  <dt>Connection = "ServiceBusConnection"</dt><dd>Resolved from <code>ServiceBusConnection__fullyQualifiedNamespace</code>: an identity-based connection using the Function's managed identity with the <i>Azure Service Bus Data Receiver</i> role. No connection string.</dd>
+  <dt>AutoCompleteMessages = false</dt><dd>The code decides how to settle each message: complete, dead-letter, or (by throwing) leave it for redelivery.</dd>
+  <dt>RemoteExecutionContextParser</dt><dd>Reads the JSON context Dataverse sends (arrays of <code>{"key","value"}</code>, <code>__type</code> hints, <code>/Date(…)/</code> dates) with <code>System.Text.Json</code>, so the Function does not need the .NET Framework Dataverse SDK.</dd>
+</dl>
+
+<h3>Event Grid and webhooks</h3>
+<p>Service Bus is not the only way to get events out of Dataverse and around Azure. Here are the alternatives, and when each one fits.</p>
+<ul>
+  <li><b>Dataverse webhooks.</b> Register with the Plug-in Registration Tool (<span class="ui">Register New Web Hook</span>) and attach steps exactly like a service endpoint. Dataverse POSTs the same <code>RemoteExecutionContext</code> JSON to any HTTPS endpoint. Authentication options are <i>HttpHeader</i>, <i>WebhookKey</i> (sent as <code>?code=</code>, which matches an Azure Function key) and <i>HttpQueryString</i>. Webhooks are simpler than Service Bus but have no buffer: if your endpoint is down, async steps retry for a while and then fail. Synchronous webhooks must answer quickly (roughly a minute at time of writing) and block the user's save.</li>
+  <li><b>Azure Event Grid</b> is push-based eventing for <em>discrete facts</em> ("blob created", "resource changed", or your own custom topic events), with filtering and fan-out to many handlers. Power Automate and Logic Apps have Event Grid triggers. Use it to react to Azure events (a photo landing in Storage), or publish custom events from a Function for many independent subscribers.</li>
+  <li><b>Event Hubs</b> is for high-volume telemetry streams (sensor readings from pumps). Dataverse service endpoints can also target Event Hubs.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Need</th><th>Service</th><th>Why</th></tr>
+<tr><td>Commands or business transactions that must not be lost; one consumer per message; retries and DLQ</td><td>Service Bus queue</td><td>Durable, peek-lock, dead-letter, transactions, sessions</td></tr>
+<tr><td>Same business event to several systems</td><td>Service Bus topic + subscriptions</td><td>Fan-out with per-subscriber filters and independent DLQs</td></tr>
+<tr><td>React to state changes in Azure resources, lightweight fan-out</td><td>Event Grid</td><td>Push delivery, cheap, many handler types</td></tr>
+<tr><td>Millions of telemetry events, replay, stream analytics</td><td>Event Hubs</td><td>Partitioned log with retention</td></tr>
+<tr><td>Simple notification to one HTTPS endpoint you control, low volume</td><td>Dataverse webhook</td><td>No extra Azure resource</td></tr>
+</table></div>
+
+<h3>Azure API Management in front of your APIs</h3>
+<p>Success brings its own problem. Once other teams hear about the risk API, they all want it. When the risk API has one consumer, a connector straight to the Function is fine. When the Contractor Portal, a partner and a Copilot agent all call it, put <b>API Management (APIM)</b> in front. APIM gives you one host name, products and subscription keys per consumer, rate limits and quotas, JWT validation, response caching, versioning and revisions, a developer portal, and a self-hosted gateway for APIs that live on-premises (such as an on-premises Maximo).</p>
+<div class="code" data-title="APIM inbound policy · risk API (illustrative)"><pre><code>&lt;policies&gt;
+  &lt;inbound&gt;
+    &lt;base /&gt;
+    &lt;validate-jwt header-name="Authorization" failed-validation-httpcode="401"&gt;
+      &lt;openid-config url="https://login.microsoftonline.com/{tenant-id}/v2.0/.well-known/openid-configuration" /&gt;
+      &lt;audiences&gt;&lt;audience&gt;api://contoso-awom-risk-api&lt;/audience&gt;&lt;/audiences&gt;
+    &lt;/validate-jwt&gt;
+    &lt;rate-limit-by-key calls="100" renewal-period="60" counter-key="@(context.Subscription.Id)" /&gt;
+    &lt;set-backend-service base-url="https://func-contoso-awom-dev.azurewebsites.net/api" /&gt;
+    &lt;authentication-managed-identity resource="api://contoso-awom-func" /&gt;
+  &lt;/inbound&gt;
+  &lt;backend&gt;&lt;base /&gt;&lt;/backend&gt;
+  &lt;outbound&gt;&lt;base /&gt;&lt;/outbound&gt;
+  &lt;on-error&gt;&lt;base /&gt;&lt;/on-error&gt;
+&lt;/policies&gt;</code></pre></div>
+<dl class="read-like">
+  <dt>validate-jwt</dt><dd>Rejects calls without a valid Entra ID token for the API before they reach the Function.</dd>
+  <dt>rate-limit-by-key</dt><dd>Real throttling per consumer (here per APIM subscription), which a custom connector alone cannot do.</dd>
+  <dt>authentication-managed-identity</dt><dd>APIM calls the Function with its own managed identity; the Function trusts only APIM (Easy Auth with that audience, or network restrictions).</dd>
+</dl>
+<p>From APIM you can generate the connector directly (<span class="ui">APIs</span> → select API → <span class="ui">Create a Power Connector</span>), which keeps the OpenAPI definition and the gateway in step.</p>
+
+<h3>Key Vault and secret environment variables</h3>
+<p>Remember the "who has the key?" incident from the start of this module? This is how you avoid it. Secrets do not belong in flows, apps, connector definitions or solution files. Keep them in <b>Azure Key Vault</b> (<code>kv-contoso-awom-dev</code>) and reference them:</p>
+<ul>
+  <li><b>From Power Platform:</b> an environment variable of type <b>Secret</b> (<code>cu_AssetRiskApiKey</code>) whose value is the Key Vault secret's resource path: <code>/subscriptions/{sub}/resourceGroups/rg-contoso-awom-dev/providers/Microsoft.KeyVault/vaults/kv-contoso-awom-dev/secrets/AssetRiskApiKey</code>. Prerequisites: the <code>Microsoft.PowerPlatform</code> resource provider is registered in the subscription; the Dataverse service principal has <i>Key Vault Secrets User</i> on the vault (RBAC); the maker who sets the value can read the vault. Only the reference is stored in Dataverse. Secret env vars are used by cloud flows and custom connector settings; canvas apps cannot read them (check Learn for the current list of supported consumers).</li>
+  <li><b>From Azure Functions:</b> app settings that are Key Vault references (<code>@Microsoft.KeyVault(SecretUri=…)</code>) resolved with the Function's managed identity, or better, no secret at all (identity-based connections).</li>
+</ul>
+
+<h3>Managed identities</h3>
+<p>Even better than storing a secret safely is not having one at all. A managed identity is an Entra ID identity that Azure manages for a resource, with no secret for you to store or rotate. Contoso uses the Function App's system-assigned identity for:</p>
+<ul>
+  <li><b>Service Bus</b>: <i>Azure Service Bus Data Receiver</i> on the queue (<code>ServiceBusConnection__fullyQualifiedNamespace</code>).</li>
+  <li><b>Key Vault</b>: <i>Key Vault Secrets User</i>, if the Function needs secrets.</li>
+  <li><b>Dataverse</b>: registered as an <b>application user</b> in the environment with a least-privilege security role, so the Function can write <code>cu_maximowonum</code> back through the Web API with a token for <code>https://&lt;org&gt;.crm.dynamics.com/.default</code>.</li>
+</ul>
+<p>Going the other way, Dataverse plug-ins can now authenticate to Azure resources with a <b>managed identity for Dataverse</b> (federated credentials on an app registration, linked to the plug-in assembly), instead of storing a key in secure configuration. Check the current status and setup steps in Learn before you design on it.</p>
+
+<h3>Azure Synapse Link and Microsoft Fabric link (brief)</h3>
+<p>One last Azure topic, because sooner or later someone asks for "all the AWOM data in the data lake". For <em>analytics</em>, do not build integration flows that copy Dataverse rows out one by one. <b>Azure Synapse Link for Dataverse</b> continuously exports tables to Azure Data Lake Storage Gen2 (Delta format) for Synapse or Databricks. <b>Link to Microsoft Fabric</b> makes Dataverse data available in OneLake without you managing the copy, ready for Power BI Direct Lake and Fabric notebooks. Both are near-real-time (minutes), read-only and for reporting; they are not a substitute for transactional integration with Maximo. Contoso's <i>Asset Health</i> Power BI report is a good fit for the Fabric link.</p>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Using a cloud flow with "When a row is modified" plus an HTTP action as the Maximo integration for thousands of work orders a day. It works in the demo. In production it has no buffer when Maximo is down, consumes Power Platform requests per action, and retries are limited to the action's retry policy. For high-value, high-volume system-to-system delivery, use the Service Bus pattern.</p></div>
+
+<!-- ===================================================== -->
+<p>We now have all the pieces: a connector, a Function, a queue, a vault and identities. Let's put them together into one picture you can draw on a whiteboard and defend in a design review.</p>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">05.7</span>Contoso's integration reference architecture</h2>
+<p>Here's the whole thing. Two paths, one for each interaction style: a <b>synchronous request</b> path when a user needs an answer now (risk score on screen), and an <b>asynchronous event</b> path when a system must be told something reliably (approved work order to Maximo).</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 500" role="img" aria-label="Contoso AWOM integration reference architecture">
+    <defs><marker id="a58" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- zones -->
+    <rect x="10" y="10" width="300" height="410" rx="12" class="s-brand-soft"/>
+    <text x="24" y="32" class="s-brand" font-size="12" font-weight="800" letter-spacing="1">POWER PLATFORM · Contoso-AWOM-Dev</text>
+    <rect x="320" y="10" width="360" height="410" rx="12" class="s-blue-soft"/>
+    <text x="334" y="32" class="s-blue" font-size="12" font-weight="800" letter-spacing="1">AZURE · rg-contoso-awom-dev</text>
+    <rect x="690" y="10" width="120" height="410" rx="12" class="s-sunk"/>
+    <text x="702" y="32" class="s-ink" font-size="12" font-weight="800" letter-spacing="1">MAXIMO</text>
+
+    <!-- sync path label -->
+    <text x="24" y="58" class="s-ink3" font-size="11" font-weight="700">A · SYNCHRONOUS REQUEST</text>
+    <g font-size="12">
+      <rect x="24" y="66" width="130" height="38" rx="8" class="s-bg"/><text x="89" y="89" text-anchor="middle" class="s-ink" font-weight="700">Field Inspector</text>
+      <rect x="24" y="110" width="130" height="38" rx="8" class="s-bg"/><text x="89" y="133" text-anchor="middle" class="s-ink" font-weight="700">INT | Push WO…</text>
+      <rect x="24" y="154" width="130" height="38" rx="8" class="s-bg"/><text x="89" y="177" text-anchor="middle" class="s-ink" font-weight="700">Copilot agent</text>
+      <rect x="170" y="80" width="128" height="98" rx="10" class="s-brand"/>
+      <text x="234" y="104" text-anchor="middle" fill="#fff" font-weight="800">Custom connector</text>
+      <text x="234" y="122" text-anchor="middle" fill="#fff" font-size="10.5">Contoso Asset Risk API</text>
+      <text x="234" y="140" text-anchor="middle" fill="#fff" font-size="10.5">host ← cu_AssetRiskApiHost</text>
+      <text x="234" y="156" text-anchor="middle" fill="#fff" font-size="10.5">conn ref cu_CR_AssetRiskApi</text>
+    </g>
+    <line x1="154" y1="85" x2="168" y2="100" class="s-ink-st" stroke-width="1.5"/>
+    <line x1="154" y1="129" x2="168" y2="129" class="s-ink-st" stroke-width="1.5"/>
+    <line x1="154" y1="173" x2="168" y2="158" class="s-ink-st" stroke-width="1.5"/>
+    <!-- APIM optional -->
+    <rect x="340" y="80" width="130" height="98" rx="10" class="s-bg s-blue-st" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="405" y="112" text-anchor="middle" class="s-blue" font-size="12.5" font-weight="800">API Management</text>
+    <text x="405" y="130" text-anchor="middle" class="s-ink2" font-size="10.5">(optional) JWT, rate</text>
+    <text x="405" y="145" text-anchor="middle" class="s-ink2" font-size="10.5">limits, versioning,</text>
+    <text x="405" y="160" text-anchor="middle" class="s-ink2" font-size="10.5">one front door</text>
+    <line x1="298" y1="129" x2="336" y2="129" class="s-ink-st" stroke-width="2" marker-end="url(#a58)"/>
+    <!-- Function app -->
+    <rect x="490" y="60" width="180" height="190" rx="10" class="s-blue"/>
+    <text x="580" y="84" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">Function App</text>
+    <text x="580" y="100" text-anchor="middle" fill="#fff" font-size="10.5">func-contoso-awom-dev</text>
+    <g font-size="10.5">
+      <rect x="502" y="112" width="156" height="34" rx="6" class="s-bg"/><text x="580" y="126" text-anchor="middle" class="s-ink" font-weight="700">GetAssetRisk</text><text x="580" y="140" text-anchor="middle" class="s-ink2">GET /assets/{id}/risk</text>
+      <rect x="502" y="152" width="156" height="34" rx="6" class="s-bg"/><text x="580" y="166" text-anchor="middle" class="s-ink" font-weight="700">CreateMaximoWorkOrder</text><text x="580" y="180" text-anchor="middle" class="s-ink2">POST /maximo/workorders</text>
+      <rect x="502" y="192" width="156" height="46" rx="6" class="s-bg"/><text x="580" y="208" text-anchor="middle" class="s-ink" font-weight="700">ProcessWorkOrderEvent</text><text x="580" y="222" text-anchor="middle" class="s-ink2">ServiceBusTrigger</text><text x="580" y="234" text-anchor="middle" class="s-ink2">idempotent · DLQ aware</text>
+    </g>
+    <line x1="470" y1="129" x2="500" y2="129" class="s-ink-st" stroke-width="2" marker-end="url(#a58)"/>
+    <line x1="658" y1="169" x2="706" y2="169" class="s-ink-st" stroke-width="2" marker-end="url(#a58)"/>
+    <rect x="704" y="140" width="96" height="60" rx="8" class="s-bg"/>
+    <text x="752" y="166" text-anchor="middle" class="s-ink" font-size="12" font-weight="700">Maximo API</text>
+    <text x="752" y="184" text-anchor="middle" class="s-ink2" font-size="10.5">(simulated)</text>
+
+    <!-- async path -->
+    <text x="24" y="232" class="s-ink3" font-size="11" font-weight="700">B · ASYNCHRONOUS EVENT</text>
+    <rect x="24" y="242" width="274" height="70" rx="10" class="s-teal"/>
+    <text x="161" y="266" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">Dataverse · cu_workorder</text>
+    <text x="161" y="284" text-anchor="middle" fill="#fff" font-size="10.5">service endpoint · step Update(cu_status)</text>
+    <text x="161" y="300" text-anchor="middle" fill="#fff" font-size="10.5">PostOperation · async · post image</text>
+    <line x1="298" y1="277" x2="336" y2="277" class="s-ink-st" stroke-width="2" marker-end="url(#a58)"/>
+    <rect x="340" y="250" width="130" height="56" rx="10" class="s-bg"/>
+    <text x="405" y="272" text-anchor="middle" class="s-blue" font-size="12" font-weight="800">Service Bus</text>
+    <text x="405" y="290" text-anchor="middle" class="s-ink2" font-size="10.5">workorder-events</text>
+    <rect x="350" y="316" width="110" height="26" rx="6" class="s-red-soft"/>
+    <text x="405" y="333" text-anchor="middle" class="s-red" font-size="10.5" font-weight="700">dead-letter queue</text>
+    <line x1="405" y1="306" x2="405" y2="314" class="s-red-st" stroke-width="1.5"/>
+    <path d="M470 270 L520 270 L520 240" class="s-ink-st" fill="none" stroke-width="2" marker-end="url(#a58)"/>
+    <!-- write back -->
+    <path d="M560 250 L560 360 L161 360 L161 316" class="s-teal-st" fill="none" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a58)"/>
+    <text x="40" y="376" class="s-teal" font-size="11" font-weight="700">write back cu_maximowonum · Dataverse Web API · managed identity (app user)</text>
+
+    <!-- cross-cutting -->
+    <g font-size="11">
+      <rect x="490" y="268" width="180" height="26" rx="6" class="s-bg"/><text x="580" y="285" text-anchor="middle" class="s-ink2"><tspan font-weight="700" class="s-ink">Key Vault</tspan> kv-contoso-awom-dev</text>
+      <rect x="490" y="300" width="180" height="26" rx="6" class="s-bg"/><text x="580" y="317" text-anchor="middle" class="s-ink2"><tspan font-weight="700" class="s-ink">App Insights</tspan> traces · alerts</text>
+    </g>
+    <rect x="24" y="386" width="646" height="26" rx="6" class="s-bg"/>
+    <text x="347" y="403" text-anchor="middle" class="s-ink2" font-size="11">env vars: cu_AssetRiskApiHost · cu_MaximoBaseUrl · cu_AssetRiskApiKey (Secret → Key Vault)</text>
+
+    <!-- identity band -->
+    <rect x="10" y="432" width="800" height="56" rx="10" class="s-amber-soft"/>
+    <text x="410" y="455" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="800">MICROSOFT ENTRA ID</text>
+    <text x="410" y="474" text-anchor="middle" class="s-ink2" font-size="11.5">app registrations (API + connector client) · Function managed identity → Service Bus, Key Vault, Dataverse · DLP "Contoso Baseline"</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 5.8 · Contoso AWOM integration reference architecture.</b> Path A: apps, flows and agents call one connector; APIM is added when there are several consumers. Path B: Dataverse publishes work-order events to Service Bus; the Function delivers them to Maximo with retries and dead-lettering, then writes the Maximo number back. Every Azure-to-Azure and Azure-to-Dataverse link uses Entra ID identities.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Requirement (from R-07 and NFRs)</th><th>Architecture decision</th><th>Principle (Module 01)</th></tr>
+<tr><td>Technicians see a risk score when they open an asset</td><td>Path A: connector → Function, sub-second, typed response</td><td>Reusability (one connector for app, flow, agent)</td></tr>
+<tr><td>Approved WOs in Maximo within 15 minutes, even through Maximo outages</td><td>Path B: async service endpoint → queue (7-day TTL) → idempotent consumer</td><td>Loose coupling</td></tr>
+<tr><td>No user waits for Maximo</td><td>Async step; user's save completes immediately</td><td>SoC</td></tr>
+<tr><td>Same solution moves Dev → Test → Prod</td><td>Env var for connector host; connection reference; app settings per Function App; queue name in app setting</td><td>Loose coupling</td></tr>
+<tr><td>No secrets in apps, flows or code</td><td>Key Vault + secret env var; managed identities; Send-only SAS for Dataverse</td><td>Security by design</td></tr>
+<tr><td>Operations can see and fix failures</td><td>App Insights with correlation IDs, DLQ alert, <code>cu_integrationlog</code> rows</td><td>Observability</td></tr>
+</table></div>
+
+<p>Now let's replay Sam's bad weekend with this architecture in place.</p>
+
+<div class="callout imagine"><div class="label">Imagine this · the next Maximo maintenance window</div>
+<p>Sunday 02:00. Maximo is down for its weekly two-hour maintenance window. Elena approves three emergency work orders from her phone. Each save completes at once. Three messages wait in <code>workorder-events</code>; the Function retries and, if the outage outlasts the retry budget, the messages land in the dead-letter queue and the on-call engineer gets an alert. At 04:05 Sam resubmits them from Service Bus Explorer. Maximo has all three by 04:06, and each Dataverse record shows its Maximo number. Nobody re-keyed anything.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · Maximo and Nintex bridges</div>
+<p>If you have integrated Maximo before, Path B is the Maximo Integration Framework (MIF) idea from the other side: an outbound publish channel with a JMS queue and an error queue you reprocess from the Message Reprocessing app. Here the queue is Service Bus and the reprocessing tool is the dead-letter queue. If you come from Nintex, think of the custom connector as a reusable Xtension that every workflow can use, but deployed and governed with the solution instead of uploaded per tenant.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about an integration (Maximo, Oracle Fusion or a custom Web API) where a queue, a dead-letter process or proper identity-based security made, or would have made, the difference during an outage.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">05.8</span>Self-check</h2>
+<p>Let's check it landed. Each question below comes straight from a decision Dev, Marcus or Sam faced in this module. Answer it in your head first, then open the answer.</p>
+<div class="selfcheck">
+<ol>
+  <li><b>Why should the custom connector's host come from an environment variable rather than being edited after import?</b>
+    <details class="answer"><summary>Answer</summary>The connector is part of a managed solution in Test and Prod. Editing it there creates an unmanaged layer, breaks ALM and is lost or conflicts on the next upgrade. An env var (<code>cu_AssetRiskApiHost</code>) lets each environment supply its own value through the deployment settings, while the definition stays identical.</details></li>
+  <li><b>A planner's risk lookups must be audited per user in the API logs. Which connector authentication, and what must you configure in Entra ID?</b>
+    <details class="answer"><summary>Answer</summary>OAuth 2.0 with Microsoft Entra ID. Two app registrations: the API (Application ID URI, exposed scope, used by Easy Auth or APIM) and the connector client (secret, delegated permission to the API scope, admin consent, and the connector-specific redirect URI).</details></li>
+  <li><b>Your PCF change does not appear on the form after <code>pac pcf push</code>. What is the most likely cause?</b>
+    <details class="answer"><summary>Answer</summary>The manifest <code>version</code> was not increased, so the cached bundle is still served. Bump the version (for example 1.0.0 → 1.0.1), push again, and hard-refresh the browser.</details></li>
+  <li><b>Name the four lifecycle methods of a standard control and say which one the host calls after <code>notifyOutputChanged()</code>.</b>
+    <details class="answer"><summary>Answer</summary><code>init</code>, <code>updateView</code>, <code>getOutputs</code>, <code>destroy</code>. After <code>notifyOutputChanged()</code> the host calls <code>getOutputs()</code>, writes the value, then calls <code>updateView()</code> again.</details></li>
+  <li><b>Service Bus delivered the same approved work order to the Function twice. Is that a bug? How does Contoso's design cope?</b>
+    <details class="answer"><summary>Answer</summary>Not a bug: Service Bus (and the Dataverse async service) guarantee at-least-once delivery. The consumer is idempotent: it skips rows that already have <code>cu_maximowonum</code>, and the Maximo call is idempotent on the Dataverse work order ID, so a duplicate returns the existing WONUM.</details></li>
+  <li><b>When would you choose Logic Apps Standard over a Power Automate cloud flow for an integration?</b>
+    <details class="answer"><summary>Answer</summary>When it is system-to-system plumbing owned by the Azure/integration team and needs VNet isolation or private endpoints, B2B/EDI (AS2, X12, EDIFACT), Azure-native governance and monitoring, or high volume where hosting-based pricing beats per-user or per-flow licences.</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Pro-code on Power Platform is not an escape hatch from the platform. It is a component with a contract: an OpenAPI definition, a manifest, a message schema. Design the contract first, secure it with identities rather than secrets, make it environment-agnostic with environment variables, and ship it in the solution like everything else.</p>
+</div>
+
+<div class="callout tip"><div class="label">Practise it in</div>
+<p><a href="../demos/demo-06-custom-connector-azure-function.html">Demo D6 · Custom connector + Azure Function</a> builds Path A live. <a href="../demos/demo-07-pcf-control.html">Demo D7 · PCF code component</a> takes <code>Contoso.HealthGauge</code> from <code>pac pcf init</code> to a form and a canvas app. <a href="../demos/demo-08-service-bus-integration.html">Demo D8 · Azure Service Bus integration</a> builds Path B, including a dead-letter. All code is in <a href="../assets.html">Ready-made assets</a> (<code>code/azure-function</code>, <code>code/custom-connector</code>, <code>code/pcf</code>, <code>code/servicebus</code>).</p></div>
+
+<div class="callout plain"><div class="label">Where we go next</div>
+<p>Step back and look at what Dev has built. Marcus gets a risk score through one governed connector. Priya sees a gauge she can read in sunlight. Sam's weekend outages now end with a resubmit, not a day of re-keying. Everything works, for one region, in a pilot. But Contoso has around 3,000 staff in four regions, and the operations director wants AWOM rolled out to all of them. Sam's next question is the one every architect eventually hears: "Will it still be fast when everyone is on it?" In the next module, we take AWOM to scale: delegation, Dataverse service protection limits, API request limits, caching and monitoring the whole thing in production.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

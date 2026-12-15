@@ -1,0 +1,42 @@
+{
+  "Try": {
+    "type": "Scope",
+    "runAfter": {},
+    "actions": {
+      "Do_the_work": {
+        "type": "Compose",
+        "runAfter": {},
+        "inputs": "business actions go here"
+      }
+    }
+  },
+  "Catch": {
+    "type": "Scope",
+    "runAfter": {
+      "Try": [ "Failed", "TimedOut" ]
+    },
+    "actions": {
+      "Filter_Try_failures": {
+        "type": "Query",
+        "runAfter": {},
+        "inputs": {
+          "from": "@result('Try')",
+          "where": "@equals(item()?['status'], 'Failed')"
+        }
+      }
+    }
+  },
+  "Finally": {
+    "type": "Scope",
+    "runAfter": {
+      "Catch": [ "Succeeded", "Failed", "Skipped", "TimedOut" ]
+    },
+    "actions": {
+      "Compose_Run_summary": {
+        "type": "Compose",
+        "runAfter": {},
+        "inputs": "@concat('Try=', actions('Try')?['status'], ' Catch=', actions('Catch')?['status'])"
+      }
+    }
+  }
+}

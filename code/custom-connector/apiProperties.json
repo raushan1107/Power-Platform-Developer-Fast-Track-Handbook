@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "connectionParameters": {
+      "api_key": {
+        "type": "securestring",
+        "uiDefinition": {
+          "displayName": "Function key",
+          "description": "The x-functions-key for the Contoso Asset Risk API (host key 'powerplatform-connector').",
+          "tooltip": "Ask the integration team, or read secret AssetRiskApiKey in kv-contoso-awom-dev.",
+          "constraints": {
+            "tabIndex": 2,
+            "clearText": false,
+            "required": "true"
+          }
+        }
+      }
+    },
+    "iconBrandColor": "#5B2A86",
+    "capabilities": [],
+    "publisher": "Contoso Utilities",
+    "stackOwner": "Contoso Utilities",
+    "policyTemplateInstances": [
+      {
+        "templateId": "dynamichosturl",
+        "title": "Set host URL from environment variable",
+        "parameters": {
+          "x-ms-apimTemplateParameter.urlTemplate": "@environmentVariables(\"cu_AssetRiskApiHost\")/api"
+        }
+      }
+    ]
+  }
+}

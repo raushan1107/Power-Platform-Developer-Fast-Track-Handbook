@@ -1,0 +1,26 @@
+cu_maximoassetid,cu_name,cu_assettype,cu_status,cu_criticality,cu_installdate,location_name,cu_healthscore,cu_lastinspectiondate
+MX-100101,Raw Water Intake Pump P1,Pump,Operational,5 - Critical,2012-04-16,Northgate Water Treatment Works,82,2026-11-24
+MX-100102,Raw Water Intake Pump P2,Pump,Degraded,5 - Critical,2012-04-16,Northgate Water Treatment Works,48,2026-11-24
+MX-100103,Clearwater Outlet Valve V7,Valve,Operational,4 - High,2015-09-01,Northgate Water Treatment Works,77,2026-10-02
+MX-100104,Treated Water Flow Meter FM3,Meter,Operational,3 - Moderate,2019-02-11,Northgate Water Treatment Works,91,2026-10-02
+MX-100105,Kirkby Lift Pump LP1,Pump,Operational,4 - High,2010-06-30,Kirkby Reservoir Pumping Station,70,2026-12-09
+MX-100106,Kirkby Lift Pump LP2,Pump,Out of Service,4 - High,2010-06-30,Kirkby Reservoir Pumping Station,12,2026-11-30
+MX-100107,Kirkby Rising Main Segment RM-04,Pipeline Segment,Degraded,5 - Critical,1998-03-20,Kirkby Reservoir Pumping Station,41,2026-12-03
+MX-100108,Riverside Grid Transformer T1,Transformer,Operational,5 - Critical,2008-11-05,Riverside Primary Substation,74,2026-09-29
+MX-100109,Riverside Grid Transformer T2,Transformer,Operational,5 - Critical,2008-11-05,Riverside Primary Substation,69,2026-12-08
+MX-100110,Riverside Isolation Valve IV2,Valve,Retired,2 - Minor,1995-07-14,Riverside Primary Substation,0,
+MX-100111,Harbour Road Bulk Meter BM1,Meter,Operational,3 - Moderate,2021-05-03,Harbour Road Distribution Depot,95,2026-10-20
+MX-100112,Harbour Road Trunk Main TM-11,Pipeline Segment,Operational,4 - High,2004-08-22,Harbour Road Distribution Depot,66,2026-10-20
+MX-100113,Harbour Road Pressure Valve PRV3,Valve,Degraded,3 - Moderate,2011-10-10,Harbour Road Distribution Depot,52,2026-10-21
+MX-100114,Eastfield Booster Pump BP1,Pump,Operational,4 - High,2016-01-25,Eastfield Booster Station,88,2026-12-10
+MX-100115,Eastfield Booster Pump BP2,Pump,Operational,4 - High,2016-01-25,Eastfield Booster Station,84,2026-11-03
+MX-100116,Eastfield Distribution Main DM-02,Pipeline Segment,Operational,3 - Moderate,2001-04-09,Eastfield Booster Station,63,2026-11-04
+MX-100117,Marsh Lane Inlet Screen Pump SP1,Pump,Degraded,4 - High,2013-12-02,Marsh Lane Wastewater Plant,45,2026-11-10
+MX-100118,Marsh Lane Outfall Valve OV1,Valve,Operational,3 - Moderate,2014-03-17,Marsh Lane Wastewater Plant,79,2026-11-10
+MX-100119,Marsh Lane Effluent Meter EM2,Meter,Out of Service,2 - Minor,2017-07-07,Marsh Lane Wastewater Plant,20,2026-11-11
+MX-100120,Westbrook Supergrid Transformer SGT1,Transformer,Operational,5 - Critical,2006-09-28,Westbrook Grid Substation,71,2026-11-17
+MX-100121,Westbrook Auxiliary Transformer AT2,Transformer,Degraded,3 - Moderate,2003-02-19,Westbrook Grid Substation,39,2026-11-17
+MX-100122,Westbrook Feeder Segment FS-07,Pipeline Segment,Retired,1 - Low,1989-05-30,Westbrook Grid Substation,0,
+MX-100123,Hillcrest District Meter DM-21,Meter,Operational,2 - Minor,2022-08-15,Hillcrest Meter Hub,97,2026-12-01
+MX-100124,Hillcrest District Meter DM-22,Meter,Operational,2 - Minor,2022-08-15,Hillcrest Meter Hub,93,2026-12-01
+MX-100125,Hillcrest Control Valve CV5,Valve,Operational,3 - Moderate,2018-06-12,Hillcrest Meter Hub,81,2026-12-02

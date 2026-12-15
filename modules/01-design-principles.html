@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Design Principles for Power Platform Solutions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 01</div>
+<span class="kicker">Module 01 · Design principles</span>
+<h1>Design Principles for Power Platform Solutions</h1>
+<p class="lead">Low-code does not mean low-design. The same principles that keep a .NET codebase healthy for ten years (separation of concerns, modularity, reuse, loose coupling, DRY and KISS) decide whether a Power Platform solution stays healthy for ten years or quietly becomes the next legacy system your support team inherits. Let me show you what they look like on this platform.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demo: <a href="../demos/demo-01-requirements-to-design.html">D1 · Requirement → design</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+</div>
+
+<div class="callout imagine"><div class="label">Monday morning at Contoso</div>
+<p>It's the first morning of the AWOM project. Marcus, the planner, has pinned one requirement to the whiteboard, R-07: technicians must be able to raise a work order from a failed inspection, anything over $5,000 needs Elena's approval, approved work must land in Maximo within 15 minutes, and it all has to work in a pump station with one bar of signal.</p>
+<p>Priya, who has joined the session from the field, says: "Just give me a button on my phone." Dev is already thinking about which flow to open. Sam, arms folded at the back, has a different worry: "Last time someone built 'just a button', we ended up with a forty-screen app and nobody dared touch it."</p>
+<p>Then Marcus asks the question every architect hears on day one: "So, where do we start?"</p></div>
+
+<p>This is exactly the kind of problem this module is about. Everyone in that room is right. Priya needs something simple. Dev needs to build it. Sam needs it to still be healthy in five years. Design principles are how you satisfy all three of them, and you apply them <em>before</em> the first table is created.</p>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>A pattern I see again and again: Power Platform estates that go wrong rarely fail because a connector was missing. They fail because someone built one large canvas app with 40 screens, 300 copied formulas and a flow that does everything. Then nobody dared touch it.</p>
+  <p>You have probably lived the older version of this story: the Maximo customisation nobody will upgrade, the Nintex workflow whose author left three years ago, the integration that only fails at 2 a.m. Low-code lets you build that same mess much faster. The good news is that the cure is also the same.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Explain the six core software design principles and show what each one looks like in Power Apps, Power Automate and Dataverse.</li>
+    <li>Place Power Apps, Power Automate, Power BI, Power Pages, Copilot Studio and Dataverse in one enterprise reference architecture.</li>
+    <li>Turn a business requirement into explicit design decisions and record them in a Solution Design Document (SDD) with Architecture Decision Records (ADRs).</li>
+    <li>Spot the most common low-code anti-patterns and name the principle each one breaks.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">01.1</span>What this module gives you</h2>
+<p>Think of this module as the pair of glasses you'll wear for the rest of the course. Every later module (data modelling, flows, PCF, ALM, governance) applies these same six principles to a different part of Contoso's solution. We'll come back to them all day, so it's worth getting them sharp now.</p>
+<p>Here's the plan. First I'll give you a map of the platform, because you can't separate concerns until you know which layers exist. Then we'll walk through the six principles one at a time, each tied to something Contoso is about to build. Finally we'll take Marcus's R-07 and turn it into explicit, written decisions, which is the part of the job that really earns an architect their keep.</p>
+
+<div class="callout trainer">
+  <div class="label">From the trainer</div>
+  <p>If you come from .NET, Maximo or integration work, you already know these principles. What's new is <em>where the seams are</em> in a low-code platform. In code, a "module" is a class or an assembly. In Power Platform it is a solution, a component library, a child flow, a custom connector or a Dataverse table. If you've built Maximo automation scripts, you already know the feeling of logic hiding in the wrong layer; the platform just gives it new names. Keep coming back to that mapping and the rest of the day gets much easier.</p>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">01.2</span>The platform in one picture</h2>
+<p>Back to Marcus's question: where do we start? We start with a map. Before we can separate concerns we need to know which layers exist, and which tool belongs in each.</p>
+<p>The simplest way I can put it: Power Platform has five product "faces" sitting over one shared data and governance foundation. People touch the faces. The foundation is what keeps it secure, auditable and supportable. If you've worked with Oracle Fusion or Maximo, it's the same idea as the user-facing modules sitting on one shared database and security model, except here you get to choose which face fits each person.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 430" role="img" aria-label="Power Platform reference architecture layers">
+    <!-- users -->
+    <rect x="20" y="16" width="780" height="54" rx="10" class="s-soft s-line" stroke-width="1"/>
+    <text x="40" y="49" class="s-ink3" font-size="13" font-weight="700">PEOPLE</text>
+    <text x="150" y="49" class="s-ink2" font-size="13">Field technicians · Planners · Approvers · External contractors · Executives</text>
+    <!-- experience layer -->
+    <text x="20" y="100" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">EXPERIENCE</text>
+    <g font-size="13" font-weight="700">
+      <rect x="20" y="110" width="146" height="74" rx="10" class="s-brand-soft"/><text x="93" y="142" text-anchor="middle" class="s-brand">Power Apps</text><text x="93" y="162" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">canvas · model-driven</text>
+      <rect x="178" y="110" width="146" height="74" rx="10" class="s-brand-soft"/><text x="251" y="142" text-anchor="middle" class="s-brand">Power Pages</text><text x="251" y="162" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">external sites</text>
+      <rect x="336" y="110" width="146" height="74" rx="10" class="s-brand-soft"/><text x="409" y="142" text-anchor="middle" class="s-brand">Copilot Studio</text><text x="409" y="162" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">agents · topics</text>
+      <rect x="494" y="110" width="146" height="74" rx="10" class="s-brand-soft"/><text x="567" y="142" text-anchor="middle" class="s-brand">Power BI</text><text x="567" y="162" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">reports · insights</text>
+      <rect x="652" y="110" width="148" height="74" rx="10" class="s-sunk"/><text x="726" y="142" text-anchor="middle" class="s-ink">Teams / M365</text><text x="726" y="162" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">where users work</text>
+    </g>
+    <!-- logic layer -->
+    <text x="20" y="214" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">LOGIC &amp; AUTOMATION</text>
+    <g font-size="13" font-weight="700">
+      <rect x="20" y="224" width="250" height="60" rx="10" class="s-teal-soft"/><text x="145" y="250" text-anchor="middle" class="s-teal">Power Automate</text><text x="145" y="268" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">cloud flows · desktop flows (RPA)</text>
+      <rect x="284" y="224" width="250" height="60" rx="10" class="s-teal-soft"/><text x="409" y="250" text-anchor="middle" class="s-teal">Dataverse server logic</text><text x="409" y="268" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">business rules · plug-ins · Power Fx fns</text>
+      <rect x="548" y="224" width="252" height="60" rx="10" class="s-blue-soft"/><text x="674" y="250" text-anchor="middle" class="s-blue">Azure (pro-code)</text><text x="674" y="268" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11.5">Functions · Logic Apps · Service Bus · APIM</text>
+    </g>
+    <!-- data layer -->
+    <text x="20" y="314" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">DATA &amp; INTEGRATION</text>
+    <rect x="20" y="324" width="420" height="50" rx="10" class="s-brand"/>
+    <text x="230" y="355" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Microsoft Dataverse (tables · security · audit)</text>
+    <rect x="452" y="324" width="348" height="50" rx="10" class="s-sunk"/>
+    <text x="626" y="355" text-anchor="middle" class="s-ink" font-size="13" font-weight="700">1,000+ connectors · custom connectors · Maximo</text>
+    <!-- governance band -->
+    <rect x="20" y="386" width="780" height="34" rx="8" class="s-amber-soft"/>
+    <text x="410" y="408" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="700">GOVERNANCE: environments · DLP · security roles · Managed Environments · ALM · CoE monitoring</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 1.1 · The Power Platform reference architecture.</b> People work through an experience layer. Logic runs in flows, in Dataverse, or in Azure when low-code is not enough. Data sits in Dataverse or behind connectors. Governance spans every layer.</figcaption>
+</figure>
+
+<p>Now let's put Contoso's people on that map. Priya needs a phone app that works offline, so she gets a canvas app. Marcus and Elena do data-heavy desk work, so they get a model-driven app. Contractors are outside the company, so they get a portal. Notice that we're choosing tools by <em>who</em> uses them and <em>how</em>, not by which tool we happen to like. Here's the full picture:</p>
+
+<div class="table-wrap"><table>
+<tr><th>Component</th><th>What it is best at</th><th>Contoso AWOM uses it for</th></tr>
+<tr><td><b>Dataverse</b></td><td>Relational, secured, audited business data with server-side logic</td><td>Assets, work orders, inspections, integration log</td></tr>
+<tr><td><b>Canvas app</b></td><td>Pixel-level, task-focused, mobile and offline experiences</td><td><i>AWOM Field Inspector</i> for technicians</td></tr>
+<tr><td><b>Model-driven app</b></td><td>Data-dense back-office work: forms, views, dashboards, BPFs</td><td><i>AWOM Back Office</i> for planners and approvers</td></tr>
+<tr><td><b>Power Pages</b></td><td>Secure websites for external or anonymous users</td><td><i>Contractor Portal</i></td></tr>
+<tr><td><b>Power Automate</b></td><td>Event-driven and scheduled orchestration, approvals, connectors</td><td>WO approvals, Maximo push</td></tr>
+<tr><td><b>Power BI</b></td><td>Analytics at scale, semantic models, trends</td><td><i>Asset Health</i> report</td></tr>
+<tr><td><b>Copilot Studio</b></td><td>Conversational agents grounded in your data and actions</td><td><i>Maintenance Assistant</i> agent</td></tr>
+<tr><td><b>Azure</b></td><td>Compute, messaging and security beyond low-code limits</td><td>Risk API (Functions), Service Bus, Key Vault</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">01.3</span>The six principles, in low-code terms</h2>
+<p>So we have a map. The next question Sam asks is the one that matters for the long run: "How do we keep this from turning into a mess?" That's what the six principles are for.</p>
+<p>I'll take each one the same way: a one-line definition, a moment you've probably lived through, what it looks like on the platform for Contoso, and the anti-pattern that breaks it.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Six design principles grid">
+    <g font-size="13">
+      <rect x="10" y="10" width="255" height="130" rx="12" class="s-brand-soft"/>
+      <text x="28" y="40" class="s-brand" font-weight="800" font-size="15">Separation of concerns</text>
+      <text x="28" y="66" class="s-ink2">UI ≠ logic ≠ data.</text>
+      <text x="28" y="88" class="s-ink2">App shows, flow/plug-in decides,</text>
+      <text x="28" y="108" class="s-ink2">Dataverse stores &amp; secures.</text>
+
+      <rect x="282" y="10" width="255" height="130" rx="12" class="s-teal-soft"/>
+      <text x="300" y="40" class="s-teal" font-weight="800" font-size="15">Modularity</text>
+      <text x="300" y="66" class="s-ink2">Small parts with one job.</text>
+      <text x="300" y="88" class="s-ink2">Segmented solutions, child flows,</text>
+      <text x="300" y="108" class="s-ink2">screens with clear purpose.</text>
+
+      <rect x="554" y="10" width="255" height="130" rx="12" class="s-blue-soft"/>
+      <text x="572" y="40" class="s-blue" font-weight="800" font-size="15">Reusability</text>
+      <text x="572" y="66" class="s-ink2">Build once, use many times.</text>
+      <text x="572" y="88" class="s-ink2">Component libraries, PCF,</text>
+      <text x="572" y="108" class="s-ink2">custom connectors, UDFs.</text>
+
+      <rect x="10" y="158" width="255" height="130" rx="12" class="s-amber-soft"/>
+      <text x="28" y="188" class="s-amber" font-weight="800" font-size="15">Loose coupling</text>
+      <text x="28" y="214" class="s-ink2">Depend on contracts, not internals.</text>
+      <text x="28" y="236" class="s-ink2">Env vars, connection refs, APIs,</text>
+      <text x="28" y="256" class="s-ink2">queues between systems.</text>
+
+      <rect x="282" y="158" width="255" height="130" rx="12" class="s-sunk"/>
+      <text x="300" y="188" class="s-ink" font-weight="800" font-size="15">DRY</text>
+      <text x="300" y="214" class="s-ink2">One source of truth for each rule.</text>
+      <text x="300" y="236" class="s-ink2">Rule lives in one place: table,</text>
+      <text x="300" y="256" class="s-ink2">named formula, child flow.</text>
+
+      <rect x="554" y="158" width="255" height="130" rx="12" class="s-red-soft"/>
+      <text x="572" y="188" class="s-red" font-weight="800" font-size="15">KISS</text>
+      <text x="572" y="214" class="s-ink2">Simplest thing that works.</text>
+      <text x="572" y="236" class="s-ink2">Out-of-box first, configure next,</text>
+      <text x="572" y="256" class="s-ink2">code last (and on purpose).</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 1.2 · The six principles.</b> They overlap on purpose. A reusable component is also modular, and a connector contract is also loose coupling. Use them as review questions, not as a checklist to tick.</figcaption>
+</figure>
+
+<h3>1 · Separation of concerns (SoC)</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Each part of the solution handles one concern (presentation, business logic, data, integration), and changes to one concern do not ripple into the others.</p></div>
+<p>Here's the real-world version. You change a field label in one screen, and an approval email somewhere stops working. Or a Maximo upgrade changes one endpoint, and suddenly the mobile app won't save. When that happens, concerns were tangled together. The fix is to give each layer one job and keep the rules where every channel has to pass through them.</p>
+<p>For Contoso, that means Priya's app collects the inspection, but the app is <em>not</em> where the "over $5,000 needs approval" rule lives. Here's how the layers split on the platform:</p>
+<ul>
+  <li><b>Presentation:</b> canvas or model-driven app. It shows data and collects input, and should hold as little business rule as possible.</li>
+  <li><b>Business logic:</b> Dataverse business rules, Power Fx formula columns, plug-ins and cloud flows. A rule enforced on the <em>server</em> runs no matter which app, API or import touches the data.</li>
+  <li><b>Data:</b> Dataverse tables, relationships, security.</li>
+  <li><b>Integration:</b> custom connectors, Azure Functions, Service Bus. Isolate it so a Maximo upgrade does not break the canvas app.</li>
+</ul>
+<div class="callout trap"><div class="label">Common trap</div><p>"If cost &gt; 5000 then set Approval Required" coded in the canvas app's <code>OnSelect</code>. A bulk import, the model-driven app or a Maximo sync all skip it. Move the rule to the server (a plug-in or business rule with entity scope) and read the threshold from <code>cu_ApprovalThreshold</code>.</p></div>
+
+<p>Once the concerns are separated, the next natural step is to cut each of them into pieces you can work on independently. That's modularity.</p>
+
+<h3>2 · Modularity</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Break the solution into self-contained units, each with a clear purpose and interface, that can be built, tested and deployed on their own.</p></div>
+<p>Think about the last time you needed to fix one small thing in a large system and had to redeploy everything to do it, with a change board, a weekend window and a rollback plan. Modularity is how you avoid that. At Contoso, it means Dev can ship a fix to the approval flow on a Wednesday afternoon without touching the data model Marcus relies on. On the platform, it looks like this:</p>
+<ul>
+  <li><b>Solution segmentation:</b> Core (data, security) → Apps → Automation → Integration. A team can ship a flow fix without redeploying the data model.</li>
+  <li><b>Child flows</b> for repeated steps (request approval, log error), called with typed inputs and outputs.</li>
+  <li><b>Screens and containers</b> with one job each, so they are not "god screens".</li>
+  <li><b>Separate apps per persona</b> (Field Inspector vs Back Office), not one app for everyone.</li>
+</ul>
+
+<h3>3 · Reusability</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Design parts so they can be used again in other apps, flows or solutions without copy-paste.</p></div>
+<p>Once you have modules, some of them turn out to be useful in more than one place. Think of a child flow the way you think of a reusable Nintex workflow action, or a shared .NET library: built once, called from many places, fixed in one spot. At Contoso, the header and status chip Priya sees on her phone should look identical in every future app, and every flow should log errors the same way.</p>
+<p>The platform gives you a reuse mechanism at almost every scope. The trick is to pick the one whose scope matches the job:</p>
+<div class="table-wrap"><table>
+<tr><th>Reuse mechanism</th><th>Scope</th><th>Example</th></tr>
+<tr><td>Canvas component library</td><td>Many canvas apps</td><td><code>cmpHeader</code>, <code>cmpStatusChip</code></td></tr>
+<tr><td>Named formulas / user-defined functions (App.Formulas)</td><td>One app</td><td><code>fxPriorityColour(priority)</code></td></tr>
+<tr><td>Child flow</td><td>Flows in same environment (solution-aware)</td><td><code>CHILD | Log Error</code></td></tr>
+<tr><td>Custom connector</td><td>All apps, flows, agents</td><td>Contoso Asset Risk API</td></tr>
+<tr><td>PCF code component</td><td>Canvas + model-driven + Pages</td><td><code>Contoso.HealthGauge</code></td></tr>
+<tr><td>Dataverse table/choice (global)</td><td>Entire environment</td><td>Global choice <code>cu_region</code></td></tr>
+</table></div>
+
+<h3>4 · Loose coupling</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Components depend on stable contracts (an API, a message, a parameter), not on each other's internal details. One side can change without breaking the other.</p></div>
+<p>This is the principle I care about most as someone who runs a support team. If you've ever supported an Oracle Fusion or Maximo integration, you know the call: "Nothing changed on our side, but it's broken." Usually something <em>did</em> change on the other side, and the two systems knew far too much about each other.</p>
+<p>At Contoso the coupling risk is obvious. Maximo has a weekly maintenance window and a rate-limited API. If Priya's app talks to Maximo directly, every Maximo hiccup becomes Priya's problem in the field. Loose coupling puts a stable contract in between. On the platform, you get there with these tools:</p>
+<ul>
+  <li><b>Environment variables</b> instead of hard-coded URLs, emails and thresholds.</li>
+  <li><b>Connection references</b> instead of connections bound to a person.</li>
+  <li><b>Custom connector / API</b> in front of Maximo, so the app never knows Maximo's internal schema.</li>
+  <li><b>Asynchronous messaging</b> (Dataverse → Service Bus → consumer). Dataverse keeps working if Maximo is down for maintenance.</li>
+</ul>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 230" role="img" aria-label="Tight versus loose coupling">
+    <text x="20" y="26" class="s-red" font-size="13" font-weight="800">TIGHT</text>
+    <rect x="20" y="40" width="150" height="56" rx="10" class="s-brand-soft"/><text x="95" y="73" text-anchor="middle" class="s-brand" font-size="13" font-weight="700">Canvas app</text>
+    <line x1="170" y1="68" x2="300" y2="68" class="s-red-st" stroke-width="2.5"/>
+    <text x="235" y="58" text-anchor="middle" class="s-red" font-size="11">HTTP + hard-coded URL/key</text>
+    <rect x="300" y="40" width="150" height="56" rx="10" class="s-sunk"/><text x="375" y="73" text-anchor="middle" class="s-ink" font-size="13" font-weight="700">Maximo REST</text>
+    <text x="480" y="62" class="s-ink2" font-size="12.5">Maximo URL changes → edit every app.</text>
+    <text x="480" y="82" class="s-ink2" font-size="12.5">Maximo down → user sees an error.</text>
+
+    <text x="20" y="136" class="s-teal" font-size="13" font-weight="800">LOOSE</text>
+    <rect x="20" y="150" width="120" height="56" rx="10" class="s-brand-soft"/><text x="80" y="183" text-anchor="middle" class="s-brand" font-size="13" font-weight="700">App / flow</text>
+    <line x1="140" y1="178" x2="180" y2="178" class="s-teal-st" stroke-width="2.5"/>
+    <rect x="180" y="150" width="130" height="56" rx="10" class="s-teal-soft"/><text x="245" y="175" text-anchor="middle" class="s-teal" font-size="12.5" font-weight="700">Dataverse</text><text x="245" y="193" text-anchor="middle" class="s-ink2" font-size="11">writes row</text>
+    <line x1="310" y1="178" x2="350" y2="178" class="s-teal-st" stroke-width="2.5" stroke-dasharray="5 4"/>
+    <rect x="350" y="150" width="130" height="56" rx="10" class="s-blue-soft"/><text x="415" y="175" text-anchor="middle" class="s-blue" font-size="12.5" font-weight="700">Service Bus</text><text x="415" y="193" text-anchor="middle" class="s-ink2" font-size="11">queue (buffer)</text>
+    <line x1="480" y1="178" x2="520" y2="178" class="s-teal-st" stroke-width="2.5"/>
+    <rect x="520" y="150" width="130" height="56" rx="10" class="s-blue-soft"/><text x="585" y="175" text-anchor="middle" class="s-blue" font-size="12.5" font-weight="700">Function</text><text x="585" y="193" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">maps + retries</text>
+    <line x1="650" y1="178" x2="690" y2="178" class="s-teal-st" stroke-width="2.5"/>
+    <rect x="690" y="150" width="110" height="56" rx="10" class="s-sunk"/><text x="745" y="183" text-anchor="middle" class="s-ink" font-size="13" font-weight="700">Maximo</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 1.3 · Tight vs loose coupling for the Maximo integration.</b> In the loose design, the app's contract is "write a work-order row". Delivery, mapping and retries are someone else's concern.</figcaption>
+</figure>
+<p>Look at the right-hand side of that figure from Priya's point of view. All she does is save a work order. Whether Maximo is up, down or mid-upgrade is no longer her problem; the queue holds the message until Maximo is ready. That's loose coupling paying for itself.</p>
+
+<h3>5 · DRY: Don't Repeat Yourself</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Every piece of knowledge (a rule, a colour, a URL, a lookup list) has one authoritative home.</p></div>
+<p>You've seen the opposite of DRY in every support queue: a business rule changes, someone updates it in four places, misses the fifth, and the ticket arrives weeks later. Elena's $5,000 threshold is a perfect Contoso example. If it lives in three flows and two apps, it <em>will</em> drift. Give it one home (the <code>cu_ApprovalThreshold</code> environment variable) and every component reads it from there.</p>
+<p>Inside a canvas app, DRY usually means <b>named formulas</b> in <code>App.Formulas</code> instead of the same <code>If()</code> chain copied into 12 labels. Here's what that looks like in Priya's Field Inspector:</p>
+<div class="code" data-title="Power Fx · App.Formulas (DRY)"><pre><code>// One home for theme and rules — referenced everywhere
+nfTheme = { Primary: ColorValue("#5B2A86"), Danger: ColorValue("#B42318"), Ok: ColorValue("#0F7B6C") };
+
+fxPriorityColour(p: Text): Color =
+    Switch(p, "Emergency", nfTheme.Danger, "High", Color.DarkOrange, nfTheme.Ok);
+
+nfMe = LookUp(Users, 'Primary Email' = User().Email);   // evaluated lazily, cached</code></pre></div>
+<dl class="read-like">
+  <dt>nfTheme = { … }</dt><dd>A named formula: declarative and recalculated automatically. It is not a variable you must <code>Set</code> in <code>App.OnStart</code>.</dd>
+  <dt>fxPriorityColour(p: Text): Color</dt><dd>A user-defined function: one definition, called from every gallery and label.</dd>
+  <dt>nfMe</dt><dd>Computed only when first used, so it does not slow app start. Every screen reads it; nobody re-queries the user.</dd>
+</dl>
+
+<h3>6 · KISS: Keep It Simple</h3>
+<div class="callout definition"><div class="label">Definition</div><p>Choose the simplest design that meets the requirement today and leaves the door open for tomorrow.</p></div>
+<p>I've saved this one for last because it balances the other five. It's easy to get excited about patterns and build a PCF control, three Azure Functions and a message bus for something a choice column could have handled. Every extra moving part is something your support team has to understand at 2 a.m.</p>
+<p>Dev, being a pro developer, is the one most tempted here, and that's fine; the point is to make pro-code a deliberate choice, not a reflex. On Power Platform, KISS has a clear order of preference, and Microsoft's own guidance says the same: <b>configure before you customise, and customise before you code.</b></p>
+<ol>
+  <li>Out-of-box feature (a column type, a view, an approval action)</li>
+  <li>Configuration (business rule, formula column, rollup, BPF)</li>
+  <li>Low-code logic (Power Fx, cloud flow)</li>
+  <li>Pro-code (plug-in, PCF, Azure Function), only when it is justified by performance, transactions, UI or integration</li>
+</ol>
+
+<details class="tryit">
+  <summary>Try it now · name the broken principle</summary>
+  <div class="q">For each smell, which principle does it break?</div>
+  <ol>
+    <li>Every flow has its own "send error email to support" block of 6 actions.</li>
+    <li>The Test environment's flows still call the Dev Maximo URL after deployment.</li>
+    <li>One canvas app serves technicians, planners and executives, with 41 screens.</li>
+    <li>A PCF control was built to show a yes/no toggle.</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>DRY and reusability. Create <code>CHILD | Log Error</code>.</li>
+    <li>Loose coupling. Use env var <code>cu_MaximoBaseUrl</code>.</li>
+    <li>Modularity and SoC. Split apps by persona.</li>
+    <li>KISS. Use the out-of-box toggle control.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">01.4</span>From requirement to design decision</h2>
+<p>So we have six principles. Now let's go back to the whiteboard, where R-07 is still pinned up and Marcus is still waiting for an answer.</p>
+<p>Here's the thing: principles on their own don't help Marcus. What helps him is a set of <em>decisions</em>, written down, that the whole team can see and challenge. That's where an architect adds real value: making decisions explicit. If you've ever tried to work out why a Nintex workflow was built the way it was, with no documentation and the author long gone, you know exactly how valuable that is.</p>
+<p>The rhythm I use for every requirement is <b>Capture → Classify → Decide → Record</b>.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 150" role="img" aria-label="Capture classify decide record">
+    <g font-size="13">
+      <rect x="10" y="30" width="180" height="90" rx="12" class="s-brand-soft"/><text x="100" y="62" text-anchor="middle" class="s-brand" font-weight="800">1 · Capture</text><text x="100" y="84" text-anchor="middle" class="s-ink2" font-size="12">user story + acceptance</text><text x="100" y="102" text-anchor="middle" class="s-ink2" font-size="12">criteria + NFRs</text>
+      <path d="M195 75 L222 75" class="s-ink-st" stroke-width="2" marker-end="url(#a1)"/>
+      <rect x="225" y="30" width="180" height="90" rx="12" class="s-teal-soft"/><text x="315" y="62" text-anchor="middle" class="s-teal" font-weight="800">2 · Classify</text><text x="315" y="84" text-anchor="middle" class="s-ink2" font-size="12">UI? data? logic?</text><text x="315" y="102" text-anchor="middle" class="s-ink2" font-size="12">integration? security?</text>
+      <path d="M410 75 L437 75" class="s-ink-st" stroke-width="2" marker-end="url(#a1)"/>
+      <rect x="440" y="30" width="180" height="90" rx="12" class="s-blue-soft"/><text x="530" y="62" text-anchor="middle" class="s-blue" font-weight="800">3 · Decide</text><text x="530" y="84" text-anchor="middle" class="s-ink2" font-size="12">options, trade-offs,</text><text x="530" y="102" text-anchor="middle" class="s-ink2" font-size="12">licensing, limits</text>
+      <path d="M625 75 L652 75" class="s-ink-st" stroke-width="2" marker-end="url(#a1)"/>
+      <rect x="655" y="30" width="155" height="90" rx="12" class="s-amber-soft"/><text x="732" y="62" text-anchor="middle" class="s-amber" font-weight="800">4 · Record</text><text x="732" y="84" text-anchor="middle" class="s-ink2" font-size="12">SDD section +</text><text x="732" y="102" text-anchor="middle" class="s-ink2" font-size="12">ADR</text>
+    </g>
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+  </svg>
+  </div>
+  <figcaption><b>Figure 1.4 · The decision rhythm.</b> Non-functional requirements (NFRs) such as volume, latency, offline use, audit and licensing drive most architecture choices, so capture them up front.</figcaption>
+</figure>
+
+<h3>Worked example · Contoso requirement R-07</h3>
+<p>Let's do it together with Marcus's requirement. Here it is again, word for word:</p>
+<div class="callout imagine"><div class="label">The requirement on the whiteboard</div>
+<p><b>R-07:</b> "As a field technician, I want to raise a work order from an inspection when the result is <i>Major Issue</i> or <i>Fail</i>, so that repairs start the same day. Work orders over $5,000 need Ops Manager approval. Approved orders must appear in Maximo within 15 minutes. Must work with poor signal."</p></div>
+<p>Read it slowly and you'll notice it isn't one requirement; it's six concerns wearing one sentence. "On my phone with poor signal" is a UI concern. "Over $5,000" is logic. "Elena approves" is process. "Within 15 minutes in Maximo" is integration. And the unspoken one, that Priya only sees her own region, is security. Let's classify each piece, decide, and name the principle behind the decision:</p>
+
+<div class="table-wrap"><table>
+<tr><th>Concern</th><th>What R-07 implies</th><th>Decision</th><th>Principle</th></tr>
+<tr><td>UI</td><td>Mobile, poor signal</td><td>Canvas app (phone) with offline profile for inspections and work orders</td><td>SoC, KISS</td></tr>
+<tr><td>Data</td><td>WO linked to asset and inspection</td><td><code>cu_workorder</code> lookup to <code>cu_asset</code>, Restrict delete</td><td>SoC</td></tr>
+<tr><td>Logic</td><td>Approval when &gt; $5,000</td><td>Plug-in sets <code>cu_approvalrequired</code> (server-side). Threshold in env var</td><td>DRY, loose coupling</td></tr>
+<tr><td>Process</td><td>Human approval</td><td>Cloud flow + Approvals connector. Approval step as child flow</td><td>Modularity, reuse</td></tr>
+<tr><td>Integration</td><td>Maximo within 15 min, Maximo can be down</td><td>Async: Dataverse → Service Bus → Function → Maximo, with retries</td><td>Loose coupling</td></tr>
+<tr><td>Security</td><td>Technicians see own region</td><td>Regional BU + owner teams; role <i>AWOM Field Technician</i></td><td>SoC</td></tr>
+</table></div>
+
+<p>Look at how much of that table points away from the app. Only one row is really about Priya's screen. That's the lesson of R-07 in a nutshell: the "button on my phone" is the smallest part of the design.</p>
+
+<h3>Architecture Decision Record (ADR) template</h3>
+<p>Decisions in a table are a good start, but the hard ones deserve more. The Maximo integration is the decision Sam will be asked about in a year's time ("why do we have a Service Bus?"), so the team writes it up as an ADR.</p>
+<p>An ADR is a short, dated, immutable record of one decision: the context, the options you weighed, what you chose and what it costs you. I think of it as a gift to whoever supports the solution next, and in my world that's often my own team. Keep them in the repo next to the unpacked solution (<code>/docs/adr/0003-maximo-async-integration.md</code>). Here's the one Contoso wrote:</p>
+<div class="code" data-title="docs/adr/0003-maximo-async-integration.md"><pre><code># ADR-0003: Integrate approved work orders with Maximo asynchronously
+
+Status: Accepted          Date: 2026-12-15         Deciders: Solution Architect, Integration Lead
+
+## Context
+Approved WOs must reach Maximo within 15 minutes. Maximo has a weekly 2h maintenance
+window and rate-limits its REST API. Technicians must never be blocked by Maximo outages.
+
+## Options considered
+1. Cloud flow calls Maximo REST directly on approval (simple; fails during outages; flow retries limited)
+2. Dataverse plug-in calls Maximo synchronously (blocks save; 2-minute plug-in timeout; tight coupling)
+3. Dataverse service endpoint -> Azure Service Bus queue -> Azure Function -> Maximo (async, buffered)
+
+## Decision
+Option 3. Messages are durable in the queue; the Function retries with back-off and dead-letters
+poison messages. Endpoint URL & keys live in Key Vault; Dataverse holds only the service endpoint.
+
+## Consequences
++ Decoupled; survives Maximo downtime; scales independently.
+- Adds Azure cost and pro-code skill dependency; needs monitoring (App Insights + DLQ alert).</code></pre></div>
+
+<p>Notice the "Consequences" section has a minus sign in it. A good ADR is honest about what you're giving up. Option 3 adds Azure cost and a pro-code skill dependency, and writing that down means nobody is surprised later.</p>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a decision nobody wrote down, and what it cost the support team when they had to reverse-engineer it later.]</p></div>
+
+<h3>Solution Design Document (SDD): minimum sections</h3>
+<p>ADRs record individual decisions; the SDD is the book they live in. It's the document Elena signs off, Dev builds from and Sam audits against. It doesn't need to be long, but it does need these sections:</p>
+<ol>
+  <li><b>Context & scope:</b> business problem, personas, in/out of scope.</li>
+  <li><b>Requirements:</b> functional (user stories) and non-functional (volumes, SLAs, offline, audit, accessibility).</li>
+  <li><b>Architecture overview:</b> diagram like Figure 1.1, specific to the solution.</li>
+  <li><b>Data model:</b> ERD, ownership, keys, retention.</li>
+  <li><b>Component design:</b> apps, flows, plug-ins, connectors, with the reason each was chosen.</li>
+  <li><b>Integration design:</b> patterns, contracts, error handling.</li>
+  <li><b>Security & governance:</b> roles, BUs, DLP, environments.</li>
+  <li><b>ALM:</b> solutions, env vars, pipelines, branching.</li>
+  <li><b>Decisions (ADR log)</b> and <b>risks</b>.</li>
+</ol>
+
+<div class="callout tip"><div class="label">Tip · use Copilot to draft, you to decide</div>
+<p>In Demo D1 I use a ready-made prompt to have Copilot (M365 Copilot or Power Apps "Plan designer") produce a first-cut data model and solution plan from R-07. It's a genuinely useful starting point. But the architect's job is to <em>challenge</em> that output against the six principles, not to accept it. The prompt is in <a href="../assets.html#prompts">Ready-made assets</a>.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">01.5</span>Anti-patterns field guide</h2>
+<p>Before we hand R-07 over to the build team, let me give you the other side of the coin. Sam keeps a list of the smells that turned up during the clean-up of Contoso's old shadow IT, and I'd bet you'll recognise most of them from your own estate. For each one, I've named the principle it breaks and the fix. Use this table in design reviews; it's much easier to say "this is a god app, it breaks modularity" than to argue about taste.</p>
+<div class="table-wrap"><table>
+<tr><th>Anti-pattern</th><th>Symptom</th><th>Breaks</th><th>Fix</th></tr>
+<tr><td>God app</td><td>40+ screens, slow start, many personas</td><td>Modularity, SoC</td><td>Split by persona; model-driven for back office</td></tr>
+<tr><td>Rule in the UI</td><td>Validation only in <code>OnSelect</code></td><td>SoC</td><td>Server-side: business rule (table scope), plug-in</td></tr>
+<tr><td>Copy-paste flows</td><td>Same 10 actions in 15 flows</td><td>DRY</td><td>Child flow / custom action</td></tr>
+<tr><td>Hard-coded config</td><td>URLs, emails, IDs in formulas</td><td>Loose coupling</td><td>Environment variables</td></tr>
+<tr><td>Personal connections</td><td>Flow breaks when maker leaves</td><td>Loose coupling</td><td>Connection references + service account / SPN</td></tr>
+<tr><td>Everything in Default env</td><td>No ALM, no DLP separation</td><td>SoC (environments)</td><td>Environment strategy (Module 02)</td></tr>
+<tr><td>Code first</td><td>PCF/plug-in for something OOB does</td><td>KISS</td><td>Configure → low-code → code</td></tr>
+<tr><td>SharePoint as relational DB</td><td>Delegation warnings, lookup limits</td><td>KISS (wrong tool)</td><td>Dataverse for relational, secured data</td></tr>
+</table></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Expect scenario questions of the form "minimise development effort" (pick OOB or configuration) versus "must run regardless of how data is entered" (pick server-side logic: a plug-in or a table-scoped business rule). The wording decides the answer.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">01.6</span>Self-check</h2>
+<p>Let's see how much of that stuck. Try to answer each one in your own words before you open the answer.</p>
+<div class="selfcheck">
+<ol>
+  <li><b>Why is a canvas-app-only validation not enough for "cost over threshold needs approval"?</b>
+    <details class="answer"><summary>Answer</summary>Data can enter through other channels (model-driven app, API, import, integration). Only server-side logic is enforced for all of them.</details></li>
+  <li><b>Which two platform features most directly implement loose coupling between environments?</b>
+    <details class="answer"><summary>Answer</summary>Environment variables and connection references.</details></li>
+  <li><b>Name three Power Platform reuse mechanisms with different scopes.</b>
+    <details class="answer"><summary>Answer</summary>For example: named formulas/UDFs (one app), component library (many canvas apps), custom connector or PCF (whole environment, many products).</details></li>
+  <li><b>What belongs in an ADR?</b>
+    <details class="answer"><summary>Answer</summary>Context, options considered, the decision, consequences (positive and negative), status, date and deciders.</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Treat every Power Platform artefact as a software component with an owner, an interface and a lifecycle. If you cannot say which concern a component owns and how it is deployed, it is not designed yet.</p>
+</div>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-01-requirements-to-design.html">Demo D1 · Requirement → design</a> walks R-07 through capture, classify, decide and record live, with Copilot prompts and a ready ADR.</p></div>
+
+<p>So Marcus has his answer to "where do we start?": not with a screen, but with a map, six principles and a short list of written decisions. The team now knows <em>what</em> they're building and <em>why</em>. The next question is far more concrete. Which tables? Who owns which rows? How many environments, and what goes in each? In the next module, Dev and Sam sit down with the data model and the environment strategy, and the AWOM solution starts to take shape.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

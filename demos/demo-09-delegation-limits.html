@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D9 · Delegation &amp; Limits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D9</div>
+<span class="kicker">Demo D9 · supports Module 06</span>
+<h1>Delegation &amp; Limits</h1>
+<p class="lead">In Demo D8 we made sure no approved work order gets lost on its way to Maximo. Now picture Priya in the North region. She searches the <i>AWOM Field Inspector</i> app for a valve she inspected last week, and the app says nothing found. No error, no warning. The valve exists; the app just never looked far enough. That's the quietest bug in Power Apps, and in this demo I want you to see it with your own eyes. I'll show, not tell, how a perfectly valid formula silently returns the wrong answer on large data, how to find it, and how to fix it. Then zoom out to the platform's own limits: request traces in Monitor, a throttled Dataverse call with <code>Retry-After</code>, and the tenant's capacity page.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Make delegation and platform limits tangible, using the AWOM Field Inspector app.</div>
+  <div><b>You will show</b>Delegation warning · data row limit 5 truncation · delegable fix · Monitor request trace · 429 + Retry-After in flow run history · PPAC capacity page</div>
+  <div><b>Where you work</b>Contoso-AWOM-Dev · Power Apps Studio · Monitor · Power Automate run history · Power Platform admin center</div>
+  <div><b>Ready-made assets</b><a href="../code/performance/delegation-patterns.fx">delegation-patterns.fx</a> · <a href="../code/performance/seed-sharepoint-assetslist.ps1">seed-sharepoint-assetslist.ps1</a> · <a href="../code/performance/appinsights-queries.kql">appinsights-queries.kql</a> · <a href="../code/performance/ServiceProtectionRetryHandler.cs">ServiceProtectionRetryHandler.cs</a></div>
+  <div><b>Fallback</b>If Studio or SharePoint misbehaves, show the screenshots captured during prep and the Monitor log exported as a file (<span class="ui">Download</span> in Monitor) and replay it.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 194" role="img" aria-label="Demo D9 route: 5 parts">
+    <rect x="10" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">The warning</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">nobody reads</text><path d="M160 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M169 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="173" y="20" width="149" height="154" rx="12" class="s-teal-soft"/><circle cx="197" cy="46" r="14" class="s-teal"/><text x="197" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="219" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="187" y="84" font-size="12" font-weight="700" class="s-ink">Make the bug</text><text x="187" y="100" font-size="12" font-weight="700" class="s-ink">visible, then fix</text><text x="187" y="116" font-size="12" font-weight="700" class="s-ink">it</text><path d="M323 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M332 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="336" y="20" width="149" height="154" rx="12" class="s-blue-soft"/><circle cx="360" cy="46" r="14" class="s-blue"/><text x="360" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="382" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="350" y="84" font-size="12" font-weight="700" class="s-ink">See every request</text><text x="350" y="100" font-size="12" font-weight="700" class="s-ink">with Monitor</text><path d="M485 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M494 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="498" y="20" width="149" height="154" rx="12" class="s-amber-soft"/><circle cx="522" cy="46" r="14" class="s-amber"/><text x="522" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="544" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="512" y="84" font-size="12" font-weight="700" class="s-ink">When the platform</text><text x="512" y="100" font-size="12" font-weight="700" class="s-ink">says &quot;slow down&quot;:</text><text x="512" y="116" font-size="12" font-weight="700" class="s-ink">429 and</text><text x="512" y="132" font-size="12" font-weight="700" class="s-ink">Retry-After</text><path d="M648 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M657 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="661" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="685" cy="46" r="14" class="s-brand"/><text x="685" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="707" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="675" y="84" font-size="12" font-weight="700" class="s-ink">The tenant&#x27;s fuel</text><text x="675" y="100" font-size="12" font-weight="700" class="s-ink">gauge: capacity</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D9.</b> 5 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D9.1</span>Before class</h2>
+<ol>
+  <li><b>Seed data in Dataverse.</b> Confirm <code>Contoso-AWOM-Dev</code> has the AWOM tables with seed data from <a href="demo-02-dataverse-model-environments.html">Demo D2</a>: at least 30 <code>cu_asset</code> rows and 50 <code>cu_workorder</code> rows. With a data row limit of 5 that is plenty to show truncation.</li>
+  <li><b>SharePoint comparison list.</b> Run <a href="../code/performance/seed-sharepoint-assetslist.ps1">code/performance/seed-sharepoint-assetslist.ps1</a> against a demo site:
+    <div class="code" data-title="PowerShell 7"><pre><code>Install-Module PnP.PowerShell -Scope CurrentUser
+./seed-sharepoint-assetslist.ps1 -SiteUrl https://contoso.sharepoint.com/sites/AWOM-Demo -ClientId &lt;pnp-app-id&gt;</code></pre></div>
+    It creates <b>AssetsList</b> with 650 items (<code>AST-000001</code>…<code>AST-000650</code>) and indexes <code>Title</code> and <code>AssetNumber</code>.</li>
+  <li><b>Demo copy of the app.</b> In make.powerapps.com → <span class="ui">Apps</span> → <i>AWOM Field Inspector</i> → <span class="ui">…</span> → <span class="ui">Save as</span> → <i>AWOM Field Inspector – D9</i>. Never lower the data row limit on the real app.</li>
+  <li><b>Add a scratch screen.</b> In the copy add screen <code>scrDelegation</code> with: text input <code>txtSearch</code> (<code>DelayOutput = true</code>), two vertical galleries <code>galSP</code> (left, data source <i>AssetsList</i>) and <code>galDV</code> (right, data source <i>Assets</i>), and labels <code>lblSPCount</code> and <code>lblDVCount</code> above them. Add the SharePoint data source (<span class="ui">Data</span> → <span class="ui">Add data</span> → <span class="ui">SharePoint</span> → site → <i>AssetsList</i>).</li>
+  <li><b>Formula column for the "fix".</b> In the <code>ContosoAWOM</code> solution, open table <i>Asset</i> → <span class="ui">+ New column</span> → Display name <i>Name Length</i>, Data type <span class="ui">Formula</span>, formula <code>Len(Name)</code> (schema name <code>cu_namelength</code>). Save. (Remove it after class, or keep it only in a scratch solution.)</li>
+  <li><b>Throttled flow run (once).</b> You need one run where a Dataverse action was retried after HTTP 429. Options, in order of preference:
+    <ul>
+      <li>Use any historic run from a load test or integration that shows retries (best, real data).</li>
+      <li>Or capture screenshots from a pre-production environment where a bulk flow hit limits.</li>
+      <li>Do <b>not</b> try to provoke 6,000 requests in 5 minutes live in a shared tenant.</li>
+    </ul>
+    Capture the action's <span class="ui">Show raw outputs</span> with the <code>Retry-After</code> header and the retry history.</li>
+  <li><b>Capacity page.</b> Make sure your account can open PPAC → <span class="ui">Licensing</span> → <span class="ui">Capacity</span> (Power Platform admin or Dynamics 365 admin role). Pre-open it in a browser tab.</li>
+  <li><b>Tabs to pre-open:</b> Studio with the D9 copy on <code>scrDelegation</code>; Monitor (do not start yet); the throttled flow run; PPAC capacity; this page.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D9.2</span>The demo, step by step</h2>
+
+<div class="demo-part"><span class="k">Part A</span>The warning nobody reads</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"In D8 we made the back end bullet-proof. Now let's talk about a front-end bug that never throws an error, which is exactly why it's dangerous. Here are the same 650-odd assets in two places: a SharePoint list on the left and Dataverse on the right. Plenty of teams start on SharePoint lists, so this comparison is not academic. I am going to write the same search formula against both, and you tell me which one is lying."</p></div>
+<ol class="steps">
+  <li>Select <code>galSP</code> and set <span class="ui">Items</span>:
+    <div class="code" data-title="galSP.Items"><pre><code>Search(AssetsList, txtSearch.Text, Title, AssetNumber)</code></pre></div>
+    <div class="expect">A yellow warning triangle on the gallery and a blue wavy underline under <code>Search</code>. Hover: "Delegation warning. The highlighted part of this formula might not work correctly on large data sets…"</div></li>
+  <li>Select <code>galDV</code> and set <span class="ui">Items</span>:
+    <div class="code" data-title="galDV.Items"><pre><code>Search(Assets, txtSearch.Text, Name, 'Asset Number')</code></pre></div>
+    <div class="expect">No warning. <code>Search</code> delegates to Dataverse.</div></li>
+  <li>Set the two count labels: <code>lblSPCount.Text = "SharePoint: " &amp; CountRows(galSP.AllItems)</code> and <code>lblDVCount.Text = "Dataverse: " &amp; CountRows(galDV.AllItems)</code>.</li>
+  <li>Open <span class="ui">App checker</span> (stethoscope icon) → <span class="ui">Formulas</span>/<span class="ui">Performance</span> and show the delegation entry listed there.</li>
+  <li>Press <kbd>F5</kbd> (preview). Type <code>Valve 0598</code> in <code>txtSearch</code>.
+    <div class="expect">SharePoint gallery is empty; the item exists but is beyond row 500. Dataverse finds its matches (if your Dataverse seed has fewer assets, type a name you know is there).</div>
+    Say: "That's Priya's afternoon. The valve is there. The app just stopped looking at row 500."</li>
+</ol>
+<div class="shot"><b>Screenshot slot · delegation warning on galSP</b>Replace with your tenant screenshot: Power Apps Studio → scrDelegation → galSP selected, formula bar with blue underline under Search, warning tooltip visible</div>
+
+<div class="callout trainer"><div class="label">Explain why</div><p>Delegation is about <i>where the work happens</i>. If the data source understands the query, the server does the filtering over every row and sends back only the matches. If it doesn't, Power Apps downloads the first 500 rows (the data row limit) and filters those on the device. Same formula, two completely different behaviours. If you've ever written a SQL view that worked in test and quietly missed records in production because of a <code>TOP</code> clause, you've met this bug before.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"In Maximo, what would you say if a list screen only searched the first 500 work orders and showed no error?" Let the learner answer. Then point out that Power Apps did warn, at design time only, and that is the whole problem: users never see the warning.</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Make the bug visible, then fix it</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"So we've seen the bug once, with a search term I chose carefully. In real test data you'll rarely be that lucky, because 500 rows hides the bug. So here's a trick I want you to take home: in a test copy I make the limit tiny. Every gallery that is fed by a non-delegable query will now visibly lose rows. Then we fix them."</p></div>
+<ol class="steps">
+  <li><span class="ui">Settings</span> → <span class="ui">General</span> → <span class="ui">Data row limit</span> → set to <b>5</b>. Close settings.</li>
+  <li>Clear <code>txtSearch</code> and type <code>Pump</code>.
+    <div class="expect"><code>lblSPCount</code> shows at most 1 or 2 (only matches among the first 5 items). <code>lblDVCount</code> still shows all matches, paged from the server.</div></li>
+  <li>Fix the SharePoint gallery with a delegable formula on an indexed column:
+    <div class="code" data-title="galSP.Items (delegable)"><pre><code>Filter(AssetsList, StartsWith(Title, txtSearch.Text) || StartsWith(AssetNumber, txtSearch.Text))</code></pre></div>
+    <div class="expect">Warning disappears. With <code>Pump</code> the count matches the real number of "Pump …" items, even at limit 5, because the gallery pages from the server.</div></li>
+  <li>Second example: function on a column. Set <code>galDV.Items</code> to <code>Filter(Assets, Len(Name) &gt; 10)</code>.
+    <div class="expect">Delegation warning, even on Dataverse: <code>Len()</code> is applied to the column.</div></li>
+  <li>Replace with the formula column prepared earlier:
+    <div class="code" data-title="galDV.Items (delegable)"><pre><code>Filter(Assets, 'Name Length' &gt; 10)</code></pre></div>
+    <div class="expect">No warning. The computation moved to the server; the comparison delegates.</div></li>
+  <li>Set the data row limit back to <b>500</b> (or leave the copy at 5 and delete it after class).</li>
+</ol>
+<div class="shot"><b>Screenshot slot · data row limit 5 vs counts</b>Replace with your tenant screenshot: Settings → General → Data row limit = 5, then the preview showing lblSPCount vs lblDVCount</div>
+<div class="callout tip"><div class="label">Tip</div><p>More pairs (date ranges, collections, <code>in</code>, N+1 lookups, views as filters) are ready in <a href="../code/performance/delegation-patterns.fx">delegation-patterns.fx</a> if the learner asks "what about…".</p></div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Both fixes follow the same rule: move the work to the server. <code>StartsWith</code> on an indexed column is something SharePoint can do itself. The formula column moves <code>Len()</code> into Dataverse, so Power Apps only has to ask a simple comparison. This is separation of concerns from Module 01, applied to performance: the data layer computes, the app displays. And notice the data row limit itself was never the fix. Raising it to 2,000 just moves the cliff further away.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"Who on your team would think to set the data row limit to 5 before go-live? Should it be in your test checklist?"</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>See every request with Monitor</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We fixed the formulas the warnings pointed at. But warnings tell you what <i>might</i> go wrong. Monitor tells you what actually happens on the wire, call by call. Let's open it and look at the very galleries we just fixed."</p></div>
+<ol class="steps">
+  <li>In Studio, left rail → <span class="ui">Advanced tools</span> → <span class="ui">Open live monitor</span>. A new tab connects to the authoring session.</li>
+  <li>Back in Studio, type <code>Pump</code> again in preview.
+    <div class="expect">Monitor shows <code>getRows</code> rows for <i>AssetsList</i> and <i>Assets</i>, with duration, status and response size. Select a row → <span class="ui">Details</span>/<span class="ui">Request</span> shows the OData query for Dataverse including <code>$filter</code>, <code>$select</code> and <code>$top</code>.</div></li>
+  <li>Show the N+1 smell: temporarily add a label in <code>galDV</code> with <code>LookUp(Locations, Location = ThisItem.Location.Location).Name</code>.
+    <div class="expect">One <code>getRows</code> per visible row. Replace with <code>ThisItem.Location.Name</code>: the per-row calls disappear.</div></li>
+  <li>Mention that published apps can be monitored the same way (make.powerapps.com → app → <span class="ui">…</span> → <span class="ui">Details</span> → <span class="ui">Live monitor</span>), including inviting a user's session, and model-driven apps with <code>&amp;monitor=true</code>.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · Monitor getRows details</b>Replace with your tenant screenshot: Monitor → getRows row for Assets → Request tab showing $filter / $select</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Monitor is your network trace for low-code. The <code>$filter</code> in the request is the proof that delegation worked: the server did the filtering. The N+1 pattern is the other classic: one innocent <code>LookUp</code> inside a gallery becomes one call per row. In a support role, a Monitor session with the user who says "the app is slow" is worth more than any amount of guessing.</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>When the platform says "slow down": 429 and Retry-After</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"So far the limits were in the app. Let's zoom out. Even a perfectly delegated app, or the Maximo sync we built in D8, talks to a shared service, and Dataverse protects itself. Per user, per web server, over a five-minute window: 6,000 requests, 20 minutes of execution time, 52 concurrent calls. Cross any of them and you get a 429 with a Retry-After header. Here is what that looks like in a real flow run."</p></div>
+<ol class="steps">
+  <li>Open the prepared run in Power Automate → flow → <span class="ui">Run history</span> → the run → the Dataverse action (for example <i>Update a row</i> inside an Apply to each with high concurrency).</li>
+  <li>Show the action's retry history: several attempts with status <code>429</code> before a <code>200</code>/<code>204</code>. Open <span class="ui">Show raw outputs</span> on a failed attempt and point at the <code>Retry-After</code> header and the error message ("Number of requests exceeded the limit of 6000 over time window of 300 seconds", or the execution-time / concurrency variant).
+    <div class="expect">The connector honoured <code>Retry-After</code> under its default exponential retry policy. The run succeeded, but slowly.</div></li>
+  <li>Explain the design response (no clicks): lower Apply to each concurrency, replace row-by-row updates with a bulk operation (<code>UpdateMultiple</code> via a custom API, or <i>Perform a changeset request</i>), spread schedules. For custom code, show the 20 lines of <a href="../code/performance/ServiceProtectionRetryHandler.cs">ServiceProtectionRetryHandler.cs</a> that honour the header.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · 429 in flow run history</b>Replace with your tenant screenshot: Power Automate → flow → run → Dataverse action → retry history and raw outputs with Retry-After header</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>A 429 is not an error to hide; it's the platform asking politely. The connector honours <code>Retry-After</code> for you, which is why the run eventually succeeded. Your own code has to do the same. And the real fix is design, not retries: fewer, bigger requests and sensible parallelism. It's the same conversation you've had with any rate-limited API, Oracle Fusion REST endpoints included.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"Your Maximo nightly sync runs as one application user with 64 parallel threads. Which of the three limits will it hit first?" (Concurrency, 52. Then likely execution time if the calls are heavy.)</p></div>
+
+<div class="demo-part"><span class="k">Part E</span>The tenant's fuel gauge: capacity</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We went from one gallery, to every request, to the service's protection limits. One more step out: the tenant itself. Storage is a shared resource, and Sam, our platform admin, watches it like a fuel gauge. Let me show you his view."</p></div>
+<ol class="steps">
+  <li>PPAC → <span class="ui">Licensing</span> → <span class="ui">Capacity</span> → <span class="ui">Summary</span>. Point at the three bars: Database, File, Log, each with entitlement sources (default, per-licence accrual, add-ons).</li>
+  <li><span class="ui">Dataverse</span> tab → select <i>Contoso-AWOM-Dev</i> (or Prod if you have it) → details.
+    <div class="expect">Per-environment usage and the top tables per capacity type. In a busy environment you typically see <code>AsyncOperation</code>, <code>ActivityPointer</code>, audit and attachment tables near the top.</div></li>
+  <li>Name the levers in one breath: bulk delete jobs, audit scoping and retention, plug-in trace log on <i>Exception</i>, long-term data retention policies, minimal environment copies, add-ons or pay-as-you-go.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · PPAC capacity</b>Replace with your tenant screenshot: Power Platform admin center → Licensing → Capacity → Dataverse tab → environment details (top tables)</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Every design choice in this course lands on this page eventually: audit settings, plug-in trace logs, system jobs from async steps like the one in D8, photos on inspections. Capacity is where developer habits become a licensing bill. That's why it's a governance topic for the CoE, not just an admin chore.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D9.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>No delegation warning on <code>Search(AssetsList, …)</code></td><td>Data source is not SharePoint (e.g. a collection), or warnings hidden</td><td>Check <span class="ui">Data</span> pane; confirm <i>AssetsList</i> is a SharePoint source. App checker always lists them.</td></tr>
+<tr><td>SharePoint gallery still finds <code>Valve 0598</code></td><td>Data row limit already raised to 2,000 in this app</td><td>Set to 500, or better to 5, and retry</td></tr>
+<tr><td><code>StartsWith</code> on SharePoint returns an error about thresholds</td><td>List over 5,000 items and column not indexed</td><td>Index the column (the seed script does this); wait a few minutes for the index</td></tr>
+<tr><td>'Name Length' column not visible in Power Fx</td><td>Formula column not saved or app data source not refreshed</td><td><span class="ui">Data</span> → <i>Assets</i> → <span class="ui">…</span> → <span class="ui">Refresh</span></td></tr>
+<tr><td>Live monitor does not connect</td><td>Pop-up blocked or different browser profile</td><td>Allow pop-ups for make.powerapps.com; open Monitor from the same profile</td></tr>
+<tr><td>No throttled run available</td><td>Tenant never hit limits</td><td>Use the screenshot slot and the C# handler walkthrough; do not generate load live</td></tr>
+<tr><td>Capacity page empty or access denied</td><td>Missing admin role or new tenant</td><td>Use an admin account; or show the mock-up in Module 06 (Figure 6.5 and capacity mock-up)</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D9.4</span>Debrief: connect back to the concepts</h2>
+<p>We started with Priya searching for a valve that the app couldn't find. We made the bug visible, fixed it by moving work to the server, proved the fix in Monitor, and then zoomed out to the limits that protect the platform and the capacity that pays for it. One idea runs through all of it: know where your work runs, and design for the limits instead of discovering them in production.</p>
+<ul>
+  <li><b>Delegation is about where the predicate runs</b> (Module 06.2). Row-dependent work must be expressible in the server's language; row-independent work is hoisted out.</li>
+  <li><b>The data row limit is a test tool, not a fix.</b> Raising it moves the cliff; lowering it in a copy exposes every non-delegable query.</li>
+  <li><b>Moving logic to the server</b> (formula column, view, relationship navigation) is separation of concerns from Module 01 applied to performance.</li>
+  <li><b>Limits are layered</b> (Module 06.4): licence entitlements per day, service protection per 5 minutes, connector throttling per connection. Each has a different design response.</li>
+  <li><b>Capacity is a shared tenant resource</b> (Module 06.5) and a governance concern for the CoE (Module 08).</li>
+</ul>
+<p><b>Discussion questions for the learner</b></p>
+<ol>
+  <li>Your Maximo integration currently pulls the full asset list nightly. Which parts would hit service protection limits if moved to Dataverse as-is, and how would you redesign it (alternate keys, <code>UpsertMultiple</code>, parallelism)?</li>
+  <li>Your app-support team gets "the app does not show all my work orders" tickets. What triage steps (App checker, data row limit test, Monitor session with the user) would you put into the support runbook?</li>
+</ol>
+<p>AWOM now works, and works at scale. But everything we've built still lives in <code>Contoso-AWOM-Dev</code>. In Demo D10, Sam asks the question every platform admin eventually asks: "How does this get to Test and Prod without someone clicking Export at midnight?"</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D9.5</span>Clean-up</h2>
+<ul>
+  <li>Delete the app copy <i>AWOM Field Inspector – D9</i>, or at least restore its data row limit to 500.</li>
+  <li>Delete the <i>Name Length</i> formula column if you added it to the real <code>ContosoAWOM</code> solution.</li>
+  <li>Keep <i>AssetsList</i> for the next delivery, or delete it from the demo site.</li>
+</ul>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

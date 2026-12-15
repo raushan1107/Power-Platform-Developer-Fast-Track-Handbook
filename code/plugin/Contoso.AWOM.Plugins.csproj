@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contoso.AWOM.Plugins — equivalent to the project `pac plugin init` generates.
+    Dataverse sandbox plug-ins run on .NET Framework 4.6.2, so the target framework is net462.
+    The assembly must be strong-name signed when registered as a classic assembly.
+    `pac plugin init` creates a key file for you; stand-alone, create one with:
+        sn -k ContosoAWOMPlugins.snk
+    (sn.exe ships with the Visual Studio Developer Command Prompt.)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <RootNamespace>Contoso.AWOM.Plugins</RootNamespace>
+    <AssemblyName>Contoso.AWOM.Plugins</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>ContosoAWOMPlugins.snk</AssemblyOriginatorKeyFile>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.0</Version>
+    <Authors>Contoso Utilities</Authors>
+    <Company>Contoso Utilities</Company>
+    <Description>AWOM server-side validation plug-ins for Dataverse</Description>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Dataverse SDK types (IPlugin, Entity, QueryExpression ...). Provided by the sandbox at run time. -->
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="9.0.2.*" PrivateAssets="All" />
+    <!-- Build targets used by pac / plug-in packages. -->
+    <PackageReference Include="Microsoft.PowerApps.MSBuild.Plugin" Version="1.*" PrivateAssets="All" />
+    <!-- Lets the SDK-style project build net462 on machines without the targeting pack. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.*" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- FaultException<OrganizationServiceFault> (PluginBase.cs) lives in System.ServiceModel. -->
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+</Project>

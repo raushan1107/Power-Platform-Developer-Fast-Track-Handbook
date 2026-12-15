@@ -1,0 +1,82 @@
+/* Contoso.HealthGauge — every selector is scoped under .cu-healthgauge so we never leak into the host app. */
+.cu-healthgauge {
+  --cu-hg-good: #0f7b6c;
+  --cu-hg-warning: #a15c00;
+  --cu-hg-critical: #b42318;
+  --cu-hg-empty: #8a8886;
+  --cu-hg-track: #edebe9;
+  --cu-hg-ink: #323130;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 320px;
+  font-family: "Segoe UI", "Segoe UI Web (West European)", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: var(--cu-hg-ink);
+}
+
+.cu-healthgauge .cu-healthgauge__svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.cu-healthgauge .cu-healthgauge__track,
+.cu-healthgauge .cu-healthgauge__value {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+.cu-healthgauge .cu-healthgauge__track { stroke: var(--cu-hg-track); }
+
+.cu-healthgauge .cu-healthgauge__value {
+  stroke: var(--cu-hg-empty);
+  transition: stroke-dasharray 0.3s ease, stroke 0.3s ease;
+}
+
+.cu-healthgauge .cu-healthgauge__text {
+  font-size: 20px;
+  font-weight: 600;
+  fill: var(--cu-hg-ink);
+}
+
+.cu-healthgauge .cu-healthgauge__band {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cu-healthgauge[data-band="good"] .cu-healthgauge__value { stroke: var(--cu-hg-good); }
+.cu-healthgauge[data-band="warning"] .cu-healthgauge__value { stroke: var(--cu-hg-warning); }
+.cu-healthgauge[data-band="critical"] .cu-healthgauge__value { stroke: var(--cu-hg-critical); }
+.cu-healthgauge[data-band="good"] .cu-healthgauge__band { color: var(--cu-hg-good); }
+.cu-healthgauge[data-band="warning"] .cu-healthgauge__band { color: var(--cu-hg-warning); }
+.cu-healthgauge[data-band="critical"] .cu-healthgauge__band { color: var(--cu-hg-critical); }
+.cu-healthgauge[data-band="empty"] .cu-healthgauge__band { color: var(--cu-hg-empty); }
+
+.cu-healthgauge .cu-healthgauge__slider {
+  width: 100%;
+  accent-color: #5b2a86;
+  cursor: pointer;
+}
+
+.cu-healthgauge .cu-healthgauge__slider:focus-visible {
+  outline: 2px solid #5b2a86;
+  outline-offset: 2px;
+}
+
+.cu-healthgauge.is-readonly .cu-healthgauge__text { fill: #605e5c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cu-healthgauge .cu-healthgauge__value { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .cu-healthgauge .cu-healthgauge__value { stroke: Highlight; }
+  .cu-healthgauge .cu-healthgauge__track { stroke: GrayText; }
+  .cu-healthgauge .cu-healthgauge__text { fill: CanvasText; }
+}

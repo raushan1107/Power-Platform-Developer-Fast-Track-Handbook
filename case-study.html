@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case study · Contoso Utilities AWOM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="index.html">Handbook</a> / Start here / Case study</div>
+<span class="kicker">Running case · read before class</span>
+<h1>Case study: Contoso Utilities</h1>
+<p class="lead">Let me introduce you to the company we'll be working for all day. Contoso Utilities runs water and power networks across four regions, and its field operations still run on paper, email and re-keying into IBM Maximo. Every module and demo in this handbook builds or reviews one part of their answer: the Asset &amp; Work Order Management (AWOM) solution.</p>
+
+<div class="meta-row">
+  <span class="pill">Fictional company</span>
+  <span class="pill">Solution: AWOM</span>
+  <span class="pill">Publisher prefix: <code>cu</code></span>
+  <span class="pill">System of record: IBM Maximo</span>
+</div>
+
+<div class="box why">
+  <h3>Why I use one running case</h3>
+  <p>Here's the thing about architecture: it's all trade-offs, and trade-offs only make sense against real constraints. A legacy system of record. Poor mobile signal. A regulator. Regional managers who should not see each other's costs. A support team that has to keep it running long after the project party is over.</p>
+  <p>Toy examples hide all of that, so I gave us one company with all of those problems at once. Staying with Contoso all day lets each module build on the decisions of the one before, exactly as a real project does. By the end you'll know these people and their solution as well as you know your own.</p>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">C.1</span>The company and the story</h2>
+<div class="callout imagine"><div class="label">Picture this</div>
+<p>It's a wet Tuesday morning in Contoso's North region. Priya is kneeling next to a pump that is vibrating far more than it should. Her phone shows one bar of signal, so she does what she always does: she writes the reading on a paper form, takes a photo she'll probably forget to upload, and moves on to the next site. Three days later Marcus, the planner, types her handwriting into Maximo and guesses at one of the numbers. The repair needs a contractor, the quote is over budget, so it goes into Elena's inbox, where it sits behind two hundred other emails. By the time anyone acts, a customer has rung to say the water pressure has dropped.</p></div>
+<p>Nobody in that story did anything wrong. The process failed them. That is the starting point for everything we do in this course.</p>
+<p><b>Contoso Utilities</b> is a regulated water and power utility with about 3,000 staff and four operating regions (North, South, East, West). It maintains pumps, transformers, valves, meters and pipeline segments: roughly 45,000 assets in the field.</p>
+<p><b>IBM Maximo</b> is the enterprise asset management (EAM) system of record for assets and work orders. If you've worked with Maximo you'll recognise the pattern: it works well for planners at a desk but badly for technicians in the field. The mobile client is slow on weak signal, and much of the inspection work is still on paper forms. Results are typed into Maximo days later, approvals happen by email, and managers find out about failing assets from customers.</p>
+<p>So the operations director has sponsored a programme to <b>modernise the front end</b> of field operations on Power Platform: inspections, work-order requests and approvals. Notice what they did <i>not</i> ask for. Maximo stays the system of record for the asset register and for executing work, and the new solution must integrate with it, not replace it. I like this brief, because it's the honest shape of most enterprise work I see: you rarely get to start from nothing. The pilot covers the <b>North and South</b> regions; East and West follow in phase 2.</p>
+
+<div class="callout plain"><div class="label">In plain words</div><p>Power Platform owns the <i>fast, mobile, human</i> part (inspect, request, approve). Maximo owns the <i>record</i> (asset master, scheduled work, costs). Integration keeps them in step.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">C.2</span>Personas</h2>
+<p>Let me introduce the people you'll meet at the start of every module. They're fictional, but I suspect you've worked with every one of them.</p>
+<ul>
+  <li><b>Priya</b> is a field technician in the North region. She is practical, fast and impatient with anything that slows her down at a site. She doesn't care what platform the app is built on; she cares that it opens in a pump station with no signal and that it remembers what she typed.</li>
+  <li><b>Marcus</b> is the maintenance planner for both pilot regions. He lives in spreadsheets and Maximo, and he spends far too much of his week re-keying requests. When he asks "where did this number come from?", he's asking the question every good data model should answer.</li>
+  <li><b>Elena</b> is the operations manager and approver. She signs off the expensive jobs, often from her phone between meetings. She wants one clear request with the right facts, in Teams or Outlook, and an audit trail she can show the regulator.</li>
+  <li><b>Sam</b> is the platform admin and runs the Centre of Excellence. Sam has already cleaned up three regions' worth of shadow IT and would like not to do it again. Environments, DLP, pipelines and monitoring are Sam's world.</li>
+  <li><b>Dev</b> is the pro developer. When a requirement needs a plug-in, a PCF control, an Azure Function or a CI pipeline, Dev gets the call, and Dev is the one who'll be paged if it breaks.</li>
+</ul>
+<p>And at the edge of the story sit the <i>contractors</i>, external firms who will one day see their assigned work through a portal. Here's the same cast in one table, with what each of them needs and the security role they'll end up with.</p>
+<div class="table-wrap"><table>
+<tr><th>Person</th><th>Role</th><th>Needs</th><th>Uses</th><th>Security role</th></tr>
+<tr><td><b>Priya</b></td><td>Field Technician, North region</td><td>Inspect assets on a phone with poor signal; raise a work order on the spot; see only her region</td><td>AWOM Field Inspector (canvas)</td><td>AWOM Field Technician</td></tr>
+<tr><td><b>Marcus</b></td><td>Maintenance Planner (both pilot regions)</td><td>Triage requests, estimate cost, schedule, push approved work to Maximo</td><td>AWOM Back Office (model-driven)</td><td>AWOM Planner</td></tr>
+<tr><td><b>Elena</b></td><td>Ops Manager / Approver</td><td>Approve or reject work orders over the threshold quickly, from Teams or Outlook</td><td>Approvals in Teams/Outlook, Back Office, Asset Health report</td><td>AWOM Approver</td></tr>
+<tr><td><b>Sam</b></td><td>Platform Admin / CoE</td><td>Environments, DLP, security, pipelines, monitoring; keep the estate governed</td><td>Power Platform admin center (Inventory, Usage, Monitor), pipelines</td><td>AWOM Administrator (+ Power Platform admin)</td></tr>
+<tr><td><b>Dev</b></td><td>Pro developer</td><td>Build the plug-in, PCF control, Azure Function, custom connector, Service Bus integration; source control and CI</td><td>VS Code, PAC CLI, Azure, GitHub / Azure DevOps</td><td>System Customizer in Dev only</td></tr>
+<tr><td><i>Contractors</i></td><td>External maintenance firms</td><td>See and update the work orders assigned to them</td><td>Contractor Portal (Power Pages), discussed only</td><td>Web roles (Power Pages)</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">C.3</span>Business problems</h2>
+<p>When I sit down with a team like Contoso's, the first thing I ask is "what actually hurts?" Here's what they told us. Read it slowly; each problem quietly turns into a design decision later in the book.</p>
+<ol>
+  <li><b>Paper inspections.</b> Results reach Maximo 2–5 days late; photos are lost; handwriting is misread.</li>
+  <li><b>Email approvals.</b> Work over budget waits in inboxes; there is no audit trail of who approved what and why.</li>
+  <li><b>Double entry.</b> Planners re-key work requests into Maximo; error rate is high and nobody owns the mismatch.</li>
+  <li><b>No asset health view.</b> Managers cannot see which assets are degrading until they fail.</li>
+  <li><b>Shadow IT.</b> Three regions built their own SharePoint lists, Excel trackers and legacy Nintex workflows. None are secured, supported or connected to Maximo.</li>
+  <li><b>Cost confidentiality.</b> Estimated costs are commercially sensitive (contractor rates) and must not be visible to all field staff.</li>
+</ol>
+
+<!-- ===================================================== -->
+<p>If you've ever inherited a Nintex workflow nobody can explain, or an Excel tracker that has quietly become a system of record, problem 5 will feel very familiar. Shadow IT isn't a sign of bad people; it's a sign that the official route was too slow. Our job is to make the governed route the easy one.</p>
+
+<h2 id="s4"><span class="num">C.4</span>Requirements R-01 to R-12</h2>
+<p>Problems are where a project starts; requirements are what we can actually design against. Marcus, Elena and Sam worked with the business analyst to turn the pain above into twelve requirements. You'll see these IDs all over the handbook, so it's worth getting to know them now. F = functional, NFR = non-functional. Priority uses MoSCoW. R-07 is the worked example in <a href="modules/01-design-principles.html">Module 01</a>.</p>
+<div class="table-wrap"><table>
+<tr><th>ID</th><th>Requirement</th><th>Type</th><th>Priority</th><th>Where in the course</th></tr>
+<tr><td><b>R-01</b></td><td>Assets and locations are mastered in Maximo and available in Dataverse. Sync is idempotent (upsert on <code>cu_maximoassetid</code> alternate key), nightly plus on demand.</td><td>F</td><td>Must</td><td>M2, M5 · D2, D8</td></tr>
+<tr><td><b>R-02</b></td><td>As a technician, I record an inspection on my phone: asset, date, result (Pass / Minor Issue / Major Issue / Fail), reading, notes and photo.</td><td>F</td><td>Must</td><td>M3 · D3</td></tr>
+<tr><td><b>R-03</b></td><td>Inspections and work-order drafts can be created with no signal and synchronise automatically when the device is back online.</td><td>NFR</td><td>Must</td><td>M2, M3 · D3</td></tr>
+<tr><td><b>R-04</b></td><td>Each asset shows a health score (0–100) and an external risk score. Managers see asset health trends per region.</td><td>F</td><td>Should</td><td>M5 · D6, D7 (Power BI discussed)</td></tr>
+<tr><td><b>R-05</b></td><td>Technicians see only assets, inspections and work orders in their own region. Planners and approvers see all pilot regions.</td><td>NFR (security)</td><td>Must</td><td>M2, M8 · D12</td></tr>
+<tr><td><b>R-06</b></td><td>Work orders follow the lifecycle Draft → Submitted → Approved / Rejected → Scheduled → In Progress → Completed (or Cancelled). A work order can never be raised against a Retired asset, whatever app or API is used.</td><td>F</td><td>Must</td><td>M4 · D5</td></tr>
+<tr><td><b>R-07</b></td><td>"As a field technician, I want to raise a work order from an inspection when the result is <i>Major Issue</i> or <i>Fail</i>, so that repairs start the same day. Work orders over $5,000 need Ops Manager approval. Approved orders must appear in Maximo within 15 minutes. Must work with poor signal."</td><td>F + NFR</td><td>Must</td><td>M1 (worked example), M4, M5 · D1, D4, D5, D8</td></tr>
+<tr><td><b>R-08</b></td><td>External contractors can view and update the status of work orders assigned to their company, and nothing else.</td><td>F</td><td>Could (phase 2)</td><td>M2 (discussed)</td></tr>
+<tr><td><b>R-09</b></td><td>Estimated cost is visible and editable only by planners and administrators, read-only for approvers, hidden from technicians and contractors.</td><td>NFR (security)</td><td>Must</td><td>M8 · D12</td></tr>
+<tr><td><b>R-10</b></td><td>Every integration call is logged with a correlation ID. Failures are retried automatically; unrecoverable failures alert the support team within 15 minutes. Maximo outages must not block technicians.</td><td>NFR (reliability)</td><td>Must</td><td>M4, M5, M6 · D4, D8</td></tr>
+<tr><td><b>R-11</b></td><td>Changes reach Test and Production only through automated pipelines with approval; no direct customisation in Production. Environment-specific settings (threshold, URLs, emails, secrets) are configured per environment, not in code.</td><td>NFR (ALM)</td><td>Must</td><td>M7 · D10, D11</td></tr>
+<tr><td><b>R-12</b></td><td>The solution complies with Contoso data policies, passes Solution Checker with no critical issues, has automated regression tests for the critical journey (R-07), and is documented (SDD, ADRs, runbook). Must handle pilot volumes with headroom for all four regions.</td><td>NFR (quality, scale)</td><td>Must</td><td>M6, M8 · D9, D12</td></tr>
+</table></div>
+
+<h3>Volumes and constraints (for sizing)</h3>
+<div class="table-wrap"><table>
+<tr><th>Measure</th><th>Pilot (North + South)</th><th>All four regions</th></tr>
+<tr><td>Assets</td><td>~22,000</td><td>~45,000</td></tr>
+<tr><td>Technicians (app users)</td><td>~280</td><td>~600</td></tr>
+<tr><td>Inspections per day (peak)</td><td>~1,200</td><td>~2,500</td></tr>
+<tr><td>Work orders per year</td><td>~55,000</td><td>~120,000</td></tr>
+<tr><td>Approvals per day (over threshold)</td><td>~40</td><td>~90</td></tr>
+<tr><td>Maximo availability</td><td colspan="2">Weekly 2-hour maintenance window; REST API rate-limited</td></tr>
+</table></div>
+<p>I always ask for numbers early, because they change designs. These volumes drive decisions in Module 06: gallery delegation for 22,000+ assets, Dataverse request consumption by flows, and the asynchronous Maximo pattern. A design that is fine for 280 technicians can fall over at 600, and you want to know that on a whiteboard, not in production.</p>
+
+<p>So we have the people, the pain and the requirements. Here's the shape of the answer the team settled on. Don't worry if parts of it look unfamiliar yet; every box in this picture gets its own module.</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">C.5</span>Solution overview</h2>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 430" role="img" aria-label="AWOM solution overview">
+    <defs><marker id="cs1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- personas -->
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="16" width="120" height="34" rx="17" class="s-sunk"/><text x="80" y="38" text-anchor="middle" class="s-ink">Priya · tech</text>
+      <rect x="160" y="16" width="120" height="34" rx="17" class="s-sunk"/><text x="220" y="38" text-anchor="middle" class="s-ink">Marcus · planner</text>
+      <rect x="300" y="16" width="120" height="34" rx="17" class="s-sunk"/><text x="360" y="38" text-anchor="middle" class="s-ink">Elena · approver</text>
+      <rect x="440" y="16" width="120" height="34" rx="17" class="s-sunk"/><text x="500" y="38" text-anchor="middle" class="s-ink">Contractors</text>
+      <rect x="580" y="16" width="220" height="34" rx="17" class="s-sunk"/><text x="690" y="38" text-anchor="middle" class="s-ink">Sam · admin / Dev · pro dev</text>
+    </g>
+    <!-- apps -->
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="70" width="120" height="70" rx="10" class="s-brand-soft"/><text x="80" y="96" text-anchor="middle" class="s-brand">Field Inspector</text><text x="80" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">canvas · phone</text><text x="80" y="130" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">offline · UI Kit</text>
+      <rect x="160" y="70" width="120" height="70" rx="10" class="s-brand-soft"/><text x="220" y="96" text-anchor="middle" class="s-brand">Back Office</text><text x="220" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">model-driven</text><text x="220" y="130" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">HealthGauge PCF</text>
+      <rect x="300" y="70" width="120" height="70" rx="10" class="s-brand-soft"/><text x="360" y="96" text-anchor="middle" class="s-brand">Teams / Outlook</text><text x="360" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">approvals</text><text x="360" y="130" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Asset Health (BI)</text>
+      <rect x="440" y="70" width="120" height="70" rx="10" class="s-brand-soft"/><text x="500" y="96" text-anchor="middle" class="s-brand">Contractor Portal</text><text x="500" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Power Pages</text><text x="500" y="130" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">(phase 2)</text>
+      <rect x="580" y="70" width="220" height="70" rx="10" class="s-amber-soft"/><text x="690" y="96" text-anchor="middle" class="s-amber">Admin &amp; ALM</text><text x="690" y="114" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">admin center · pipelines · GitHub</text><text x="690" y="130" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">Maintenance Assistant (Copilot)</text>
+    </g>
+    <!-- logic -->
+    <g font-size="12" font-weight="700">
+      <rect x="20" y="164" width="260" height="70" rx="10" class="s-teal-soft"/><text x="150" y="188" text-anchor="middle" class="s-teal">Cloud flows</text><text x="150" y="206" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">WO | Approval on Submit → CHILD | Request Approval</text><text x="150" y="222" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">CHILD | Log Error · INT | Push WO to Maximo</text>
+      <rect x="300" y="164" width="260" height="70" rx="10" class="s-teal-soft"/><text x="430" y="188" text-anchor="middle" class="s-teal">Dataverse server logic</text><text x="430" y="206" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">WorkOrderValidation plug-in (PreOp, sync)</text><text x="430" y="222" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">service endpoint step (async)</text>
+      <rect x="580" y="164" width="220" height="70" rx="10" class="s-blue-soft"/><text x="690" y="188" text-anchor="middle" class="s-blue">Contoso Asset Risk API</text><text x="690" y="206" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">custom connector (OpenAPI 2.0)</text><text x="690" y="222" text-anchor="middle" class="s-ink2" font-weight="400" font-size="11">x-functions-key / Entra ID</text>
+    </g>
+    <!-- dataverse -->
+    <rect x="20" y="258" width="540" height="64" rx="10" class="s-brand"/>
+    <text x="290" y="284" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">Microsoft Dataverse</text>
+    <text x="290" y="304" text-anchor="middle" fill="#fff" font-size="11.5">Location · Asset · Work Order · Inspection · Integration Log · roles · env vars</text>
+    <!-- azure -->
+    <rect x="580" y="258" width="220" height="64" rx="10" class="s-blue-soft"/>
+    <text x="690" y="280" text-anchor="middle" class="s-blue" font-size="12" font-weight="700">Azure · rg-contoso-awom-dev</text>
+    <text x="690" y="298" text-anchor="middle" class="s-ink2" font-size="11">func-contoso-awom-dev · sb-contoso-awom-dev</text>
+    <text x="690" y="314" text-anchor="middle" class="s-ink2" font-size="11">kv-contoso-awom-dev</text>
+    <!-- maximo -->
+    <rect x="580" y="350" width="220" height="56" rx="10" class="s-sunk"/>
+    <text x="690" y="374" text-anchor="middle" class="s-ink" font-size="13" font-weight="800">IBM Maximo</text>
+    <text x="690" y="392" text-anchor="middle" class="s-ink2" font-size="11">system of record (assets, WOs)</text>
+    <rect x="20" y="350" width="540" height="56" rx="10" class="s-amber-soft"/>
+    <text x="290" y="374" text-anchor="middle" class="s-amber" font-size="12.5" font-weight="800">Governance: Entra ID · BUs/teams · DLP "Contoso Baseline" · Managed Env</text>
+    <text x="290" y="392" text-anchor="middle" class="s-ink2" font-size="11.5">Dev → Test → (UAT) → Prod · Contoso-Pipelines-Host</text>
+    <g class="s-ink-st" stroke-width="1.6" fill="none">
+      <path d="M560 290 L578 290" marker-end="url(#cs1)"/>
+      <path d="M690 234 L690 256" marker-end="url(#cs1)"/>
+      <path d="M690 322 L690 348" marker-end="url(#cs1)"/>
+      <path d="M150 234 L150 256" marker-end="url(#cs1)"/>
+      <path d="M430 234 L430 256" marker-end="url(#cs1)"/>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure C.1 · AWOM solution overview.</b> Experience at the top, logic in the middle, Dataverse as the shared data layer, Azure as the pro-code integration tier to Maximo, and governance underneath everything.</figcaption>
+</figure>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">C.6</span>Data model</h2>
+<p>Underneath every app and flow sits the data model, and in my experience it's the hardest thing to change later. Five tables carry the whole story: where an asset is, what it is, what Priya found when she inspected it, what work Marcus raised, and what the integrations did along the way.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 440" role="img" aria-label="AWOM entity relationship diagram">
+    <g font-size="11.5">
+      <!-- Location -->
+      <rect x="20" y="20" width="220" height="150" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="20" y="20" width="220" height="30" rx="10" class="s-blue-soft"/>
+      <text x="34" y="40" class="s-blue" font-size="13" font-weight="800">cu_location</text><text x="226" y="40" text-anchor="end" class="s-ink3" font-size="10.5">User/Team</text>
+      <text x="34" y="70" class="s-ink">cu_name</text>
+      <text x="34" y="90" class="s-ink">cu_region <tspan class="s-ink3">(N/S/E/W)</tspan></text>
+      <text x="34" y="110" class="s-ink">cu_latitude</text>
+      <text x="34" y="130" class="s-ink">cu_longitude</text>
+
+      <!-- Asset -->
+      <rect x="300" y="20" width="240" height="250" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="300" y="20" width="240" height="30" rx="10" class="s-brand-soft"/>
+      <text x="314" y="40" class="s-brand" font-size="13" font-weight="800">cu_asset</text><text x="526" y="40" text-anchor="end" class="s-ink3" font-size="10.5">Team owned</text>
+      <text x="314" y="70" class="s-ink">cu_assetnumber <tspan class="s-ink3">AST-{SEQNUM:6}</tspan></text>
+      <text x="314" y="90" class="s-ink">cu_name</text>
+      <text x="314" y="110" class="s-ink">cu_assettype <tspan class="s-ink3">(choice)</tspan></text>
+      <text x="314" y="130" class="s-ink">cu_status <tspan class="s-ink3">(… Retired)</tspan></text>
+      <text x="314" y="150" class="s-ink">cu_criticality <tspan class="s-ink3">(1–5)</tspan></text>
+      <text x="314" y="170" class="s-ink">cu_installdate · cu_lastinspectiondate</text>
+      <text x="314" y="190" class="s-ink">cu_healthscore <tspan class="s-ink3">(0–100)</tspan></text>
+      <text x="314" y="210" class="s-ink">cu_locationid <tspan class="s-ink3">→ location</tspan></text>
+      <text x="314" y="232" class="s-amber" font-weight="700">cu_maximoassetid · alternate key</text>
+
+      <!-- Work order -->
+      <rect x="580" y="20" width="220" height="270" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="580" y="20" width="220" height="30" rx="10" class="s-teal-soft"/>
+      <text x="594" y="40" class="s-teal" font-size="13" font-weight="800">cu_workorder</text><text x="786" y="40" text-anchor="end" class="s-ink3" font-size="10.5">User/Team</text>
+      <text x="594" y="70" class="s-ink">cu_wonumber <tspan class="s-ink3">WO-{SEQNUM:6}</tspan></text>
+      <text x="594" y="90" class="s-ink">cu_title · cu_description</text>
+      <text x="594" y="110" class="s-ink">cu_assetid <tspan class="s-ink3">→ asset</tspan></text>
+      <text x="594" y="130" class="s-ink">cu_priority <tspan class="s-ink3">(1–4)</tspan></text>
+      <text x="594" y="150" class="s-ink">cu_status <tspan class="s-ink3">(Draft … Cancelled)</tspan></text>
+      <text x="594" y="170" class="s-red" font-weight="700">cu_estimatedcost <tspan font-weight="400">(secured)</tspan></text>
+      <text x="594" y="190" class="s-ink">cu_approvalrequired</text>
+      <text x="594" y="210" class="s-ink">cu_duedate · cu_completedon</text>
+      <text x="594" y="230" class="s-ink">cu_maximowonum <tspan class="s-ink3">(ext. ref)</tspan></text>
+
+      <!-- Inspection -->
+      <rect x="300" y="300" width="240" height="130" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="300" y="300" width="240" height="30" rx="10" class="s-amber-soft"/>
+      <text x="314" y="320" class="s-amber" font-size="13" font-weight="800">cu_inspection</text><text x="526" y="320" text-anchor="end" class="s-ink3" font-size="10.5">User owned</text>
+      <text x="314" y="350" class="s-ink">cu_name · cu_inspectiondate</text>
+      <text x="314" y="370" class="s-ink">cu_assetid <tspan class="s-ink3">→ asset (parental)</tspan></text>
+      <text x="314" y="390" class="s-ink">cu_result <tspan class="s-ink3">(Pass … Fail)</tspan></text>
+      <text x="314" y="410" class="s-ink">cu_reading · cu_notes · cu_photo</text>
+
+      <!-- Integration log -->
+      <rect x="20" y="230" width="220" height="150" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="20" y="230" width="220" height="30" rx="10" class="s-sunk"/>
+      <text x="34" y="250" class="s-ink" font-size="13" font-weight="800">cu_integrationlog</text><text x="226" y="250" text-anchor="end" class="s-ink3" font-size="10.5">Org owned</text>
+      <text x="34" y="280" class="s-ink">cu_name · cu_source</text>
+      <text x="34" y="300" class="s-ink">cu_correlationid</text>
+      <text x="34" y="320" class="s-ink">cu_severity <tspan class="s-ink3">(Info/Warn/Error)</tspan></text>
+      <text x="34" y="340" class="s-ink">cu_message · cu_payload</text>
+      <text x="34" y="362" class="s-ink3">no relationships (log)</text>
+    </g>
+    <!-- relationships -->
+    <g class="s-ink-st" stroke-width="1.8" fill="none">
+      <line x1="240" y1="95" x2="300" y2="95"/>
+      <line x1="540" y1="110" x2="580" y2="110"/>
+      <line x1="420" y1="270" x2="420" y2="300"/>
+    </g>
+    <g font-size="11" font-weight="700">
+      <text x="246" y="88" class="s-ink2">1</text><text x="288" y="88" class="s-ink2">N</text>
+      <text x="544" y="103" class="s-ink2">1</text><text x="568" y="103" class="s-ink2">N</text>
+      <text x="426" y="284" class="s-ink2">1</text><text x="426" y="298" class="s-ink2">N</text>
+      <text x="580" y="308" class="s-red" font-size="11">Asset 1:N WO · Restrict delete</text>
+      <text x="444" y="291" class="s-amber" font-size="11">Parental (cascade)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure C.2 · AWOM entity relationship diagram.</b> Location 1:N Asset. Asset 1:N Work Order with <b>Restrict</b> delete (an asset with work orders cannot be deleted). Asset 1:N Inspection with <b>Parental</b> behaviour (inspections cascade with the asset: delete, assign, share). Integration Log is organization-owned and stands alone.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Table</th><th>Ownership</th><th>Why</th></tr>
+<tr><td><code>cu_location</code></td><td>User/Team</td><td>Reference data; read by all, maintained by admins</td></tr>
+<tr><td><code>cu_asset</code></td><td>Team (regional owner teams)</td><td>Ownership by region gives regional security with BU-level read (R-05)</td></tr>
+<tr><td><code>cu_workorder</code></td><td>User/Team</td><td>Raised by a technician (user), assigned to a crew or planner team</td></tr>
+<tr><td><code>cu_inspection</code></td><td>User</td><td>Belongs to the technician who performed it; parental cascade from asset</td></tr>
+<tr><td><code>cu_integrationlog</code></td><td>Organization</td><td>Technical log; no per-row security needed (only None/Organization access levels)</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">C.7</span>Component inventory</h2>
+<p>This is the parts list: everything the team builds, which solution it lives in, and the demo where I show it to you. Dev keeps a version of this table in the repository, and Sam uses it to check that nothing ships without an owner.</p>
+<div class="table-wrap"><table>
+<tr><th>Component</th><th>Type</th><th>Solution segment</th><th>Built / shown in</th></tr>
+<tr><td>Publisher <i>Contoso Utilities</i> (<code>contosoutilities</code>, prefix <code>cu</code>, choice prefix 41,520)</td><td>Publisher</td><td>all</td><td>D2</td></tr>
+<tr><td>5 tables, global choice <code>cu_region</code></td><td>Dataverse</td><td><code>ContosoAWOM_Core</code></td><td>D2</td></tr>
+<tr><td>Env vars <code>cu_ApprovalThreshold</code>, <code>cu_AssetRiskApiHost</code>, <code>cu_MaximoBaseUrl</code>, <code>cu_ApprovalsTeamEmail</code>, <code>cu_AssetRiskApiKey</code> (secret → Key Vault)</td><td>Environment variables</td><td><code>ContosoAWOM_Core</code></td><td>D10</td></tr>
+<tr><td>AWOM Field Technician / Planner / Approver / Administrator; AWOM Cost Visibility</td><td>Security roles, column security profile</td><td><code>ContosoAWOM_Core</code></td><td>D12</td></tr>
+<tr><td>AWOM Field Inspector</td><td>Canvas app (phone, offline)</td><td><code>ContosoAWOM_Apps</code></td><td>D3</td></tr>
+<tr><td>AWOM UI Kit (<code>cmpHeader</code>, <code>cmpStatusChip</code>, <code>cmpConfirmDialog</code>)</td><td>Component library</td><td><code>ContosoAWOM_Apps</code></td><td>D3</td></tr>
+<tr><td>AWOM Back Office</td><td>Model-driven app</td><td><code>ContosoAWOM_Apps</code></td><td>D3</td></tr>
+<tr><td><code>Contoso.HealthGauge</code></td><td>PCF field control (TypeScript) on <code>cu_healthscore</code></td><td><code>ContosoAWOM_Apps</code></td><td>D7</td></tr>
+<tr><td>WO | Approval on Submit, CHILD | Request Approval, CHILD | Log Error</td><td>Cloud flows</td><td><code>ContosoAWOM_Automation</code></td><td>D4</td></tr>
+<tr><td>INT | Push WO to Maximo</td><td>Cloud flow (custom connector)</td><td><code>ContosoAWOM_Automation</code></td><td>D6</td></tr>
+<tr><td>Connection references <code>cu_CR_Dataverse</code>, <code>cu_CR_Outlook</code>, <code>cu_CR_Approvals</code>, <code>cu_CR_Teams</code>, <code>cu_CR_AssetRiskApi</code></td><td>Connection references</td><td><code>ContosoAWOM_Automation</code></td><td>D4, D10</td></tr>
+<tr><td><code>Contoso.AWOM.Plugins.WorkOrderValidation</code></td><td>Plug-in (Create/Update, PreOperation, sync)</td><td><code>ContosoAWOM_Integration</code></td><td>D5</td></tr>
+<tr><td>Contoso Asset Risk API</td><td>Custom connector (OpenAPI 2.0)</td><td><code>ContosoAWOM_Integration</code></td><td>D6</td></tr>
+<tr><td>Service endpoint → <code>sb-contoso-awom-dev</code> / <code>workorder-events</code></td><td>Dataverse service endpoint (async step on cu_status)</td><td><code>ContosoAWOM_Integration</code></td><td>D8</td></tr>
+<tr><td><code>func-contoso-awom-dev</code> (.NET 8 isolated): risk API, simulated Maximo, <code>ProcessWorkOrderEvent</code></td><td>Azure Function App</td><td>Azure (<code>rg-contoso-awom-dev</code>)</td><td>D6, D8</td></tr>
+<tr><td><code>kv-contoso-awom-dev</code></td><td>Azure Key Vault</td><td>Azure</td><td>D10</td></tr>
+<tr><td>Contractor Portal, Asset Health report, Maintenance Assistant agent</td><td>Power Pages, Power BI, Copilot Studio</td><td>separate / future</td><td>discussed (M2, M5)</td></tr>
+</table></div>
+<div class="callout tip"><div class="label">Segmented vs single solution</div><p>The production design uses four segmented solutions (Core, Apps, Automation, Integration) so each layer can be released on its own. To keep the demos fast, the demos use a <b>single <code>ContosoAWOM</code> solution</b>. Module 07 explains when to segment and how dependencies flow (Core has no dependencies; the others depend on Core).</p></div>
+
+<h3>Environments</h3>
+<div class="table-wrap"><table>
+<tr><th>Environment</th><th>Type</th><th>Purpose</th></tr>
+<tr><td><code>Contoso-AWOM-Dev</code></td><td>Sandbox or managed developer environment</td><td>Unmanaged development; all demos run here</td></tr>
+<tr><td><code>Contoso-AWOM-Test</code></td><td>Sandbox (Managed Environment)</td><td>Managed solution; automated tests</td></tr>
+<tr><td><code>Contoso-AWOM-UAT</code></td><td>Sandbox (optional)</td><td>User acceptance with personas</td></tr>
+<tr><td><code>Contoso-AWOM-Prod</code></td><td>Production, Managed Environment</td><td>Live; checker enforcement Block; strict DLP</td></tr>
+<tr><td><code>Contoso-Pipelines-Host</code></td><td>Production (host)</td><td>Power Platform pipelines configuration and run history</td></tr>
+<tr><td>Default</td><td>Default</td><td>Personal productivity only; never used for AWOM</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">C.8</span>How each module and demo touches the case</h2>
+<p>Finally, here's how the story unfolds across the book. Each module answers one question Contoso is asking, in roughly the order a real project would ask it.</p>
+<div class="table-wrap"><table>
+<tr><th>Module</th><th>Question it answers for Contoso</th><th>Demo(s)</th><th>Requirements</th></tr>
+<tr><td><a href="modules/01-design-principles.html">01 Design principles</a></td><td>How do we turn R-07 into explicit, recorded design decisions?</td><td><a href="demos/demo-01-requirements-to-design.html">D1</a></td><td>R-07</td></tr>
+<tr><td><a href="modules/02-solution-architecture.html">02 Solution architecture</a></td><td>Which components, which data model and ownership, which environments?</td><td><a href="demos/demo-02-dataverse-model-environments.html">D2</a></td><td>R-01, R-03, R-05, R-08</td></tr>
+<tr><td><a href="modules/03-power-apps-best-practices.html">03 Power Apps</a></td><td>How do we build Field Inspector and Back Office so they stay maintainable and fast?</td><td><a href="demos/demo-03-canvas-components-powerfx.html">D3</a></td><td>R-02, R-03</td></tr>
+<tr><td><a href="modules/04-automate-dataverse-best-practices.html">04 Automate &amp; Dataverse</a></td><td>Where does the approval logic live, and how do flows fail safely?</td><td><a href="demos/demo-04-modular-flows-error-handling.html">D4</a>, <a href="demos/demo-05-dataverse-plugin.html">D5</a></td><td>R-06, R-07, R-10</td></tr>
+<tr><td><a href="modules/05-extensibility.html">05 Extensibility</a></td><td>How do we call the risk API, show a health gauge, and reach Maximo reliably?</td><td><a href="demos/demo-06-custom-connector-azure-function.html">D6</a>, <a href="demos/demo-07-pcf-control.html">D7</a>, <a href="demos/demo-08-service-bus-integration.html">D8</a></td><td>R-01, R-04, R-07, R-10</td></tr>
+<tr><td><a href="modules/06-scale-performance.html">06 Scale &amp; monitoring</a></td><td>Will it work with 45,000 assets and 600 technicians, and how will we know?</td><td><a href="demos/demo-09-delegation-limits.html">D9</a></td><td>R-10, R-12</td></tr>
+<tr><td><a href="modules/07-alm-devops.html">07 ALM &amp; DevOps</a></td><td>How do changes get from Dev to Prod safely and repeatably?</td><td><a href="demos/demo-10-alm-pipelines.html">D10</a>, <a href="demos/demo-11-github-actions.html">D11</a></td><td>R-11</td></tr>
+<tr><td><a href="modules/08-security-governance.html">08 Security &amp; governance</a></td><td>Who sees what, where may data flow, and how do we prove quality?</td><td><a href="demos/demo-12-security-dlp-checker.html">D12</a></td><td>R-05, R-09, R-12</td></tr>
+</table></div>
+
+<details class="tryit">
+  <summary>Try it now · classify the requirements</summary>
+  <div class="q">Before Module 01, sort R-01 to R-12 into: UI, data, logic, integration, security, ALM/quality. Which requirements land in more than one bucket? Which one would you design first, and why?</div>
+  <details><summary>Show a suggested answer</summary>
+  <p>UI: R-02, R-03, R-04. Data: R-01, R-06. Logic: R-06, R-07. Integration: R-01, R-07, R-10. Security: R-05, R-08, R-09. ALM/quality: R-11, R-12. R-07 touches almost every bucket, which is why Module 01 uses it as the worked example. Design R-05 (security model) and R-01 (data ownership and keys) first: they shape the data model, and the data model is the hardest thing to change later.</p></details>
+</details>
+
+<div class="callout trainer"><div class="label">From the trainer</div><p>Keep this page open in a second tab during class. When I build something in a demo, find it in the component inventory and ask yourself which requirement it serves. If a component serves no requirement, it is a candidate for KISS. That one habit will save your support team more pain than any clever pattern.</p></div>
+
+<p>That's our company and our cast. In Module 01 we join the team on the first morning of the project, when Marcus hands over requirement R-07 and asks the question every architect hears sooner or later: "So, where do we start?"</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "$comment": "Reference description of the Contoso Baseline data policy (DLP). This is a design document in JSON form for review and source control. It is NOT the exact Power Platform admin API payload. Create the policy in Power Platform admin center > Security > Data and privacy > Data policies (older UI: Policies > Data policies). Connector display names may change; verify in the admin center.",
+  "policyName": "Contoso Baseline",
+  "scope": {
+    "level": "tenant",
+    "environmentFilter": "AllEnvironments",
+    "notes": "Applies to every environment including Default and developer environments. A stricter environment-level policy is added on Contoso-AWOM-Prod."
+  },
+  "defaultGroupForNewConnectors": "NonBusiness",
+  "connectorGroups": {
+    "business": [
+      { "name": "Microsoft Dataverse", "id": "shared_commondataserviceforapps" },
+      { "name": "Office 365 Outlook", "id": "shared_office365" },
+      { "name": "Microsoft Teams", "id": "shared_teams" },
+      { "name": "Approvals", "id": "shared_approvals" },
+      { "name": "SharePoint", "id": "shared_sharepointonline" },
+      { "name": "Office 365 Users", "id": "shared_office365users" },
+      { "name": "Contoso Asset Risk API", "id": "custom: classified by host URL pattern", "hostUrlPattern": "https://func-contoso-awom-*.azurewebsites.net" }
+    ],
+    "nonBusiness": {
+      "rule": "Every connector not listed in business or blocked (default group for new connectors)"
+    },
+    "blocked": [
+      { "name": "X (formerly Twitter)", "reason": "Consumer social" },
+      { "name": "Facebook", "reason": "Consumer social" },
+      { "name": "Instagram", "reason": "Consumer social" },
+      { "name": "Dropbox", "reason": "Consumer file sharing" },
+      { "name": "Gmail", "reason": "Consumer email" }
+    ]
+  },
+  "customConnectorPatterns": [
+    { "order": 1, "hostUrlPattern": "https://func-contoso-awom-*.azurewebsites.net", "group": "Business" },
+    { "order": 2, "hostUrlPattern": "https://*.contoso.com", "group": "Business" },
+    { "order": 3, "hostUrlPattern": "*", "group": "Blocked", "notes": "Any other custom connector is blocked until reviewed by the CoE" }
+  ],
+  "connectorActionControl": [
+    {
+      "connector": "Office 365 Outlook",
+      "blockedActions": ["Delete email (V2)"],
+      "newActionsDefault": "Allow"
+    },
+    {
+      "connector": "SharePoint",
+      "blockedActions": ["Delete file", "Delete item"],
+      "newActionsDefault": "Allow"
+    }
+  ],
+  "endpointFiltering": [
+    {
+      "connector": "HTTP",
+      "group": "NonBusiness",
+      "rules": [
+        { "order": 1, "endpoint": "https://func-contoso-awom-*.azurewebsites.net", "action": "Allow" },
+        { "order": 2, "endpoint": "*", "action": "Deny" }
+      ]
+    },
+    {
+      "connector": "Microsoft Dataverse",
+      "rules": [
+        { "order": 1, "endpoint": "https://contoso-awom-*.crm.dynamics.com", "action": "Allow" },
+        { "order": 2, "endpoint": "*", "action": "Deny" }
+      ],
+      "notes": "Stops a flow in one environment from reading another environment's Dataverse via the connector"
+    }
+  ],
+  "environmentPolicies": [
+    {
+      "policyName": "Contoso AWOM Prod Strict",
+      "scope": "Contoso-AWOM-Prod",
+      "business": ["Microsoft Dataverse", "Office 365 Outlook", "Microsoft Teams", "Approvals", "Office 365 Users", "Contoso Asset Risk API"],
+      "blocked": ["Every other blockable connector"],
+      "notes": "Policies are combined; the most restrictive outcome wins. SharePoint is not needed in Prod, so it is blocked there even though the tenant policy allows it."
+    }
+  ],
+  "exemptions": [],
+  "owner": "Sam (Platform Admin / CoE)",
+  "reviewCadence": "Quarterly, and on every new connector request",
+  "changeProcess": "Request via CoE intake form > impact analysis (flows/apps using connector) > CAB approval > change applied out of hours"
+}

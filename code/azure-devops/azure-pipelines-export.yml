@@ -1,0 +1,125 @@
+# Contoso Utilities · AWOM
+# Export ContosoAWOM from Contoso-AWOM-Dev, unpack, commit to a new branch and open a pull request.
+# Uses Microsoft Power Platform Build Tools for Azure DevOps (v2 tasks).
+#
+# Prerequisites
+#   - Extension "Power Platform Build Tools" installed in the Azure DevOps organisation.
+#   - Service connection (type: Power Platform) named sc-powerplatform-awom-dev, pointing to
+#     https://contoso-awom-dev.crm.dynamics.com with app sp-contoso-awom-alm (secret or workload identity federation).
+#   - Project Settings > Repositories > <repo> > Security: "<Project> Build Service" has Contribute,
+#     Create branch and Contribute to pull requests.
+
+trigger: none
+pr: none
+
+parameters:
+  - name: solutionName
+    displayName: Solution unique name
+    type: string
+    default: ContosoAWOM
+  - name: solutionVersion
+    displayName: New version to stamp in Dev before export (leave 'none' to keep)
+    type: string
+    default: none
+  - name: changeSummary
+    displayName: One-line summary for the PR title
+    type: string
+    default: Export from Contoso-AWOM-Dev
+
+variables:
+  ServiceConnection: sc-powerplatform-awom-dev
+  ExportDir: $(Build.ArtifactStagingDirectory)/export
+  SolutionFolder: $(Build.SourcesDirectory)/src/solutions/${{ parameters.solutionName }}
+  BranchName: export/${{ parameters.solutionName }}-$(Build.BuildId)
+
+pool:
+  vmImage: windows-latest
+
+steps:
+  - checkout: self
+    persistCredentials: true
+    fetchDepth: 0
+
+  - task: PowerPlatformToolInstaller@2
+    displayName: Install Power Platform Build Tools
+    inputs:
+      DefaultVersion: true
+
+  - task: PowerPlatformWhoAmi@2
+    displayName: Who am I (Dev)
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+
+  - task: PowerPlatformSetSolutionVersion@2
+    displayName: Set solution version in Dev
+    condition: ne('${{ parameters.solutionVersion }}', 'none')
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+      SolutionName: ${{ parameters.solutionName }}
+      SolutionVersionNumber: ${{ parameters.solutionVersion }}
+
+  - task: PowerPlatformPublishCustomizations@2
+    displayName: Publish all customisations
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+
+  - task: PowerPlatformExportSolution@2
+    displayName: Export unmanaged
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+      SolutionName: ${{ parameters.solutionName }}
+      SolutionOutputFile: $(ExportDir)/${{ parameters.solutionName }}.zip
+      Managed: false
+      AsyncOperation: true
+      MaxAsyncWaitTime: 60
+
+  - task: PowerPlatformExportSolution@2
+    displayName: Export managed
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+      SolutionName: ${{ parameters.solutionName }}
+      SolutionOutputFile: $(ExportDir)/${{ parameters.solutionName }}_managed.zip
+      Managed: true
+      AsyncOperation: true
+      MaxAsyncWaitTime: 60
+
+  - task: PowerPlatformUnpackSolution@2
+    displayName: Unpack (Both)
+    inputs:
+      SolutionInputFile: $(ExportDir)/${{ parameters.solutionName }}.zip
+      SolutionTargetFolder: $(SolutionFolder)
+      SolutionType: Both
+      OverwriteFiles: true
+
+  - task: PowerShell@2
+    displayName: Commit to branch and open pull request
+    env:
+      AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
+    inputs:
+      targetType: inline
+      pwsh: true
+      script: |
+        $ErrorActionPreference = 'Stop'
+        git config user.email "build@contoso-utilities.example"
+        git config user.name "AWOM Export Pipeline"
+        git checkout -b "$(BranchName)"
+        git add --all "src/solutions/${{ parameters.solutionName }}"
+        if (-not (git status --porcelain)) {
+          Write-Host "No changes to commit."
+          exit 0
+        }
+        git commit -m "[${{ parameters.solutionName }}] ${{ parameters.changeSummary }} (build $(Build.BuildId))"
+        git push origin "$(BranchName)"
+
+        az devops configure --defaults organization="$(System.CollectionUri)" project="$(System.TeamProject)"
+        az repos pr create `
+          --repository "$(Build.Repository.Name)" `
+          --source-branch "$(BranchName)" `
+          --target-branch main `
+          --title "[${{ parameters.solutionName }}] ${{ parameters.changeSummary }}" `
+          --description "Automated export from Contoso-AWOM-Dev, build $(Build.BuildId). Check: intended components only; no environment variable current values; PR validation (pack + checker) green."

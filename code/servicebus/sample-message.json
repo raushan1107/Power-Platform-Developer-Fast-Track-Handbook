@@ -1,0 +1,178 @@
+{
+  "BusinessUnitId": "6f1a2b3c-0000-4d5e-8f90-1a2b3c4d5e01",
+  "CorrelationId": "c0a7e1d2-3b4c-4d5e-9f60-718293a4b5c6",
+  "Depth": 1,
+  "InitiatingUserAzureActiveDirectoryObjectId": "a1b2c3d4-1111-2222-3333-444455556666",
+  "InitiatingUserId": "9e8d7c6b-0000-4a5b-8c9d-0e1f2a3b4c5d",
+  "InputParameters": [
+    {
+      "key": "Target",
+      "value": {
+        "__type": "Entity:http://schemas.microsoft.com/xrm/2011/Contracts",
+        "Attributes": [
+          {
+            "key": "cu_status",
+            "value": {
+              "__type": "OptionSetValue:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Value": 415200002
+            }
+          },
+          {
+            "key": "cu_workorderid",
+            "value": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a"
+          },
+          {
+            "key": "modifiedon",
+            "value": "\/Date(1765708800000)\/"
+          }
+        ],
+        "EntityState": null,
+        "FormattedValues": [
+          {
+            "key": "cu_status",
+            "value": "Approved"
+          }
+        ],
+        "Id": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a",
+        "KeyAttributes": [],
+        "LogicalName": "cu_workorder",
+        "RelatedEntities": [],
+        "RowVersion": null
+      }
+    }
+  ],
+  "IsExecutingOffline": false,
+  "IsInTransaction": false,
+  "IsOfflinePlayback": false,
+  "IsolationMode": 2,
+  "MessageName": "Update",
+  "Mode": 1,
+  "OperationCreatedOn": "\/Date(1765708801000)\/",
+  "OperationId": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+  "OrganizationId": "11112222-3333-4444-5555-666677778888",
+  "OrganizationName": "unq0contosoawomdev",
+  "OutputParameters": [],
+  "OwningExtension": {
+    "Id": "7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+    "KeyAttributes": [],
+    "LogicalName": "sdkmessageprocessingstep",
+    "Name": "AWOM: cu_workorder Update (cu_status) -> sb workorder-events",
+    "RowVersion": null
+  },
+  "ParentContext": null,
+  "PostEntityImages": [
+    {
+      "key": "PostImage",
+      "value": {
+        "__type": "Entity:http://schemas.microsoft.com/xrm/2011/Contracts",
+        "Attributes": [
+          {
+            "key": "cu_wonumber",
+            "value": "WO-000123"
+          },
+          {
+            "key": "cu_title",
+            "value": "Replace mechanical seal on Intake Pump P2"
+          },
+          {
+            "key": "cu_description",
+            "value": "Raised from inspection 2026-11-24 (Major Issue). Vibration above alarm and seal weeping."
+          },
+          {
+            "key": "cu_status",
+            "value": {
+              "__type": "OptionSetValue:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Value": 415200002
+            }
+          },
+          {
+            "key": "cu_priority",
+            "value": {
+              "__type": "OptionSetValue:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Value": 415200001
+            }
+          },
+          {
+            "key": "cu_estimatedcost",
+            "value": {
+              "__type": "Money:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Value": 7800.00
+            }
+          },
+          {
+            "key": "cu_assetid",
+            "value": {
+              "__type": "EntityReference:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Id": "aa11bb22-cc33-4d44-8e55-ff6600112233",
+              "KeyAttributes": [],
+              "LogicalName": "cu_asset",
+              "Name": "Raw Water Intake Pump P2",
+              "RowVersion": null
+            }
+          },
+          {
+            "key": "cu_workorderid",
+            "value": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a"
+          }
+        ],
+        "EntityState": null,
+        "FormattedValues": [
+          {
+            "key": "cu_status",
+            "value": "Approved"
+          },
+          {
+            "key": "cu_priority",
+            "value": "High"
+          },
+          {
+            "key": "cu_estimatedcost",
+            "value": "$7,800.00"
+          }
+        ],
+        "Id": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a",
+        "KeyAttributes": [],
+        "LogicalName": "cu_workorder",
+        "RelatedEntities": [],
+        "RowVersion": "1234567"
+      }
+    }
+  ],
+  "PreEntityImages": [
+    {
+      "key": "PreImage",
+      "value": {
+        "__type": "Entity:http://schemas.microsoft.com/xrm/2011/Contracts",
+        "Attributes": [
+          {
+            "key": "cu_status",
+            "value": {
+              "__type": "OptionSetValue:http://schemas.microsoft.com/xrm/2011/Contracts",
+              "Value": 415200001
+            }
+          }
+        ],
+        "EntityState": null,
+        "FormattedValues": [
+          {
+            "key": "cu_status",
+            "value": "Submitted"
+          }
+        ],
+        "Id": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a",
+        "KeyAttributes": [],
+        "LogicalName": "cu_workorder",
+        "RelatedEntities": [],
+        "RowVersion": null
+      }
+    }
+  ],
+  "PrimaryEntityId": "3d2c1b0a-9f8e-4d7c-b6a5-0f1e2d3c4b5a",
+  "PrimaryEntityName": "cu_workorder",
+  "RequestId": "0f9e8d7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f",
+  "SecondaryEntityName": "none",
+  "SharedVariables": [],
+  "Stage": 40,
+  "UserAzureActiveDirectoryObjectId": "a1b2c3d4-1111-2222-3333-444455556666",
+  "UserId": "9e8d7c6b-0000-4a5b-8c9d-0e1f2a3b4c5d"
+}

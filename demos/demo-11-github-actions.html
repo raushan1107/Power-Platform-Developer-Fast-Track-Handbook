@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D11 · Source Control &amp; GitHub Actions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D11</div>
+<span class="kicker">Demo D11 · supports Module 07</span>
+<h1>Source Control &amp; GitHub Actions</h1>
+<p class="lead">In Demo D10 Marcus deployed AWOM to Test with a pipeline and never opened Test. Lovely for makers. But Dev has TypeScript in the PCF control, C# in the plug-in and the Function, and a habit every pro developer shares: if it isn't in Git and hasn't been through a pull request, it doesn't exist. And when the auditors ask "who changed this, who approved it, and what exactly went to Prod?", Sam wants one place to point them. In this demo we turn the ContosoAWOM solution into code: export it from Dev, unpack it into readable files, review the change in a pull request, then build one managed artefact, check it, and release it to Test and (after approval) Production with GitHub Actions. The same flow is shown in Azure DevOps YAML for teams on that platform. What we prove: Git becomes the source of truth, and one reviewed artefact is promoted all the way to Production.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Show pro-code CI/CD for Power Platform: source control as the single source of truth, build once, promote with approvals, all as a service principal.</div>
+  <div><b>You will show</b>Repo layout · secrets/variables/environments · <code>export-unpack</code> workflow → PR with readable diff · <code>release</code> workflow: version stamp, pack, solution checker, import to Test, approval gate, import to Prod, tag · Azure DevOps equivalent</div>
+  <div><b>Where you work</b>GitHub (repo <code>contoso-awom</code>) · make.powerapps.com (Contoso-AWOM-Dev/Test) · Azure DevOps (read-only tour)</div>
+  <div><b>Ready-made assets</b><a href="../code/github/.github/workflows/export-unpack.yml">export-unpack.yml</a> · <a href="../code/github/.github/workflows/release.yml">release.yml</a> · <a href="../code/azure-devops/azure-pipelines-export.yml">azure-pipelines-export.yml</a> · <a href="../code/azure-devops/azure-pipelines-release.yml">azure-pipelines-release.yml</a> · <a href="../code/github/README.md">GitHub README</a> · <a href="../code/azure-devops/README.md">ADO README</a> · <a href="../code/alm/setup-spn.ps1">setup-spn.ps1</a></div>
+  <div><b>Fallback</b>Workflow runs are not instant. Keep one completed run of each workflow from prep and walk through its logs if a live run is slow or fails.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 168" role="img" aria-label="Demo D11 route: 4 parts">
+    <rect x="10" y="20" width="190" height="128" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">The repo and the</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">identity</text><path d="M200 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M210 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="214" y="20" width="190" height="128" rx="12" class="s-teal-soft"/><circle cx="238" cy="46" r="14" class="s-teal"/><text x="238" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="260" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="228" y="84" font-size="12" font-weight="700" class="s-ink">Export, unpack, pull</text><text x="228" y="100" font-size="12" font-weight="700" class="s-ink">request</text><path d="M404 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M413 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="417" y="20" width="190" height="128" rx="12" class="s-blue-soft"/><circle cx="441" cy="46" r="14" class="s-blue"/><text x="441" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="463" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="431" y="84" font-size="12" font-weight="700" class="s-ink">Build once, release</text><text x="431" y="100" font-size="12" font-weight="700" class="s-ink">with an approval</text><path d="M608 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M616 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="620" y="20" width="190" height="128" rx="12" class="s-amber-soft"/><circle cx="644" cy="46" r="14" class="s-amber"/><text x="644" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="666" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="634" y="84" font-size="12" font-weight="700" class="s-ink">The same pipeline in</text><text x="634" y="100" font-size="12" font-weight="700" class="s-ink">Azure DevOps</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D11.</b> 4 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D11.1</span>Before class</h2>
+<p>Most of this is one-off setup. The only thing I do on the morning itself is the small change in Dev, so there is something fresh to export.</p>
+<ol>
+  <li><b>Service principal (one-off).</b> Run <a href="../code/alm/setup-spn.ps1">setup-spn.ps1</a> (<code>-CredentialType Secret</code>) to create <code>sp-contoso-awom-alm</code> and application users with System Administrator in <code>Contoso-AWOM-Dev</code>, <code>Contoso-AWOM-Test</code> and <code>Contoso-AWOM-Prod</code> (use <code>Contoso-AWOM-UAT</code> as the "production" target in a training tenant if you do not want to touch a real Prod). Keep the secret for step 3.</li>
+  <li><b>Repository (one-off).</b> Create private repo <code>contoso-awom</code>. Add:
+    <ul>
+      <li><code>.github/workflows/export-unpack.yml</code> and <code>release.yml</code> from <a href="../code/github/README.md">code/github</a>;</li>
+      <li><code>deployment/settings/deploymentSettings.test.json</code> and <code>.prod.json</code> from <a href="../code/alm/README.md">code/alm</a>, with real connection IDs for your Test/Prod connections;</li>
+      <li><code>pipelines/</code> with the two Azure DevOps YAML files (for the tour);</li>
+      <li><code>docs/adr/0003-maximo-async-integration.md</code> from Module 01 (shows that docs live with code).</li>
+    </ul></li>
+  <li><b>Secrets, variables, environments.</b> Settings → <span class="ui">Secrets and variables</span> → <span class="ui">Actions</span>: secrets <code>POWERPLATFORM_CLIENT_ID</code>, <code>POWERPLATFORM_TENANT_ID</code>, <code>POWERPLATFORM_CLIENT_SECRET</code>; variables <code>POWERPLATFORM_DEV_URL</code>, <code>POWERPLATFORM_TEST_URL</code>, <code>POWERPLATFORM_PROD_URL</code>. Settings → <span class="ui">Environments</span>: <code>dev</code>, <code>test</code>, <code>production</code> (Required reviewers: yourself; Deployment branches: <code>main</code>). Settings → <span class="ui">Actions</span> → <span class="ui">General</span>: <i>Read and write permissions</i> and <i>Allow GitHub Actions to create and approve pull requests</i>.</li>
+  <li><b>Initial baseline.</b> Run <i>export-unpack</i> once, merge the PR, and let <i>release</i> deploy to Test and Prod once. This primes the runner caches and gives you a completed run to fall back to.</li>
+  <li><b>Branch protection.</b> Settings → <span class="ui">Branches</span> → rule for <code>main</code>: require a pull request and the status check <code>build</code>.</li>
+  <li><b>Prepared change in Dev (right before class).</b> In <code>Contoso-AWOM-Dev</code>, make a small visible change: for example add a description to column <code>cu_estimatedcost</code> and change the <i>WO | Approval on Submit</i> flow's approval title to include the WO number. Publish.</li>
+  <li><b>Azure DevOps (optional).</b> A project with the two pipelines imported from <code>pipelines/</code> and one completed run, for the read-only tour in Part D.</li>
+  <li><b>Tabs to pre-open:</b> GitHub repo (Code, Actions, Pull requests, Settings → Environments); Dev solution; Test solutions list; Azure DevOps pipeline run.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D11.2</span>The demo, step by step</h2>
+
+<div class="demo-part"><span class="k">Part A</span>The repo and the identity</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"Last demo, the solution zip was the thing we shipped. Today I want to change where the truth lives. In this model the environment is where we build, but Git is where the truth lives. Nothing gets to Test or Production unless it came from this repository, through a pull request, deployed by a service principal. Let me show you the repository first, and the identity that does the deploying."</p></div>
+<ol class="steps">
+  <li>GitHub → <span class="ui">Code</span>. Walk the tree:
+    <div class="code" data-title="contoso-awom"><pre><code>.github/workflows/      export-unpack.yml · release.yml
+src/solutions/ContosoAWOM/
+   Other/Solution.xml   Other/Customizations.xml
+   Entities/cu_workorder/Entity.xml · FormXml/ · SavedQueries/
+   Workflows/WOApprovalonSubmit-&lt;guid&gt;.json
+   CanvasApps/          (processed canvas app source)
+   environmentvariabledefinitions/cu_ApprovalThreshold/environmentvariabledefinition.xml
+deployment/settings/    deploymentSettings.test.json · deploymentSettings.prod.json
+pipelines/              azure-pipelines-export.yml · azure-pipelines-release.yml
+docs/adr/</code></pre></div></li>
+  <li>Open <code>Other/Solution.xml</code>: point at <code>&lt;UniqueName&gt;ContosoAWOM&lt;/UniqueName&gt;</code>, <code>&lt;Version&gt;</code> and the publisher block with <code>&lt;CustomizationPrefix&gt;cu&lt;/CustomizationPrefix&gt;</code>.</li>
+  <li>Open <code>environmentvariabledefinitions/cu_ApprovalThreshold/environmentvariabledefinition.xml</code>: the default value 5000 is here, and there is <b>no</b> <code>environmentvariablevalues.json</code> file next to it, because the current value was removed from the solution (Demo D10). Say: "Remember the step I called crucial last time? Here's the proof it worked, in plain text."</li>
+  <li>Settings → <span class="ui">Secrets and variables</span> → <span class="ui">Actions</span>: show the three secrets (values hidden) and the URL variables. Settings → <span class="ui">Environments</span> → <code>production</code>: required reviewers, branch restriction.
+    <div class="expect">Secrets are write-only; the workflow references them as <code>${{ secrets.POWERPLATFORM_CLIENT_ID }}</code>.</div></li>
+  <li>PPAC → <i>Contoso-AWOM-Test</i> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Application users</span>: show <code>sp-contoso-awom-alm</code> with System Administrator.</li>
+</ol>
+<div class="callout tip"><div class="label">Tip · federated credentials</div><p>Mention that the client secret can be removed entirely with workload identity federation: <code>setup-spn.ps1 -CredentialType GitHubFederated</code> adds a federated credential per GitHub environment, and PAC CLI authenticates with <code>--githubFederated</code>. No secret to rotate or leak.</p></div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Two ideas here. First, an unpacked solution is just files: XML and JSON you can read, diff and review, instead of a zip nobody opens. Second, the deployer is a service principal, not a person. When Dev goes on holiday, or leaves, releases keep working and every import is traceable to the pipeline. If you've ever had a Maximo deployment blocked because "only one person has the admin password", you'll appreciate this one.</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Export, unpack, pull request</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"So we have a repo and an identity. Now let's feed the repo. Dev made a change in the maker portal this morning: a description on the cost column and a better approval title. Let us capture it the way a developer would capture a code change: as a branch and a pull request someone can review."</p></div>
+<ol class="steps">
+  <li>GitHub → <span class="ui">Actions</span> → <i>export-unpack</i> → <span class="ui">Run workflow</span>: solution <code>ContosoAWOM</code>, version <code>1.2.0.0</code>, summary <i>Cost column description and approval title</i>. <span class="ui">Run workflow</span>.</li>
+  <li>Open the run while it executes and narrate the steps against the YAML:
+    <div class="code" data-title="code/github/.github/workflows/export-unpack.yml (key steps)"><pre><code>      - uses: microsoft/powerplatform-actions/actions-install@v1
+      - uses: microsoft/powerplatform-actions/who-am-i@v1          # proves the SPN can reach Dev
+      - uses: microsoft/powerplatform-actions/export-solution@v1   # unmanaged, then managed
+        with:
+          solution-name: ${{ env.SOLUTION_NAME }}
+          solution-output-file: ${{ env.OUT_DIR }}/${{ env.SOLUTION_NAME }}.zip
+          managed: false
+      - uses: microsoft/powerplatform-actions/unpack-solution@v1
+        with:
+          solution-file: ${{ env.OUT_DIR }}/${{ env.SOLUTION_NAME }}.zip
+          solution-folder: ${{ env.UNPACK_DIR }}
+          solution-type: Both
+          process-canvas-apps: true
+      - uses: microsoft/powerplatform-actions/branch-solution@v1    # commit to export/ContosoAWOM-&lt;run&gt;
+      - run: gh pr create --base main --head "$BRANCH" …            # open the PR</code></pre></div>
+    <div class="expect">Run completes in a few minutes. A new branch <code>export/ContosoAWOM-&lt;n&gt;</code> and a pull request appear.</div></li>
+  <li>Open the pull request → <span class="ui">Files changed</span>.
+    <div class="expect">A small, readable diff: <code>Entities/cu_workorder/Entity.xml</code> (the new column description), the flow JSON under <code>Workflows/</code> (the approval title expression), <code>Other/Solution.xml</code> (version 1.2.0.0). Nothing else.</div></li>
+  <li>Show the PR checks: the <i>release / build</i> job runs on the PR (pack + solution checker) and must pass before merge.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · PR diff</b>Replace with your tenant screenshot: GitHub → Pull requests → [ContosoAWOM] Cost column description… → Files changed, showing Entity.xml and the flow JSON diff</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>This diff is the whole point of the exercise. A maker clicked around in a portal, and we turned that into a change a reviewer can read line by line. That's how low-code joins the engineering discipline your pro developers already follow: same branches, same reviews, same history. "What changed between release 1.1 and 1.2?" now has a precise answer.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"Looking at this diff, how would you know whether someone also changed a security role or a connection reference?" (It would appear in <code>Other/Customizations.xml</code> or the roles folder. Unpacked source makes unexpected changes visible in review, which a zip never does.)</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>Build once, release with an approval</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"The change is reviewed. Now let's ship it. Here's the twist compared with D10: when we merge, the release workflow builds a managed solution from the files we just reviewed, not from Dev. That one artefact goes to Test, and only after a human approves, to Production. Elena gets to be that human."</p></div>
+<ol class="steps">
+  <li>On the PR: <span class="ui">Merge pull request</span> → <span class="ui">Confirm merge</span>.</li>
+  <li><span class="ui">Actions</span> → <i>release</i> run on <code>main</code>. Show the three jobs graph: <b>build</b> → <b>deploy-test</b> → <b>deploy-prod</b>.</li>
+  <li>Open <b>build</b> and narrate:
+    <div class="code" data-title="code/github/.github/workflows/release.yml (build job, key steps)"><pre><code>      - name: Stamp version (major.minor from source, build = run number)
+        shell: pwsh
+        run: |
+          [xml]$xml = Get-Content -Path $path -Raw
+          $new = '{0}.{1}.{2}.0' -f $current.Major, $current.Minor, $env:GITHUB_RUN_NUMBER
+      - uses: microsoft/powerplatform-actions/pack-solution@v1
+        with:
+          solution-folder: ${{ env.SOLUTION_FOLDER }}
+          solution-file: ${{ env.MANAGED_ZIP }}
+          solution-type: Managed
+      - uses: microsoft/powerplatform-actions/check-solution@v1
+        with:
+          path: ${{ env.MANAGED_ZIP }}
+          error-level: HighIssueCount
+          error-threshold: 0
+      - uses: actions/upload-artifact@v4          # the one artefact every stage uses</code></pre></div>
+    <div class="expect">Version becomes e.g. <code>1.2.14.0</code>. Checker produces a SARIF artefact <i>solution-checker-results</i>; the job passes because there are no High issues.</div></li>
+  <li>Open <b>deploy-test</b>: <i>import-solution</i> with <code>deploymentSettings.test.json</code> and <code>stage-and-upgrade: true</code>.
+    <div class="expect">Job succeeds. In Test → <span class="ui">Solutions</span>, <i>ContosoAWOM</i> shows 1.2.14.0, Managed. The flow's approval title includes the WO number.</div></li>
+  <li><b>deploy-prod</b> shows <i>Waiting</i> with "Review required". Click <span class="ui">Review deployments</span> → tick <code>production</code> → comment "CAB-2291 approved" → <span class="ui">Approve and deploy</span>.
+    <div class="expect">Import runs with <code>deploymentSettings.prod.json</code>, then the job pushes tag <code>v1.2.14.0</code>. The approval, approver and comment are recorded on the run.</div></li>
+  <li>Download the <i>solution-checker-results</i> artefact and open the SARIF in VS Code (SARIF Viewer) briefly to show rule IDs and locations.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · release run with approval</b>Replace with your tenant screenshot: GitHub → Actions → release → run graph with deploy-prod "Waiting" and the Review deployments dialog</div>
+<div class="shot"><b>Screenshot slot · Test solution version</b>Replace with your tenant screenshot: make.powerapps.com → Contoso-AWOM-Test → Solutions → ContosoAWOM 1.2.N.0 Managed</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Build once, promote the same artefact. Test and Prod received identical bytes, built from reviewed source and checked by solution checker; only the settings file differed. The approval isn't an email that gets lost: it's recorded on the run, with the approver and the change reference. That's the evidence a change advisory board actually wants, produced as a side effect of doing the work.</p></div>
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a release where "what exactly went to production?" was hard to answer, and what it cost.]</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"If Prod breaks tomorrow, how would you roll back using what you see on this screen?" (Re-run the release for the previous tag, or import the previous artefact. Managed solutions roll forward more easily than back, so a quick fix-forward is often the honest answer.)</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>The same pipeline in Azure DevOps</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We just took one change all the way from a maker's click to Production. Some of you are thinking 'that's nice, but we run Azure DevOps'. Good news: if your organisation runs Azure DevOps, nothing conceptual changes. Same steps, same PAC CLI underneath, different YAML. Approvals live on Environments, credentials on service connections. Let me put them side by side."</p></div>
+<div class="tabs">
+<div class="tab-panel" data-tab="GitHub Actions">
+<div class="code" data-title="release.yml · import to Test"><pre><code>  deploy-test:
+    needs: build
+    environment: test
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: managed-solution, path: drop }
+      - uses: microsoft/powerplatform-actions/actions-install@v1
+      - uses: microsoft/powerplatform-actions/import-solution@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_TEST_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+          solution-file: drop/out/ContosoAWOM_managed.zip
+          use-deployment-settings-file: true
+          deployment-settings-file: drop/deployment/settings/deploymentSettings.test.json
+          stage-and-upgrade: true</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="Azure DevOps">
+<div class="code" data-title="azure-pipelines-release.yml · import to Test"><pre><code>  - stage: DeployTest
+    dependsOn: Build
+    jobs:
+      - deployment: ImportTest
+        environment: awom-test
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: PowerPlatformToolInstaller@2
+                  inputs: { DefaultVersion: true }
+                - task: PowerPlatformImportSolution@2
+                  inputs:
+                    authenticationType: PowerPlatformSPN
+                    PowerPlatformSPN: sc-powerplatform-awom-test
+                    SolutionInputFile: $(Pipeline.Workspace)/drop/ContosoAWOM_managed.zip
+                    UseDeploymentSettingsFile: true
+                    DeploymentSettingsFile: $(Pipeline.Workspace)/drop/settings/deploymentSettings.test.json
+                    StageAndUpgrade: true
+                    AsyncOperation: true
+                    MaxAsyncWaitTime: 60</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="Export (both)">
+<div class="code" data-title="azure-pipelines-export.yml · export and unpack"><pre><code>  - task: PowerPlatformSetSolutionVersion@2
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+      SolutionName: ${{ parameters.solutionName }}
+      SolutionVersionNumber: ${{ parameters.solutionVersion }}
+  - task: PowerPlatformExportSolution@2
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: $(ServiceConnection)
+      SolutionName: ${{ parameters.solutionName }}
+      SolutionOutputFile: $(ExportDir)/${{ parameters.solutionName }}.zip
+      Managed: false
+      AsyncOperation: true
+  - task: PowerPlatformUnpackSolution@2
+    inputs:
+      SolutionInputFile: $(ExportDir)/${{ parameters.solutionName }}.zip
+      SolutionTargetFolder: $(SolutionFolder)
+      SolutionType: Both
+      OverwriteFiles: true</code></pre></div>
+</div>
+</div>
+<ol class="steps">
+  <li>In Azure DevOps → <span class="ui">Project settings</span> → <span class="ui">Service connections</span>: show <code>sc-powerplatform-awom-test</code> (type <i>Power Platform</i>, server URL, tenant, application ID).</li>
+  <li><span class="ui">Pipelines</span> → <span class="ui">Environments</span> → <code>awom-prod</code> → <span class="ui">Approvals and checks</span>: the approval equivalent of GitHub's required reviewers.</li>
+  <li>Open the completed release run: stages <i>Build</i> → <i>DeployTest</i> → <i>DeployProd</i>, and the <i>CodeAnalysisLogs</i> artefact from <code>PowerPlatformChecker@2</code>.</li>
+</ol>
+<div class="table-wrap"><table>
+<tr><th>Concept</th><th>GitHub Actions</th><th>Azure DevOps</th></tr>
+<tr><td>Credentials</td><td>Repository/environment secrets, or OIDC federation</td><td>Power Platform service connection (secret or workload identity federation)</td></tr>
+<tr><td>Approval gate</td><td>Environment → Required reviewers</td><td>Environment → Approvals and checks</td></tr>
+<tr><td>Artefact</td><td><code>actions/upload-artifact</code> / <code>download-artifact</code></td><td><code>publish</code> / automatic download in deployment jobs</td></tr>
+<tr><td>PR gate</td><td>Branch protection: required status check</td><td>Branch policy: build validation</td></tr>
+<tr><td>Tasks</td><td><code>microsoft/powerplatform-actions/*@v1</code></td><td><code>PowerPlatform*@2</code> (Build Tools)</td></tr>
+</table></div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Tools change; the pattern doesn't. Power Platform pipelines in D10, GitHub Actions and Azure DevOps all wrap the same PAC CLI operations: export, unpack, pack, check, import with settings. Pick the tool your organisation already runs and governs. What matters is the discipline: source of truth, one artefact, gates, and a non-human identity.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D11.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td><i>who-am-i</i> fails with AADSTS7000215 / invalid client secret</td><td>Wrong or expired secret</td><td>Re-run <code>setup-spn.ps1 -CredentialType Secret</code>, update <code>POWERPLATFORM_CLIENT_SECRET</code></td></tr>
+<tr><td><i>who-am-i</i> fails: user is not a member of the organisation</td><td>No application user in that environment</td><td>PPAC → environment → Application users → add <code>sp-contoso-awom-alm</code> with a role</td></tr>
+<tr><td><i>branch-solution</i> or <code>gh pr create</code> fails with 403</td><td>Workflow permissions read-only, or PR creation not allowed</td><td>Settings → Actions → General → Read and write; allow Actions to create PRs</td></tr>
+<tr><td>PR diff shows hundreds of changed files</td><td>First export after changing unpack options, or different PAC version</td><td>Commit a baseline export once; pin tool versions; keep options identical</td></tr>
+<tr><td>Checker fails the build</td><td>High-severity issue in a plug-in, web resource or flow</td><td>Open the SARIF; fix or, with justification, adjust threshold. Do not disable the step</td></tr>
+<tr><td>Import fails: missing dependency</td><td>Component in solution depends on something not in the target</td><td>Add the component to the solution or deploy the dependent solution first</td></tr>
+<tr><td>Import succeeds but flows are off</td><td>Connection IDs in the settings file do not exist in the target</td><td>Check with <code>pac connection list</code> against the target; correct the JSON; re-run</td></tr>
+<tr><td>deploy-prod never asks for approval</td><td>Environment name mismatch or no reviewers configured</td><td>The job's <code>environment: production</code> must match the GitHub Environment name exactly</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D11.4</span>Debrief: connect back to the concepts</h2>
+<p>Look at the journey. Dev's change started as a few clicks in the maker portal. It became readable files on a branch, a pull request someone reviewed, one managed artefact checked by solution checker, a deployment to Test, an approval from Elena, and a tagged release in Production. At every step there's a record of who did what. That's the story Sam can tell an auditor.</p>
+<ul>
+  <li><b>Source control is the single source of truth</b> (Module 07.1, 07.8): the managed artefact was built from reviewed files, not from Dev's current state.</li>
+  <li><b>Build once, promote the same artefact</b> (Module 07.7): Test and Prod received the identical zip; only deployment settings differed.</li>
+  <li><b>Quality gates</b> (Module 07.7, Module 08): solution checker on every PR and build, approvals before Prod, all recorded.</li>
+  <li><b>Identity</b> (Module 07.7): a service principal application user, not a person, did every import; flows in Test/Prod are owned by it.</li>
+  <li><b>Same pattern, any tool</b>: Power Platform pipelines (D10), GitHub Actions and Azure DevOps all wrap the same PAC CLI operations.</li>
+</ul>
+<p><b>Discussion questions for the learner</b></p>
+<ol>
+  <li>Your Maximo customisations (automation scripts, MBO Java classes) and the AWOM solution change together for a release. How would you coordinate one release pipeline across both, and what would be your rollback story for each side?</li>
+  <li>Your app-support team owns production. Which approvals, branch rules and audit evidence from this demo would satisfy your change advisory board, and which would you add?</li>
+</ol>
+<p>We can now ship AWOM safely and repeatably. The last question is whether what we ship is safe in itself. In Demo D12 we put on Sam's security hat: who can see Elena's cost figures, which connectors are allowed to touch Contoso data, and what solution checker says about our code.</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D11.5</span>Clean-up</h2>
+<ul>
+  <li>Delete merged <code>export/*</code> branches (or enable auto-delete of head branches).</li>
+  <li>If you used a short-lived client secret for class, delete it: Entra → <code>sp-contoso-awom-alm</code> → <span class="ui">Certificates &amp; secrets</span>.</li>
+  <li>Keep Test and Prod at the released version for the next demo (D12 runs solution checker and DLP against them).</li>
+</ul>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

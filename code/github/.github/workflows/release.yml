@@ -1,0 +1,187 @@
+# Contoso Utilities · AWOM
+# Build once, promote the same artefact:
+#   build  : stamp version -> pack MANAGED from source -> solution checker -> publish artefact
+#   test   : import to Contoso-AWOM-Test with deploymentSettings.test.json
+#   prod   : (GitHub Environment 'production' with required reviewers) import to Contoso-AWOM-Prod, tag release
+# On pull requests only the build job runs (PR quality gate).
+#
+# Repository configuration:
+#   secrets.POWERPLATFORM_CLIENT_ID / POWERPLATFORM_TENANT_ID / POWERPLATFORM_CLIENT_SECRET
+#   vars.POWERPLATFORM_DEV_URL   (checker authenticates against Dev)
+#   vars.POWERPLATFORM_TEST_URL  https://contoso-awom-test.crm.dynamics.com
+#   vars.POWERPLATFORM_PROD_URL  https://contoso-awom-prod.crm.dynamics.com
+#   Environments: 'test' (optional wait timer), 'production' (required reviewers: Elena, CAB group;
+#                 deployment branches: main only)
+
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/solutions/**"
+      - "deployment/settings/**"
+      - ".github/workflows/release.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/solutions/**"
+      - "deployment/settings/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SOLUTION_NAME: ContosoAWOM
+  SOLUTION_FOLDER: src/solutions/ContosoAWOM
+  MANAGED_ZIP: out/ContosoAWOM_managed.zip
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Power Platform tools
+        uses: microsoft/powerplatform-actions/actions-install@v1
+
+      - name: Stamp version (major.minor from source, build = run number)
+        id: version
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE "$env:SOLUTION_FOLDER/Other/Solution.xml"
+          [xml]$xml = Get-Content -Path $path -Raw
+          $current = [version]$xml.ImportExportXml.SolutionManifest.Version
+          $new = '{0}.{1}.{2}.0' -f $current.Major, $current.Minor, $env:GITHUB_RUN_NUMBER
+          $xml.ImportExportXml.SolutionManifest.Version = $new
+          $xml.Save($path)
+          "version=$new" >> $env:GITHUB_OUTPUT
+          Write-Host "Solution version: $new"
+
+      - name: Pack managed solution from source
+        uses: microsoft/powerplatform-actions/pack-solution@v1
+        with:
+          solution-folder: ${{ env.SOLUTION_FOLDER }}
+          solution-file: ${{ env.MANAGED_ZIP }}
+          solution-type: Managed
+          process-canvas-apps: true
+
+      - name: Solution checker (fail on any High or Critical issue)
+        uses: microsoft/powerplatform-actions/check-solution@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_DEV_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+          path: ${{ env.MANAGED_ZIP }}
+          checker-logs-artifact-name: solution-checker-results
+          error-level: HighIssueCount
+          error-threshold: 0
+          fail-on-analysis-error: true
+
+      - name: Publish build artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: managed-solution
+          path: |
+            ${{ env.MANAGED_ZIP }}
+            deployment/settings/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy-test:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: test
+      url: ${{ vars.POWERPLATFORM_TEST_URL }}
+    steps:
+      - name: Download artefact
+        uses: actions/download-artifact@v4
+        with:
+          name: managed-solution
+          path: drop
+
+      - name: Install Power Platform tools
+        uses: microsoft/powerplatform-actions/actions-install@v1
+
+      - name: Import to Contoso-AWOM-Test
+        uses: microsoft/powerplatform-actions/import-solution@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_TEST_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+          solution-file: drop/out/ContosoAWOM_managed.zip
+          use-deployment-settings-file: true
+          deployment-settings-file: drop/deployment/settings/deploymentSettings.test.json
+          stage-and-upgrade: true
+          activate-plugins: true
+          publish-changes: true
+          run-asynchronously: true
+          max-async-wait-time: 60
+
+      - name: Smoke check (identity and installed version)
+        uses: microsoft/powerplatform-actions/who-am-i@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_TEST_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+
+  deploy-prod:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build, deploy-test]
+    runs-on: ubuntu-latest
+    environment:
+      name: production          # required reviewers approve here
+      url: ${{ vars.POWERPLATFORM_PROD_URL }}
+    permissions:
+      contents: write           # to push the release tag
+    steps:
+      - name: Checkout (for tagging)
+        uses: actions/checkout@v4
+
+      - name: Download artefact
+        uses: actions/download-artifact@v4
+        with:
+          name: managed-solution
+          path: drop
+
+      - name: Install Power Platform tools
+        uses: microsoft/powerplatform-actions/actions-install@v1
+
+      - name: Import to Contoso-AWOM-Prod
+        uses: microsoft/powerplatform-actions/import-solution@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_PROD_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+          solution-file: drop/out/ContosoAWOM_managed.zip
+          use-deployment-settings-file: true
+          deployment-settings-file: drop/deployment/settings/deploymentSettings.prod.json
+          stage-and-upgrade: true
+          activate-plugins: true
+          publish-changes: true
+          run-asynchronously: true
+          max-async-wait-time: 60
+
+      - name: Tag release
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "ContosoAWOM $VERSION deployed to Contoso-AWOM-Prod"
+          git push origin "v$VERSION"

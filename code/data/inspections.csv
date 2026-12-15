@@ -1,0 +1,31 @@
+cu_name,asset_maximoassetid,cu_inspectiondate,cu_result,cu_reading,cu_notes
+INS-20260908-100101,MX-100101,2026-09-08,Pass,4.20,Vibration within limits.
+INS-20260908-100102,MX-100102,2026-09-08,Minor Issue,6.80,Slight vibration increase on drive end.
+INS-20260921-100107,MX-100107,2026-09-21,Minor Issue,5.10,Surface corrosion at joint 4.
+INS-20260929-100108,MX-100108,2026-09-29,Pass,62.00,Oil temperature normal.
+INS-20260929-100109,MX-100109,2026-09-29,Minor Issue,71.50,Oil temperature slightly high. Fans checked.
+INS-20261002-100103,MX-100103,2026-10-02,Pass,0.00,Valve cycled fully. No leaks.
+INS-20261002-100104,MX-100104,2026-10-02,Pass,99.60,Meter accuracy check within tolerance.
+INS-20261014-100105,MX-100105,2026-10-14,Pass,3.90,No issues.
+INS-20261014-100106,MX-100106,2026-10-14,Fail,14.20,Motor tripped on overload. Pump seized.
+INS-20261020-100111,MX-100111,2026-10-20,Pass,99.80,Calibration verified.
+INS-20261020-100112,MX-100112,2026-10-20,Pass,5.50,Pressure stable.
+INS-20261021-100113,MX-100113,2026-10-21,Major Issue,8.90,PRV hunting. Downstream pressure unstable.
+INS-20261103-100114,MX-100114,2026-11-03,Pass,3.10,No issues.
+INS-20261103-100115,MX-100115,2026-11-03,Pass,3.30,No issues.
+INS-20261104-100116,MX-100116,2026-11-04,Minor Issue,4.80,Minor leak at hydrant tee.
+INS-20261110-100117,MX-100117,2026-11-10,Major Issue,10.20,Screen blockage and impeller wear.
+INS-20261110-100118,MX-100118,2026-11-10,Pass,0.00,Valve operated. OK.
+INS-20261111-100119,MX-100119,2026-11-11,Fail,0.00,No signal from meter. Transmitter dead.
+INS-20261117-100120,MX-100120,2026-11-17,Pass,58.00,Dissolved gas analysis normal.
+INS-20261117-100121,MX-100121,2026-11-17,Major Issue,88.00,Hot spot on LV bushing found by thermal scan.
+INS-20261124-100101,MX-100101,2026-11-24,Pass,4.35,Routine check. Bearings quiet.
+INS-20261124-100102,MX-100102,2026-11-24,Major Issue,9.70,Vibration above alarm. Seal weeping.
+INS-20261130-100106,MX-100106,2026-11-30,Fail,0.00,Pump remains seized. Isolated.
+INS-20261201-100123,MX-100123,2026-12-01,Pass,99.90,Reading verified against portable meter.
+INS-20261201-100124,MX-100124,2026-12-01,Pass,99.70,OK.
+INS-20261202-100125,MX-100125,2026-12-02,Minor Issue,2.60,Actuator slow to respond.
+INS-20261203-100107,MX-100107,2026-12-03,Major Issue,7.40,Pressure drop across segment. Suspected leak.
+INS-20261208-100109,MX-100109,2026-12-08,Pass,64.00,Temperature back to normal after fan repair.
+INS-20261209-100105,MX-100105,2026-12-09,Pass,4.00,No issues.
+INS-20261210-100114,MX-100114,2026-12-10,Pass,3.20,No issues.

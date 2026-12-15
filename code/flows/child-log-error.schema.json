@@ -1,0 +1,96 @@
+{
+  "flowName": "CHILD | Log Error",
+  "description": "Writes one row to cu_integrationlog (organization-owned) and returns its id. Called from the Catch scope of every AWOM flow. Must never fail its caller: its own Add a new row has a retry policy and its Respond step runs after success or failure.",
+  "connectionReferences": [ "cu_CR_Dataverse" ],
+  "trigger": {
+    "designerName": "Manually trigger a flow",
+    "type": "Request",
+    "kind": "Button",
+    "inputs": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Source",
+            "type": "string",
+            "description": "Flow / plug-in / function name plus failed action",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_1": {
+            "title": "CorrelationId",
+            "type": "string",
+            "description": "Correlation id shared by all log rows of one business transaction",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_2": {
+            "title": "Severity",
+            "type": "string",
+            "description": "Info, Warning or Error",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_3": {
+            "title": "Message",
+            "type": "string",
+            "description": "Human-readable error message",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_4": {
+            "title": "Payload",
+            "type": "string",
+            "description": "Raw JSON of the failed actions (result() output) or request body",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          },
+          "text_5": {
+            "title": "RunUrl",
+            "type": "string",
+            "description": "Deep link to the calling run, built with workflow()",
+            "x-ms-dynamically-added": true,
+            "x-ms-content-hint": "TEXT"
+          }
+        },
+        "required": [ "text", "text_1", "text_2", "text_3" ]
+      }
+    }
+  },
+  "response": {
+    "designerName": "Respond to a PowerApp or flow",
+    "type": "Response",
+    "kind": "PowerApp",
+    "inputs": {
+      "statusCode": 200,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "logid": {
+            "title": "logId",
+            "type": "string",
+            "description": "cu_integrationlogid of the new row (empty if logging itself failed)",
+            "x-ms-content-hint": "TEXT",
+            "x-ms-dynamically-added": true
+          },
+          "logged": {
+            "title": "logged",
+            "type": "boolean",
+            "description": "true when the row was written",
+            "x-ms-content-hint": "BOOLEAN",
+            "x-ms-dynamically-added": true
+          }
+        },
+        "additionalProperties": {}
+      }
+    }
+  },
+  "columnMapping": {
+    "cu_name": "yyyy-MM-dd HH:mm:ss | Source",
+    "cu_source": "Source",
+    "cu_correlationid": "CorrelationId",
+    "cu_severity": "Info=415200000, Warning=415200001, Error=415200002",
+    "cu_message": "Message (truncated to 4,000 chars)",
+    "cu_payload": "RunUrl + Payload"
+  }
+}

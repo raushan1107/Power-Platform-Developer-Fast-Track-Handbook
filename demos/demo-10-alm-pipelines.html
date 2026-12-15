@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D10 · Solutions, Environment Variables &amp; Pipelines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D10</div>
+<span class="kicker">Demo D10 · supports Module 07</span>
+<h1>Solutions, Environment Variables &amp; Pipelines</h1>
+<p class="lead">By the end of Demo D9 AWOM was working, and working at scale. But all of it lives in <code>Contoso-AWOM-Dev</code>. Sam, our platform admin, has seen this movie before: someone exports a zip at midnight, imports it into Test by hand, and the approval emails start going to Elena's real mailbox from the test system. If you've lived through a Maximo or Nintex migration done by "export, import, fix what broke", you know the feeling. In this demo we take the ContosoAWOM solution from "works in Dev" to "deployed to Test, configured for Test, with an audit trail". Along the way, externalise configuration with environment variables and connection references, generate a deployment settings file, run a Power Platform pipeline, and read solution layers in the target. What we prove: one artefact, configured per environment, deployed by a maker who never touches Test.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Show the in-product ALM path end to end, and the configuration discipline that makes any ALM path work.</div>
+  <div><b>You will show</b>Publisher/prefix · env vars (incl. Secret → Key Vault) · connection references · managed vs unmanaged export · <code>pac solution create-settings</code> · pipeline host config · Dev→Test deployment with prompts · solution layers</div>
+  <div><b>Where you work</b>make.powerapps.com (Contoso-AWOM-Dev, Contoso-AWOM-Test) · Contoso-Pipelines-Host (Deployment Pipeline Configuration app) · VS Code terminal with PAC CLI</div>
+  <div><b>Ready-made assets</b><a href="../code/alm/pac-scripts.ps1">pac-scripts.ps1</a> · <a href="../code/alm/deploymentSettings.test.json">deploymentSettings.test.json</a> · <a href="../code/alm/deploymentSettings.prod.json">deploymentSettings.prod.json</a> · <a href="../code/alm/setup-spn.ps1">setup-spn.ps1</a> · <a href="../code/alm/README.md">README</a></div>
+  <div><b>Fallback</b>If the pipeline run stalls, show the prepared previous run in <span class="ui">Run history</span> and do the deployment with <code>pac solution import --settings-file</code> from the terminal instead.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 210" role="img" aria-label="Demo D10 route: 7 parts">
+    <rect x="10" y="20" width="102" height="170" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">The</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">solution</text><text x="24" y="116" font-size="12" font-weight="700" class="s-ink">and its</text><text x="24" y="132" font-size="12" font-weight="700" class="s-ink">publisher</text><path d="M113 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M122 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="126" y="20" width="102" height="170" rx="12" class="s-teal-soft"/><circle cx="150" cy="46" r="14" class="s-teal"/><text x="150" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="172" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="140" y="84" font-size="12" font-weight="700" class="s-ink">Environment</text><text x="140" y="100" font-size="12" font-weight="700" class="s-ink">variables,</text><text x="140" y="116" font-size="12" font-weight="700" class="s-ink">including a</text><text x="140" y="132" font-size="12" font-weight="700" class="s-ink">Key Vault</text><text x="140" y="148" font-size="12" font-weight="700" class="s-ink">secret</text><path d="M230 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M239 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="243" y="20" width="102" height="170" rx="12" class="s-blue-soft"/><circle cx="267" cy="46" r="14" class="s-blue"/><text x="267" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="289" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="257" y="84" font-size="12" font-weight="700" class="s-ink">Connection</text><text x="257" y="100" font-size="12" font-weight="700" class="s-ink">references</text><path d="M346 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M355 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="359" y="20" width="102" height="170" rx="12" class="s-amber-soft"/><circle cx="383" cy="46" r="14" class="s-amber"/><text x="383" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="405" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="373" y="84" font-size="12" font-weight="700" class="s-ink">Export,</text><text x="373" y="100" font-size="12" font-weight="700" class="s-ink">managed vs</text><text x="373" y="116" font-size="12" font-weight="700" class="s-ink">unmanaged,</text><text x="373" y="132" font-size="12" font-weight="700" class="s-ink">deployment</text><text x="373" y="148" font-size="12" font-weight="700" class="s-ink">settings</text><path d="M462 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M471 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="475" y="20" width="102" height="170" rx="12" class="s-brand-soft"/><circle cx="499" cy="46" r="14" class="s-brand"/><text x="499" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="521" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="489" y="84" font-size="12" font-weight="700" class="s-ink">The</text><text x="489" y="100" font-size="12" font-weight="700" class="s-ink">pipeline,</text><text x="489" y="116" font-size="12" font-weight="700" class="s-ink">from the</text><text x="489" y="132" font-size="12" font-weight="700" class="s-ink">admin&#x27;s</text><text x="489" y="148" font-size="12" font-weight="700" class="s-ink">side</text><path d="M578 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M587 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="591" y="20" width="102" height="170" rx="12" class="s-teal-soft"/><circle cx="615" cy="46" r="14" class="s-teal"/><text x="615" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">F</text><text x="637" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="605" y="84" font-size="12" font-weight="700" class="s-ink">Deploy Dev</text><text x="605" y="100" font-size="12" font-weight="700" class="s-ink">→ Test</text><path d="M695 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M704 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="708" y="20" width="102" height="170" rx="12" class="s-blue-soft"/><circle cx="732" cy="46" r="14" class="s-blue"/><text x="732" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">G</text><text x="754" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="722" y="84" font-size="12" font-weight="700" class="s-ink">Solution</text><text x="722" y="100" font-size="12" font-weight="700" class="s-ink">layers in</text><text x="722" y="116" font-size="12" font-weight="700" class="s-ink">the target</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D10.</b> 7 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D10.1</span>Before class</h2>
+<p>Most of this prep is one-off: once the host and environments exist, you reuse them for every delivery. This demo uses a single <code>ContosoAWOM</code> solution for brevity; say so when you start. Production would use the segmented <code>ContosoAWOM_Core</code>, <code>_Apps</code>, <code>_Automation</code> and <code>_Integration</code> solutions (Module 07, Figure 7.4).</p>
+<ol>
+  <li><b>Environments (one-off).</b> <code>Contoso-AWOM-Dev</code> (developer or sandbox), <code>Contoso-AWOM-Test</code> (sandbox) and <code>Contoso-Pipelines-Host</code> (production type, with Dataverse). Enable <b>Managed Environments</b> on Dev and Test: PPAC → <span class="ui">Environments</span> → environment → <span class="ui">Enable Managed Environments</span>.</li>
+  <li><b>Solution in Dev (already there from earlier demos).</b> <code>ContosoAWOM</code>, publisher <i>Contoso Utilities</i> (<code>contosoutilities</code>, prefix <code>cu</code>, choice value prefix 41,520), containing the AWOM tables, <i>AWOM Field Inspector</i>, <i>AWOM Back Office</i> and the flows <i>WO | Approval on Submit</i>, <i>CHILD | Request Approval</i>, <i>CHILD | Log Error</i>.</li>
+  <li><b>Remove any hard-coded values to replace live.</b> Make sure <i>CHILD | Request Approval</i> still has a hard-coded approver email (for example <code>elena@contoso-utilities.example</code>) in the <i>Start and wait for an approval</i> action. You will replace it with <code>cu_ApprovalsTeamEmail</code> live.</li>
+  <li><b>Key Vault (one-off).</b> Create <code>kv-contoso-awom-dev</code> (RBAC model) in <code>rg-contoso-awom-dev</code> and secret <code>AssetRiskApiKey</code> (any value, e.g. the Function key from Demo D6). Run:
+    <div class="code" data-title="PowerShell · Key Vault prerequisites"><pre><code>./setup-spn.ps1 -CredentialType None -ConfigureKeyVault -KeyVaultName kv-contoso-awom-dev -KeyVaultResourceGroup rg-contoso-awom-dev</code></pre></div>
+    This registers <code>Microsoft.PowerPlatform</code> on the subscription and grants the Dataverse service principal <i>Key Vault Secrets User</i>. Give your own account <i>Key Vault Secrets User</i> too. Repeat for <code>kv-contoso-awom-test</code>.</li>
+  <li><b>Connections in Test.</b> Signed in to Power Automate in <code>Contoso-AWOM-Test</code> as the service account (<code>svc-awom@…</code>), create connections: Microsoft Dataverse, Office 365 Outlook, Approvals, Microsoft Teams, Contoso Asset Risk API. These are what the pipeline will bind the connection references to.</li>
+  <li><b>Pipelines host (one-off).</b>
+    <ol>
+      <li>PPAC → <span class="ui">Environments</span> → <i>Contoso-Pipelines-Host</i> → <span class="ui">Resources</span> → <span class="ui">Dynamics 365 apps</span> → <span class="ui">Install app</span> → <b>Power Platform Pipelines</b>. Wait until installed.</li>
+      <li>Open the <b>Deployment Pipeline Configuration</b> app in the host → <span class="ui">Environments</span> → <span class="ui">+ New</span>: <i>AWOM Dev</i> (type <i>Development Environment</i>, Environment ID of Dev), <i>AWOM Test</i> (type <i>Target Environment</i>). Wait for validation status <i>Success</i>.</li>
+      <li><span class="ui">Pipelines</span> → <span class="ui">+ New</span> → <i>AWOM Release</i>. Link development environment <i>AWOM Dev</i>. Add stage <i>Deploy to Test</i> → target <i>AWOM Test</i>. (Optional: stage <i>Deploy to Prod</i> with <i>Pre-deployment step required</i>, previous stage <i>Deploy to Test</i>, just to show the setting.)</li>
+      <li><span class="ui">Security</span>: assign yourself <i>Deployment Pipeline Administrator</i>, and the maker persona <i>Deployment Pipeline User</i>.</li>
+    </ol></li>
+  <li><b>Baseline in Test.</b> Deploy <code>ContosoAWOM</code> 1.0.0.x to Test once through the pipeline, so today's deployment is an <b>upgrade</b>. Then, directly in Test, open the <i>Work Order</i> main form and change one label (for example "Estimated Cost" → "Est. Cost") and publish. This deliberately creates an <b>unmanaged active layer</b> for Part G.</li>
+  <li><b>PAC CLI.</b> In VS Code: <code>pac --version</code>; <code>pac auth create --name AWOM-Dev --environment https://contoso-awom-dev.crm.dynamics.com</code>. Copy <a href="../code/alm/pac-scripts.ps1">pac-scripts.ps1</a> to <code>&lt;repo&gt;/scripts</code>.</li>
+  <li><b>Tabs to pre-open:</b> Dev solution <i>ContosoAWOM</i>; Test solutions list; host <i>Deployment Pipeline Configuration</i> app; VS Code terminal; Azure portal Key Vault secret page.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D10.2</span>The demo, step by step</h2>
+
+<div class="demo-part"><span class="k">Part A</span>The solution and its publisher</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"For nine demos we've been building: tables, apps, flows, a plug-in, a connector, a PCF control, a Service Bus integration. Now we have to move all of it. Let's start with the box it travels in. Everything we deploy travels inside a solution, and everything in the solution carries the publisher's prefix. Get these two right on day one; you cannot change a prefix later."</p></div>
+<ol class="steps">
+  <li>make.powerapps.com → environment <i>Contoso-AWOM-Dev</i> → <span class="ui">Solutions</span>. Point at <i>ContosoAWOM</i>: <b>Managed?</b> = No, version, publisher <i>Contoso Utilities</i>.
+  Say: "Unmanaged in Dev. That's where we're allowed to change things. Nowhere else."</li>
+  <li>Open the solution → <span class="ui">Overview</span> and the <span class="ui">Objects</span> list. Point at prefixes: <code>cu_asset</code>, <code>cu_workorder</code>, flows, apps.</li>
+  <li>Briefly open <span class="ui">Publishers</span> (from the Solutions page command bar) → <i>Contoso Utilities</i>: prefix <code>cu</code>, choice value prefix 41520.</li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div><p>The publisher is your signature on every component. When something shows up in Prod with a <code>new_</code> prefix, you instantly know it was built outside the process. Think of it like the naming standard you'd enforce on Maximo custom objects or Oracle Fusion extensions: cheap to set up on day one, very expensive to fix in year two.</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Environment variables, including a Key Vault secret</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We know what's in the box. Now let's look at what must <i>not</i> be in it. Our approval flow has Elena's email typed into it. In Test that sends real approval requests to a real manager. Configuration does not belong in logic; it belongs in environment variables. Let me fix that live."</p></div>
+<ol class="steps">
+  <li>In the solution: <span class="ui">+ New</span> → <span class="ui">More</span> → <span class="ui">Environment variable</span>.
+    <ul>
+      <li>Display name <i>Approvals Team Email</i>, Name <code>cu_ApprovalsTeamEmail</code>, Data type <span class="ui">Text</span>, Default value: <i>empty</i>, Current value: <code>awom-approvals-dev@contoso-utilities.example</code>. <span class="ui">Save</span>.</li>
+    </ul></li>
+  <li>Repeat quickly for <code>cu_ApprovalThreshold</code> (Decimal number, <b>default value 5000</b>, no current value) and <code>cu_MaximoBaseUrl</code> (Text, no default, current value = Dev URL). If they already exist from earlier demos, just open them and explain default vs current.</li>
+  <li>Create the secret: <span class="ui">+ New</span> → <span class="ui">More</span> → <span class="ui">Environment variable</span> → Display name <i>Asset Risk API Key</i>, Name <code>cu_AssetRiskApiKey</code>, Data type <span class="ui">Secret</span>, Secret store <span class="ui">Azure Key Vault</span> → <span class="ui">New Azure Key Vault secret reference</span>: Subscription ID, Resource group <code>rg-contoso-awom-dev</code>, Key Vault name <code>kv-contoso-awom-dev</code>, Secret name <code>AssetRiskApiKey</code>. <span class="ui">Save</span>.
+    <div class="expect">The variable saves only if Dataverse can reach the secret. If it fails, the error names the missing permission (see troubleshooting).</div></li>
+  <li>Open flow <i>CHILD | Request Approval</i> → <span class="ui">Edit</span> → <i>Start and wait for an approval</i> → <b>Assigned to</b>: delete the hard-coded email, then from dynamic content → <i>Environment variables</i> → <b>Approvals Team Email</b>. <span class="ui">Save</span>.
+    <div class="expect">The field now shows the <i>Approvals Team Email</i> token; in code view it is <code>@parameters('Approvals Team Email (cu_ApprovalsTeamEmail)')</code>.</div></li>
+  <li>The crucial step: open <code>cu_ApprovalsTeamEmail</code> → under <span class="ui">Current value</span> → <span class="ui">…</span> → <span class="ui">Remove from this solution</span>. Repeat for <code>cu_MaximoBaseUrl</code>.
+    <div class="expect">The Dev value still works in Dev, but will not be exported. Test will have to supply its own.</div></li>
+</ol>
+<div class="shot"><b>Screenshot slot · Secret environment variable</b>Replace with your tenant screenshot: Solutions → ContosoAWOM → New environment variable → Data type Secret → Azure Key Vault reference panel filled</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>An environment variable splits a setting into two halves: the <i>definition</i> travels with the solution, the <i>value</i> belongs to the environment. Default value is the sensible fallback (5000 for the threshold is fine everywhere); current value is the local truth. And the secret never lives in Dataverse at all: Dataverse holds a pointer to Key Vault. If you have ever found a password in a Nintex workflow variable or a config table, you'll see why that matters.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"If I had left the current value in the solution, what would happen in Test?" (Test would import Dev's value and approvals would go to the Dev mailbox. In Prod, worse.)</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>Connection references</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We pulled the <i>settings</i> out of the flow. Same idea for <i>identities</i>. Right now the flows run with connections that belong to me. Flows should not hold a connection that belongs to me. They should hold a reference that each environment binds to its own service connection."</p></div>
+<ol class="steps">
+  <li>In the solution, filter <span class="ui">Objects</span> by <span class="ui">Connection references</span>. Show <code>cu_CR_Dataverse</code>, <code>cu_CR_Outlook</code>, <code>cu_CR_Approvals</code>, <code>cu_CR_Teams</code>, <code>cu_CR_AssetRiskApi</code>.</li>
+  <li>If a flow created its own auto-named reference (e.g. <i>Approvals cu_abc12</i>), open the flow → action → <span class="ui">…</span> → <span class="ui">Change connection reference</span> → pick <code>cu_CR_Approvals</code>. Then remove the auto-named one.</li>
+  <li>Open <code>cu_CR_Outlook</code> → show which flows use it (<span class="ui">Advanced</span> → <span class="ui">Show dependencies</span>).
+    <div class="expect">Several flows share one reference per connector. That is what you will bind once per environment.</div></li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div><p>A pattern I see again and again: a flow that stops working the day its author leaves the company, because every connection was theirs. Connection references fix that. The flow says "I need an Outlook connection"; each environment answers "use the service account's". Env vars and connection references together are the contract between the solution and the environment, which is loose coupling from Module 01 applied to deployment.</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>Export, managed vs unmanaged, deployment settings</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"The solution is now clean: no hard-coded settings, no personal connections. So what exactly will we ship? The pipeline will do this for us, but you should see what it does. We export twice: unmanaged for source control, managed for every downstream environment. Then we ask the CLI which settings this solution needs."</p></div>
+<ol class="steps">
+  <li>Solution → <span class="ui">Export solution</span> → <span class="ui">Publish</span> → <span class="ui">Next</span>. Show the version box (bump to <code>1.1.0.0</code>) and the <b>Managed</b> / <b>Unmanaged</b> choice. Cancel (the terminal is faster).</li>
+  <li>In VS Code terminal:
+    <div class="code" data-title="PowerShell · PAC CLI"><pre><code>pac auth select --name AWOM-Dev
+pac solution online-version --solution-name ContosoAWOM --solution-version 1.1.0.0
+pac solution export --name ContosoAWOM --path ./out/ContosoAWOM.zip --overwrite
+pac solution export --name ContosoAWOM --path ./out/ContosoAWOM_managed.zip --managed --overwrite
+pac solution create-settings --solution-zip ./out/ContosoAWOM_managed.zip --settings-file ./deployment/settings/deploymentSettings.template.json</code></pre></div></li>
+  <li>Open <code>deploymentSettings.template.json</code>.
+    <div class="expect">Two arrays: <code>EnvironmentVariables</code> (one entry per env var, <code>Value</code> empty) and <code>ConnectionReferences</code> (logical name and connector ID, <code>ConnectionId</code> empty).</div></li>
+  <li>Open the ready-made <a href="../code/alm/deploymentSettings.test.json">deploymentSettings.test.json</a> side by side:
+    <div class="code" data-title="code/alm/deploymentSettings.test.json (excerpt)"><pre><code>{ "SchemaName": "cu_ApprovalsTeamEmail", "Value": "awom-approvals-test@contoso-utilities.example" },
+{ "SchemaName": "cu_AssetRiskApiKey",
+  "Value": "/subscriptions/…/resourceGroups/rg-contoso-awom-test/providers/Microsoft.KeyVault/vaults/kv-contoso-awom-test/secrets/AssetRiskApiKey" }
+…
+{ "LogicalName": "cu_CR_Outlook", "ConnectionId": "b4e6d2c3f5a74e8b0d9e1f2a3b4c5d6e",
+  "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365" }</code></pre></div>
+    Point out: the secret is a Key Vault <i>reference</i>; connection IDs come from the Test connections created in prep (<code>pac connection list</code> against Test).</li>
+  <li>Optional: unzip both zips into a temp folder and show that the managed one has <code>&lt;Managed&gt;1&lt;/Managed&gt;</code> in <code>solution.xml</code>.</li>
+</ol>
+<dl class="read-like">
+  <dt>pac solution online-version</dt><dd>Sets the version on the solution in Dev before export, so the artefact is traceable.</dd>
+  <dt>--managed</dt><dd>Exports the managed package for downstream environments. Without it you get unmanaged, for source control only.</dd>
+  <dt>pac solution create-settings</dt><dd>Reads the solution and writes a skeleton settings file listing every env var and connection reference it needs.</dd>
+</dl>
+<div class="callout trainer"><div class="label">Explain why</div><p>Build once, configure per environment. The managed zip is the same bytes for Test and Prod; only the settings file changes. The settings file is the checklist Sam would otherwise keep in his head: every env var and every connection reference the solution needs, generated from the solution itself so nothing gets forgotten.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"Which of these two zips would you put in Git, and which would you put in front of Prod?"</p></div>
+
+<div class="demo-part"><span class="k">Part E</span>The pipeline, from the admin's side</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"We've seen the raw materials: a managed zip and a settings file. Now let's hand the job to something that does it the same way every time. I'm Sam for a moment. Pipelines live in a host environment. The admin configures which development environments can deploy, to which targets, in which order, and with which gates. Makers only see a Deploy button."</p></div>
+<ol class="steps">
+  <li>Switch to the host → <b>Deployment Pipeline Configuration</b> app → <span class="ui">Environments</span>: show <i>AWOM Dev</i> (Development) and <i>AWOM Test</i> (Target) with validation status.</li>
+  <li><span class="ui">Pipelines</span> → <i>AWOM Release</i>: linked development environments, stages. Open the Prod stage (if configured) and show <b>Pre-deployment step required</b> and <b>Is delegated deployment</b> (service principal client ID).
+    <div class="expect">The stage form shows <i>Previous Deployment Stage</i> = Deploy to Test, enforcing the order.</div></li>
+  <li>Mention extension events (<code>OnApprovalStarted</code>, <code>OnPreDeploymentStarted</code>, <code>OnDeploymentCompleted</code>) and that a cloud flow in the host can implement Elena's approval.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · Pipeline configuration</b>Replace with your tenant screenshot: Contoso-Pipelines-Host → Deployment Pipeline Configuration → Pipelines → AWOM Release → Deployment Stages grid</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>This is governed self-service. The admin decides the route and the gates once; makers follow it without needing any rights in Test or Prod. If you've run change advisory boards, the pre-deployment step is where that approval lives, and the run history becomes your audit trail without anyone filling in a spreadsheet.</p></div>
+
+<div class="demo-part"><span class="k">Part F</span>Deploy Dev → Test</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"Sam has built the road. Now I switch hats. I am Marcus, a maker. I never open Test. I just deploy my solution through the pipeline, and the pipeline asks me for exactly the settings we prepared in Parts B and C."</p></div>
+<ol class="steps">
+  <li>Dev → <span class="ui">Solutions</span> → <i>ContosoAWOM</i> → left rail <span class="ui">Pipelines</span> (rocket icon). Pipeline <i>AWOM Release</i> is selected.</li>
+  <li>On <i>Deploy to Test</i> click <span class="ui">Deploy here</span>. Choose <span class="ui">Now</span> → <span class="ui">Next</span>.
+    <div class="expect">Validation runs (dependency check). The panel lists <b>Connections</b> for each connection reference and <b>Environment variables</b> that have no value in Test.</div></li>
+  <li>Bind each connection reference to the service account's connection in Test. Enter env var values: <code>cu_ApprovalsTeamEmail</code> = <code>awom-approvals-test@contoso-utilities.example</code>, <code>cu_MaximoBaseUrl</code> = Test URL, <code>cu_AssetRiskApiKey</code> = reference to <code>kv-contoso-awom-test</code>. Leave <code>cu_ApprovalThreshold</code> on its default.</li>
+  <li>Deployment notes: click to generate with Copilot (if available) or type "Adds env vars and connection refs; approver from config". <span class="ui">Deploy</span>.
+    <div class="expect">Run status moves through <i>Validating</i>, <i>Deploying</i> to <i>Succeeded</i> (typically 2–6 minutes). Run history records who, what version, when and the notes.</div></li>
+  <li>While it runs, open <span class="ui">Run history</span> and the previous baseline run.</li>
+  <li>When done: switch to Test → <span class="ui">Solutions</span>.
+    <div class="expect"><i>ContosoAWOM</i> 1.1.0.0, <b>Managed</b> = Yes. Flows are on. In <span class="ui">Default solution</span> → <span class="ui">Environment variables</span>, <code>cu_ApprovalsTeamEmail</code> has the Test value.</div></li>
+</ol>
+<div class="shot"><b>Screenshot slot · Deploy here panel with prompts</b>Replace with your tenant screenshot: Solutions → ContosoAWOM → Pipelines → Deploy to Test → Deploy here → Connections and Environment variables step</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Look at what the pipeline asked for: the environment variables we removed from the solution and the connection references we cleaned up. The discipline in Parts B and C is what made this deployment a form with five fields instead of a weekend of fixes. The pipeline didn't make us disciplined; it rewarded us for being disciplined.</p></div>
+
+<div class="demo-part"><span class="k">Part G</span>Solution layers in the target</div>
+<div class="callout say"><div class="label">Set the scene</div><p>"The deployment succeeded. Job done? Not quite. Someone "just fixed a label" in Test before class. Watch what that does to our shiny managed deployment."</p></div>
+<ol class="steps">
+  <li>Open <i>AWOM Back Office</i> in Test → a work order. The label still says "Est. Cost", even though the deployed version says "Estimated Cost".</li>
+  <li>Test → <span class="ui">Solutions</span> → <i>ContosoAWOM</i> → <i>Work Order</i> table → <span class="ui">Forms</span> → main form → <span class="ui">…</span> → <span class="ui">Advanced</span> → <span class="ui">See solution layers</span>.
+    <div class="expect">Top layer <i>Active</i> (unmanaged), below it <i>ContosoAWOM</i> 1.1.0.0 (managed), then <i>System</i>. The changed property is listed on the active layer.</div></li>
+  <li><span class="ui">Remove active customizations</span> → confirm. Refresh the form.
+    <div class="expect">The label shows "Estimated Cost": the managed layer is effective again.</div></li>
+</ol>
+<div class="shot"><b>Screenshot slot · Solution layers</b>Replace with your tenant screenshot: Test → Work Order main form → See solution layers, showing Active, ContosoAWOM (managed) and System layers</div>
+<div class="callout trainer"><div class="label">Explain why</div><p>Layers stack, and the top one wins. An unmanaged change made directly in Test sits above every managed deployment and silently overrides it, release after release. That's why Test and Prod must be locked down, and why "See solution layers" belongs in every support engineer's toolkit when someone says "but I deployed the fix".</p></div>
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a "quick fix" made directly in a test or production system that later masked a proper release.]</p></div>
+<div class="callout plain"><div class="label">Ask the room</div><p>"Who in your organisation has rights to make that kind of quick fix in Test or Prod today?"</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D10.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>Secret env var will not save ("unable to access the Key Vault")</td><td><code>Microsoft.PowerPlatform</code> provider not registered, or Dataverse SP / your account lacks <i>Key Vault Secrets User</i></td><td>Run <code>setup-spn.ps1 -ConfigureKeyVault</code>; assign the role to yourself; wait a few minutes for RBAC to propagate</td></tr>
+<tr><td>Pipelines icon missing in the solution</td><td>Dev environment not registered in the host, or you lack <i>Deployment Pipeline User</i></td><td>Register Dev in the host; assign the role; refresh</td></tr>
+<tr><td>Validation fails: "target is not a Managed Environment"</td><td>Test not enabled as Managed Environment</td><td>PPAC → Test → Enable Managed Environments</td></tr>
+<tr><td>Validation fails: missing dependencies</td><td>Solution references components not in Test (e.g. the custom connector or PCF)</td><td>Add missing components to the solution, or deploy the lower solution first</td></tr>
+<tr><td>Deployment succeeded but flows are off</td><td>A connection reference was not bound, or the connection is broken</td><td>Test → Solutions → connection reference → set connection; turn flows on</td></tr>
+<tr><td>Test uses Dev's email</td><td>Current value still in the solution</td><td>Dev: env var → Current value → Remove from this solution; redeploy. In Test, update the value</td></tr>
+<tr><td>Run stuck in "Deploying" more than 15 minutes</td><td>Large import or service delay</td><td>Fallback: <code>pac solution import --path ./out/ContosoAWOM_managed.zip --settings-file ./deployment/settings/deploymentSettings.test.json --async</code></td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D10.4</span>Debrief: connect back to the concepts</h2>
+<p>Let's replay it. We started with a solution that worked in Dev and had Elena's email baked into a flow. We moved settings into environment variables and a Key Vault secret, swapped personal connections for references, saw exactly what gets exported, and let Marcus deploy through Sam's pipeline without ever opening Test. Then a single "quick fix" reminded us why managed environments need to stay managed.</p>
+<ul>
+  <li><b>Loose coupling</b> (Module 01): env vars and connection references are the contracts between the solution and each environment.</li>
+  <li><b>Build once, configure per environment</b> (Module 07.1, 07.5): the artefact is identical; only settings differ.</li>
+  <li><b>Managed downstream</b> (Module 07.2): Test received a managed layer; the active-layer surprise is why Test and Prod must be locked down.</li>
+  <li><b>Governed self-service</b> (Module 08): makers deploy without rights in the target; admins own the pipeline, gates and history.</li>
+</ul>
+<p><b>Discussion questions for the learner</b></p>
+<ol>
+  <li>Maximo has DEV, UAT and PROD instances with different URLs, credentials and integration users. Map each of those to env vars, Key Vault secrets and connection references. What would you never put in a deployment settings file?</li>
+  <li>Your app-support team currently hotfixes production directly. What process and permissions would you put in place so a P1 fix still reaches Prod within an hour, through the pipeline?</li>
+</ol>
+<p>Pipelines are perfect for makers. But Dev has TypeScript, C# and a plug-in assembly in this solution, and he wants every change in Git with a pull request in front of it. In Demo D11 we take the same deployment and drive it from source control with GitHub Actions.</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D10.5</span>Clean-up</h2>
+<ul>
+  <li>Keep Test at 1.1.0.0 for Demo D11 (GitHub Actions will upgrade it again).</li>
+  <li>Re-create the "Est. Cost" active layer in Test only if you will repeat Part G for another class.</li>
+  <li>Delete <code>./out</code> and the template settings file from your local folder if they are not in a repo.</li>
+</ul>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

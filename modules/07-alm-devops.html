@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · ALM and DevOps for Power Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 07</div>
+<span class="kicker">Module 07 · ALM and DevOps</span>
+<h1>ALM and DevOps for Power Platform</h1>
+<p class="lead">Application lifecycle management is how a change travels from a maker's idea to production safely, repeatably and with a record of who did what. I like to think of it as the road every change drives on. On Power Platform that road is built from solutions, configured by environment variables and connection references, and automated by pipelines, Azure DevOps or GitHub Actions. In this module I'll help you build it for AWOM, one lane at a time.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demos: <a href="../demos/demo-10-alm-pipelines.html">D10 · Solutions, env vars &amp; pipelines</a> · <a href="../demos/demo-11-github-actions.html">D11 · Source control &amp; GitHub Actions</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+  <span class="pill">Assets: <a href="../code/alm/README.md">code/alm</a> · <a href="../code/github/README.md">code/github</a> · <a href="../code/azure-devops/README.md">code/azure-devops</a></span>
+</div>
+
+<div class="callout imagine"><div class="label">The story so far · a Thursday evening release</div>
+<p>Dev has finished the performance fixes from Module 06: delegable galleries, a leaner List rows, a retry handler for the Maximo sync. It is Thursday evening and the change needs to reach Test so Marcus can check it on Friday. Dev exports the solution from <code>Contoso-AWOM-Dev</code>, imports it into Test, and goes home.</p>
+<p>Friday morning, Marcus raises a test work order. The approval email goes to Dev's personal inbox, because the address was typed into the flow. The Maximo push succeeds, but against the <em>Dev</em> Maximo URL. And the form change Dev made does not show at all; someone had "just fixed a label" directly in Test two weeks ago. Elena asks the obvious question: "If this is what Test looks like, what is going to happen in Prod?" And Sam asks the one the auditors will ask later: "Which version is actually running, and who approved it?"</p>
+<p>This is exactly the kind of problem this module is about. None of it is a bug in the code. It is a missing road.</p></div>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>Without ALM, Power Platform turns into the thing your app-support team dreads: production edited live, nobody sure which version is running, flows that call the Dev Maximo URL, and a "deployment" that is a zip file emailed between people. If you have ever moved a Nintex workflow between farms by hand, or untangled an Oracle Fusion configuration that nobody could trace back to a change request, you know how that ends. With ALM, every change is a versioned, reviewed, tested solution deployed by an automated identity, and you can answer the auditor's question "what changed on 3 March and who approved it?" straight away.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Design a solution strategy: publisher and prefix, managed vs unmanaged, segmentation, dependencies, versioning, and the right import mode (upgrade, update, patch, stage for upgrade).</li>
+    <li>Explain solution layering and the active layer, and fix "my change is not showing in Test".</li>
+    <li>Externalise configuration with environment variables (including Key Vault secrets) and connection references, and drive them per environment with a deployment settings file.</li>
+    <li>Configure Power Platform pipelines with a custom host, stages, pre-deployment approvals and delegated deployments.</li>
+    <li>Build pro-code CI/CD with Power Platform Build Tools for Azure DevOps or GitHub Actions for Power Platform: export, unpack, source control, pack, check, import, with a service principal.</li>
+    <li>Choose the right ALM approach for a team and recognise the common ALM anti-patterns.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">07.1</span>ALM on Power Platform in one picture</h2>
+<p>Let me give you the whole picture first, and then we will walk it piece by piece. ALM on Power Platform rests on three ideas. <b>Environments</b> are isolated containers (Module 02). <b>Solutions</b> are the unit of transport between them. <b>Source control</b> is the single source of truth for what the solution should contain. Everything else (pipelines, Build Tools, GitHub Actions) automates the movement.</p>
+<p>Look at Thursday evening through that lens: Dev had environments and a solution, but no source control, no automation and no per-environment configuration. That is why one ordinary release produced three separate surprises.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 380" role="img" aria-label="ALM lifecycle dev to test to prod">
+    <defs><marker id="a7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <!-- envs -->
+      <rect x="20" y="40" width="200" height="130" rx="12" class="s-brand-soft"/>
+      <text x="120" y="68" text-anchor="middle" class="s-brand" font-weight="800">Contoso-AWOM-Dev</text>
+      <text x="120" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">UNMANAGED solution</text>
+      <text x="120" y="108" text-anchor="middle" class="s-ink2" font-size="11.5">makers &amp; developers build</text>
+      <text x="120" y="126" text-anchor="middle" class="s-ink2" font-size="11.5">env var values = Dev</text>
+      <text x="120" y="152" text-anchor="middle" class="s-brand" font-size="11.5" font-weight="700">ContosoAWOM 1.4.0.0</text>
+
+      <rect x="310" y="40" width="200" height="130" rx="12" class="s-teal-soft"/>
+      <text x="410" y="68" text-anchor="middle" class="s-teal" font-weight="800">Contoso-AWOM-Test</text>
+      <text x="410" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">MANAGED solution</text>
+      <text x="410" y="108" text-anchor="middle" class="s-ink2" font-size="11.5">functional &amp; UAT tests</text>
+      <text x="410" y="126" text-anchor="middle" class="s-ink2" font-size="11.5">env var values = Test</text>
+      <text x="410" y="152" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">ContosoAWOM 1.4.0.27</text>
+
+      <rect x="600" y="40" width="200" height="130" rx="12" class="s-brand"/>
+      <text x="700" y="68" text-anchor="middle" fill="#fff" font-weight="800">Contoso-AWOM-Prod</text>
+      <text x="700" y="90" text-anchor="middle" fill="#fff" font-size="11.5">MANAGED · Managed Environment</text>
+      <text x="700" y="108" text-anchor="middle" fill="#fff" font-size="11.5">no direct customisation</text>
+      <text x="700" y="126" text-anchor="middle" fill="#fff" font-size="11.5">env var values = Prod</text>
+      <text x="700" y="152" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">ContosoAWOM 1.4.0.27</text>
+
+      <path d="M222 105 L306 105" class="s-ink-st" stroke-width="2.2" marker-end="url(#a7a)"/>
+      <text x="264" y="96" text-anchor="middle" class="s-ink2" font-size="11">deploy</text>
+      <path d="M512 105 L596 105" class="s-ink-st" stroke-width="2.2" marker-end="url(#a7a)"/>
+      <text x="554" y="96" text-anchor="middle" class="s-ink2" font-size="11">approve</text>
+
+      <!-- source control -->
+      <rect x="20" y="230" width="780" height="70" rx="12" class="s-soft s-line" stroke-width="1"/>
+      <text x="40" y="258" class="s-ink" font-weight="800">Source control (Git) · single source of truth</text>
+      <text x="40" y="280" class="s-ink2" font-size="11.5">unpacked solution files · plug-in &amp; PCF code · deployment settings per environment · pipeline YAML · ADRs</text>
+      <path d="M120 172 L120 226" class="s-brand-st" stroke-width="2" marker-end="url(#a7a)"/>
+      <text x="130" y="204" class="s-brand" font-size="11">export + unpack + commit</text>
+      <path d="M410 226 L410 174" class="s-teal-st" stroke-width="2" marker-end="url(#a7a)"/>
+      <text x="420" y="204" class="s-teal" font-size="11">pack managed + import</text>
+      <path d="M700 226 L700 174" class="s-teal-st" stroke-width="2" marker-end="url(#a7a)"/>
+      <text x="710" y="204" class="s-teal" font-size="11">same artefact</text>
+
+      <rect x="20" y="320" width="780" height="46" rx="10" class="s-amber-soft"/>
+      <text x="410" y="348" text-anchor="middle" class="s-amber" font-weight="700">Automation: Power Platform pipelines · Azure DevOps Build Tools · GitHub Actions · PAC CLI</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.1 · The Power Platform ALM loop.</b> Build in an unmanaged development environment, capture the solution in source control, build a managed artefact once, and promote that same artefact through Test to Production. Only configuration (env var values, connections) differs per environment.</figcaption>
+</figure>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>If you know .NET: the Dev environment is your working copy, an unmanaged solution is like source code, a managed solution is like a signed, compiled package, and the deployment settings file is your <code>appsettings.Production.json</code>. If you know Maximo: think of migration manager packages, except here the package is versioned, layered, and can be uninstalled cleanly. If you know Nintex: this replaces "export workflow, import on the other farm, rebind connections by hand".</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">07.2</span>Solutions: the unit of deployment</h2>
+<p>Everything starts with the container. If the container is wrong, no pipeline will save you, so let's get it right from the first click.</p>
+
+<h3>Publisher and prefix</h3>
+<p>Here is a decision you make once and live with forever. Every solution has a <b>publisher</b>. The publisher's <b>prefix</b> becomes the start of every schema name you create (<code>cu_workorder</code>, <code>cu_ApprovalThreshold</code>) and its <b>choice value prefix</b> becomes the start of every option value (41,520 → <code>415200000</code>, <code>415200001</code>…). Contoso uses one publisher, <i>Contoso Utilities</i> (<code>contosoutilities</code>, prefix <code>cu</code>, choice value prefix 41,520), for all AWOM solutions.</p>
+<ul>
+  <li><b>Never use the Default publisher</b> (<code>new_</code>/<code>cr123_</code>) or the Default solution for real work. You cannot change a component's prefix later.</li>
+  <li><b>One publisher per organisation or product line</b>, not per solution or per developer. Components are "owned" by their publisher; a managed component can only be updated by a solution from the same publisher.</li>
+  <li>Create it once in Dev: make.powerapps.com → <span class="ui">Solutions</span> → <span class="ui">New solution</span> → <span class="ui">Publisher</span> → <span class="ui">+ New publisher</span>.</li>
+</ul>
+
+<h3>Managed vs unmanaged</h3>
+<p>Next comes the single most important distinction in Power Platform ALM. If you come from .NET, the analogy below will make it click instantly; if you come from Maximo, think of the difference between editing an object structure in your dev system and receiving a sealed vendor fix pack.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p>An <b>unmanaged</b> solution is an open container of customisations: components can be edited, and deleting the solution leaves the components behind. A <b>managed</b> solution is a sealed, versioned package: components cannot be edited directly (unless managed properties allow it), and uninstalling it removes its components and their data.</p></div>
+
+<div class="table-wrap"><table>
+<tr><th>Question</th><th>Unmanaged</th><th>Managed</th></tr>
+<tr><td>Where is it used?</td><td>Development environments only</td><td>Every downstream environment (Test, UAT, Prod)</td></tr>
+<tr><td>Can components be edited in place?</td><td>Yes</td><td>No (only via a new version, or where managed properties allow customisation)</td></tr>
+<tr><td>What happens on delete?</td><td>Container removed; components stay</td><td>Components and their data removed</td></tr>
+<tr><td>Upgrades remove deleted components?</td><td>No (unmanaged import is additive)</td><td>Yes, with Upgrade</td></tr>
+<tr><td>Layering</td><td>Lands in the single unmanaged (active) layer</td><td>Gets its own layer, ordered by installation</td></tr>
+<tr><td>Source control</td><td>Export unmanaged (and managed) for unpacking</td><td>Build artefact produced from source</td></tr>
+<tr><td>Typical mistake</td><td>Importing unmanaged into Prod "because it's quicker"</td><td>Trying to fix a bug directly in Test</td></tr>
+</table></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>"Deploy to production and ensure components cannot be modified" → managed solution. "Remove components that were deleted in development" → managed solution imported as <b>upgrade</b>. "Developers need to modify components" → unmanaged, in development only. Microsoft's guidance is unambiguous: <b>managed everywhere except development</b>.</p></div>
+
+<h3>Solution layering and the active layer</h3>
+<p>Now we can explain the form change that never showed up in Test. Dataverse does not overwrite a component when you import a solution. It stacks <b>layers</b>, a bit like transparent sheets on an overhead projector, and the behaviour users see is computed from the whole stack. Whatever is on the top sheet wins.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Solution layers and active layer">
+    <defs><marker id="a7b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <text x="20" y="26" class="s-ink3" font-weight="700" letter-spacing="1.5">LAYERS OF THE "WORK ORDER MAIN FORM" IN CONTOSO-AWOM-PROD</text>
+      <rect x="20" y="40" width="470" height="54" rx="10" class="s-red-soft"/>
+      <text x="40" y="64" class="s-red" font-weight="800">Unmanaged (Active) layer</text>
+      <text x="40" y="82" class="s-ink2" font-size="11.5">someone edited the form directly in Prod on 12 Nov</text>
+      <rect x="20" y="102" width="470" height="54" rx="10" class="s-brand-soft"/>
+      <text x="40" y="126" class="s-brand" font-weight="800">ContosoAWOM_Apps 1.4.0.27 (managed)</text>
+      <text x="40" y="144" class="s-ink2" font-size="11.5">adds Approval tab, HealthGauge control</text>
+      <rect x="20" y="164" width="470" height="54" rx="10" class="s-brand-soft"/>
+      <text x="40" y="188" class="s-brand" font-weight="800">ContosoAWOM_Core 1.4.0.20 (managed)</text>
+      <text x="40" y="206" class="s-ink2" font-size="11.5">creates table and the base form</text>
+      <rect x="20" y="226" width="470" height="54" rx="10" class="s-sunk"/>
+      <text x="40" y="250" class="s-ink" font-weight="800">System layer</text>
+      <text x="40" y="268" class="s-ink2" font-size="11.5">platform defaults</text>
+
+      <path d="M500 60 L560 60" class="s-ink-st" stroke-width="2" marker-end="url(#a7b)"/>
+      <rect x="565" y="40" width="235" height="240" rx="12" class="s-soft s-line" stroke-width="1"/>
+      <text x="580" y="66" class="s-ink" font-weight="800">Runtime behaviour</text>
+      <text x="580" y="92" class="s-ink2" font-size="11.5">Most components: the TOP layer</text>
+      <text x="580" y="110" class="s-ink2" font-size="11.5">wins entirely ("top wins").</text>
+      <text x="580" y="138" class="s-ink2" font-size="11.5">Forms, site maps, ribbons, app</text>
+      <text x="580" y="156" class="s-ink2" font-size="11.5">modules: layers are MERGED.</text>
+      <text x="580" y="184" class="s-red" font-size="11.5" font-weight="700">The unmanaged layer hides</text>
+      <text x="580" y="202" class="s-red" font-size="11.5" font-weight="700">later managed updates.</text>
+      <text x="580" y="230" class="s-ink2" font-size="11.5">Fix: See solution layers →</text>
+      <text x="580" y="248" class="s-ink2" font-size="11.5">Remove active customizations.</text>
+
+      <rect x="20" y="296" width="780" height="50" rx="10" class="s-amber-soft"/>
+      <text x="410" y="318" text-anchor="middle" class="s-amber" font-weight="700">Rule: block unmanaged changes in Test and Prod (security roles + Managed Environment settings);</text>
+      <text x="410" y="336" text-anchor="middle" class="s-amber" font-weight="700">every change comes through a managed solution from Dev.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.2 · Solution layering.</b> Managed layers stack in installation order above the system layer; the single unmanaged layer always sits on top. A hotfix made directly in Production becomes an active-layer customisation that silently overrides every future managed deployment of that component.</figcaption>
+</figure>
+<p>To inspect: open the component in the solution explorer (for example the <i>Work Order</i> main form) → <span class="ui">…</span> → <span class="ui">Advanced</span> → <span class="ui">See solution layers</span>. The pane lists each layer with solution, publisher, version and the changed properties. <span class="ui">Remove active customizations</span> deletes the unmanaged layer for that component, so the managed layer below becomes effective again.</p>
+
+<div class="callout trap"><div class="label">Common trap · "My change is not showing in Test"</div>
+<p>This is Dev's Friday morning. The deployment succeeded, the version number is right, but the form still looks old. Nine times out of ten there is an unmanaged active layer on that component in Test (someone "just fixed a label"). Check solution layers, remove the active customisation, and lock the environment down so it cannot happen again.</p></div>
+
+<h3>Upgrade, update, patch and the holding solution</h3>
+<p>Once the solution is managed, the next question is <em>how</em> a new version lands on top of the old one. The import mode decides whether things you deleted in Dev also disappear downstream. Here are the four options and when I use each:</p>
+<div class="table-wrap"><table>
+<tr><th>Import mode</th><th>What happens</th><th>Removes deleted components?</th><th>When to use</th></tr>
+<tr><td><b>Upgrade</b> (default for a higher version of a managed solution)</td><td>Imports the new version and, in one step, deletes components that are no longer in it; rolls up any patches</td><td>Yes</td><td>Normal releases</td></tr>
+<tr><td><b>Stage for upgrade</b></td><td>Imports the new version as a <b>holding solution</b> named <code>ContosoAWOM_Upgrade</code> next to the old one. Nothing is deleted until you choose <span class="ui">Apply upgrade</span></td><td>Yes, when applied</td><td>You need to migrate data from a column/table that the new version removes, between import and deletion</td></tr>
+<tr><td><b>Update</b></td><td>Replaces the solution's components with the new version's, but leaves removed components in place</td><td>No</td><td>Faster import when nothing was deleted; avoid as default because orphaned components accumulate</td></tr>
+<tr><td><b>Patch</b></td><td>A separate solution (<code>ContosoAWOM_Patch_…</code>) containing only selected changed components; same major.minor, higher build/revision</td><td>No (cannot delete)</td><td>Rarely now. Microsoft's guidance favours shipping a full upgrade; patches complicate source control and must be rolled up with <span class="ui">Clone solution</span></td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 220" role="img" aria-label="Stage for upgrade holding solution">
+    <defs><marker id="a7c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="20" y="30" width="170" height="80" rx="10" class="s-brand-soft"/>
+      <text x="105" y="60" text-anchor="middle" class="s-brand" font-weight="800">ContosoAWOM</text>
+      <text x="105" y="80" text-anchor="middle" class="s-ink2">1.3.0.12 (installed)</text>
+      <text x="105" y="98" text-anchor="middle" class="s-ink2" font-size="11">has cu_oldcostcode</text>
+
+      <path d="M192 70 L240 70" class="s-ink-st" stroke-width="2" marker-end="url(#a7c)"/>
+      <text x="216" y="60" text-anchor="middle" class="s-ink3" font-size="10.5">1 stage</text>
+
+      <rect x="244" y="10" width="170" height="60" rx="10" class="s-brand-soft"/>
+      <text x="329" y="36" text-anchor="middle" class="s-brand" font-weight="700">ContosoAWOM</text>
+      <text x="329" y="54" text-anchor="middle" class="s-ink2" font-size="11">1.3.0.12</text>
+      <rect x="244" y="78" width="170" height="60" rx="10" class="s-amber-soft"/>
+      <text x="329" y="104" text-anchor="middle" class="s-amber" font-weight="700">ContosoAWOM_Upgrade</text>
+      <text x="329" y="122" text-anchor="middle" class="s-ink2" font-size="11">1.4.0.0 (holding)</text>
+
+      <path d="M416 74 L466 74" class="s-ink-st" stroke-width="2" marker-end="url(#a7c)"/>
+      <text x="441" y="64" text-anchor="middle" class="s-ink3" font-size="10.5">2 migrate</text>
+      <rect x="470" y="30" width="160" height="80" rx="10" class="s-sunk"/>
+      <text x="550" y="58" text-anchor="middle" class="s-ink" font-weight="700">Data migration</text>
+      <text x="550" y="78" text-anchor="middle" class="s-ink2" font-size="11">copy old column →</text>
+      <text x="550" y="94" text-anchor="middle" class="s-ink2" font-size="11">new column (script/flow)</text>
+
+      <path d="M632 70 L680 70" class="s-ink-st" stroke-width="2" marker-end="url(#a7c)"/>
+      <text x="656" y="60" text-anchor="middle" class="s-ink3" font-size="10.5">3 apply</text>
+      <rect x="684" y="30" width="116" height="80" rx="10" class="s-teal-soft"/>
+      <text x="742" y="60" text-anchor="middle" class="s-teal" font-weight="800">ContosoAWOM</text>
+      <text x="742" y="80" text-anchor="middle" class="s-ink2">1.4.0.0</text>
+      <text x="742" y="98" text-anchor="middle" class="s-ink2" font-size="11">old column gone</text>
+
+      <rect x="20" y="160" width="780" height="46" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="410" y="188" text-anchor="middle" class="s-ink2">A plain Upgrade does steps 1 and 3 in one go. Stage for upgrade gives you a window for step 2.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.3 · Stage for upgrade.</b> The holding solution lets old and new versions co-exist so you can move data before the components the new version no longer contains are deleted. With PAC CLI: <code>pac solution import --stage-and-upgrade</code> (upgrade in one go) or <code>--import-as-holding</code> followed by <code>pac solution upgrade</code>.</figcaption>
+</figure>
+
+<h3>Segmentation and dependencies</h3>
+<p>One huge solution is simple until the team grows. Then the maker tweaking a canvas screen and Dev rebuilding the plug-in assembly are forced to ship together, every time. A pattern I see again and again is the opposite extreme too: one solution per developer, and nobody can work out the import order. Contoso sits in the middle and segments AWOM by concern and rate of change, which is modularity (Module 01) applied to deployment:</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Segmented solutions and dependencies">
+    <defs><marker id="a7d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="290" y="210" width="240" height="76" rx="12" class="s-brand"/>
+      <text x="410" y="236" text-anchor="middle" fill="#fff" font-weight="800" font-size="13">ContosoAWOM_Core</text>
+      <text x="410" y="256" text-anchor="middle" fill="#fff" font-size="11">tables · choices · security roles</text>
+      <text x="410" y="272" text-anchor="middle" fill="#fff" font-size="11">env var definitions · slow change</text>
+
+      <rect x="20" y="30" width="240" height="90" rx="12" class="s-brand-soft"/>
+      <text x="140" y="56" text-anchor="middle" class="s-brand" font-weight="800" font-size="13">ContosoAWOM_Apps</text>
+      <text x="140" y="78" text-anchor="middle" class="s-ink2" font-size="11">Field Inspector · Back Office</text>
+      <text x="140" y="94" text-anchor="middle" class="s-ink2" font-size="11">AWOM UI Kit · HealthGauge PCF</text>
+      <text x="140" y="110" text-anchor="middle" class="s-ink3" font-size="10.5">fast change</text>
+
+      <rect x="290" y="30" width="240" height="90" rx="12" class="s-teal-soft"/>
+      <text x="410" y="56" text-anchor="middle" class="s-teal" font-weight="800" font-size="13">ContosoAWOM_Automation</text>
+      <text x="410" y="78" text-anchor="middle" class="s-ink2" font-size="11">WO | Approval on Submit · child flows</text>
+      <text x="410" y="94" text-anchor="middle" class="s-ink2" font-size="11">connection references</text>
+      <text x="410" y="110" text-anchor="middle" class="s-ink3" font-size="10.5">medium change</text>
+
+      <rect x="560" y="30" width="240" height="90" rx="12" class="s-blue-soft"/>
+      <text x="680" y="56" text-anchor="middle" class="s-blue" font-weight="800" font-size="13">ContosoAWOM_Integration</text>
+      <text x="680" y="78" text-anchor="middle" class="s-ink2" font-size="11">Asset Risk API connector · plug-ins</text>
+      <text x="680" y="94" text-anchor="middle" class="s-ink2" font-size="11">service endpoint</text>
+      <text x="680" y="110" text-anchor="middle" class="s-ink3" font-size="10.5">pro-code team</text>
+
+      <path d="M140 122 L330 206" class="s-ink-st" stroke-width="2" marker-end="url(#a7d)"/>
+      <path d="M410 122 L410 206" class="s-ink-st" stroke-width="2" marker-end="url(#a7d)"/>
+      <path d="M680 122 L490 206" class="s-ink-st" stroke-width="2" marker-end="url(#a7d)"/>
+      <path d="M532 75 L556 75" class="s-ink-st" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a7d)"/>
+      <text x="544" y="150" text-anchor="middle" class="s-ink3" font-size="10.5">flows use the</text>
+      <text x="544" y="164" text-anchor="middle" class="s-ink3" font-size="10.5">custom connector</text>
+      <text x="70" y="180" class="s-ink2" font-size="11">Arrows = "depends on".</text>
+      <text x="70" y="196" class="s-ink2" font-size="11">Import order: Core → Integration</text>
+      <text x="70" y="212" class="s-ink2" font-size="11">→ Automation → Apps.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.4 · AWOM solution segmentation.</b> Dependencies point downwards to Core and never in a cycle. Each solution can ship on its own cadence, but the import order must respect dependencies; a missing dependency fails the import with a list of what is missing. For the demos a single <code>ContosoAWOM</code> solution is used to keep things short.</figcaption>
+</figure>
+<ul>
+  <li><b>Check dependencies</b> in the solution explorer: select a component → <span class="ui">Advanced</span> → <span class="ui">Show dependencies</span>. Run it before removing anything.</li>
+  <li><b>Avoid hidden cross-solution references</b>: a flow in Automation that uses a view defined only in Apps creates a dependency you did not plan. Add shared components to the lower solution.</li>
+  <li><b>Add only what you changed</b> when adding existing components (for example only the <i>Account</i> fields you added, not "include all objects"). Adding whole system tables with all assets bloats layers and creates dependencies on other apps.</li>
+  <li><b>Do not over-segment.</b> Four solutions with clear owners is good. Twenty is an ALM burden. Segment by team ownership and change rate, not by component type for its own sake.</li>
+</ul>
+
+<h3>Versioning</h3>
+<p>Remember Sam's question, "which version is actually running?" Versioning is how you answer it in one glance. Solution versions have four parts: <b>major.minor.build.revision</b>, and the trick is agreeing who owns each part. Contoso's convention:</p>
+<div class="table-wrap"><table>
+<tr><th>Part</th><th>Who sets it</th><th>When</th><th>Example</th></tr>
+<tr><td>Major</td><td>Architect</td><td>Breaking change or new release train</td><td><b>2</b>.0.0.0</td></tr>
+<tr><td>Minor</td><td>Product owner / release manager</td><td>Each planned release (sprint/feature set)</td><td>1.<b>4</b>.0.0</td></tr>
+<tr><td>Build</td><td>Pipeline</td><td>Each CI build or export (run number)</td><td>1.4.<b>27</b>.0</td></tr>
+<tr><td>Revision</td><td>Pipeline / hotfix</td><td>Hotfix built from a release branch</td><td>1.4.27.<b>1</b></td></tr>
+</table></div>
+<p>An import of the same or lower version than installed is treated differently from an upgrade, so automation must always increase the version. Set it in Dev before export with <code>pac solution online-version --solution-name ContosoAWOM --solution-version 1.4.27.0</code> (or the Build Tools task <code>PowerPlatformSetSolutionVersion@2</code>), or stamp it into <code>Other/Solution.xml</code> before <code>pac solution pack</code>.</p>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">07.3</span>Environment variables</h2>
+<p>So the container is right. Now for the Maximo URL that pointed at Dev. The concept is one every developer knows: <b>never hard-code configuration</b>. In .NET Core you would reach for <code>appsettings.json</code>; in Maximo, system properties; in Nintex, workflow constants. Power Platform's answer is the environment variable, and it travels inside the solution.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p>An <b>environment variable</b> is a solution component that holds a configuration value. It has a <b>definition</b> (schema name, display name, data type, optional <b>default value</b>) that travels with the solution, and an optional <b>current value</b> that belongs to a specific environment. At run time the current value is used if one exists; otherwise the default value.</p></div>
+
+<h3>Types</h3>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Use for</th><th>AWOM example</th></tr>
+<tr><td>Decimal number</td><td>Thresholds, limits</td><td><code>cu_ApprovalThreshold</code> (default 5000)</td></tr>
+<tr><td>Text</td><td>URLs, hosts, emails, IDs</td><td><code>cu_AssetRiskApiHost</code>, <code>cu_MaximoBaseUrl</code>, <code>cu_ApprovalsTeamEmail</code></td></tr>
+<tr><td>JSON</td><td>Structured config (feature flags, mappings)</td><td>Region-to-team mapping, if needed</td></tr>
+<tr><td>Yes/No (two options)</td><td>Feature switches</td><td>"Send Teams notifications"</td></tr>
+<tr><td>Data source</td><td>Connector parameters such as a SharePoint site and list, chosen per environment</td><td>A SharePoint document library for inspection reports</td></tr>
+<tr><td><b>Secret</b></td><td>A reference to a secret in Azure Key Vault (the value itself never lives in Dataverse)</td><td><code>cu_AssetRiskApiKey</code> → <code>kv-contoso-awom-dev</code></td></tr>
+</table></div>
+
+<h3>Default vs current value: the rule that prevents most incidents</h3>
+<p>Here's the thing that bit Contoso, and it bites almost every team once. The definition, its default value <em>and</em> any current value present in Dev are exported with the solution unless you remove the current value from it. If the Dev current value travels to Prod, Prod calls Dev. So here is the routine I want you to follow:</p>
+<ol>
+  <li>Put a <b>safe default</b> only where a single value is genuinely right for every environment (the approval threshold). For URLs and emails, leave the default empty.</li>
+  <li>In Dev, set a current value for development, then in the solution open the variable → <span class="ui">Current value</span> → <span class="ui">…</span> → <span class="ui">Remove from this solution</span>. The value stays in Dev but is not exported.</li>
+  <li>Downstream, values come from the <b>deployment settings file</b> (automation) or are <b>prompted</b> during manual import and pipeline deployment.</li>
+  <li>In a managed environment the value can still be changed later (it is an unmanaged record), but do it through the deployment, not by hand.</li>
+</ol>
+
+<div class="callout trap"><div class="label">Common trap · flows cache env var values</div>
+<p>If you change an environment variable's value directly in an environment (not via a solution import), existing cloud flows keep using the previous value until the flow is saved again or turned off and on. Value changes delivered by an import or pipeline deployment are picked up. Plan config changes as deployments.</p></div>
+
+<h3>Secret environment variables and Key Vault</h3>
+<p>What about the Asset Risk API key Dev wired up in Module 05? Secrets deserve their own treatment, because the worst place for an API key is a Git history. Type <i>Secret</i> stores a <b>reference</b> such as <code>/subscriptions/{sub-id}/resourceGroups/rg-contoso-awom-dev/providers/Microsoft.KeyVault/vaults/kv-contoso-awom-dev/secrets/AssetRiskApiKey</code>. At run time Power Platform reads the secret from Key Vault on the caller's behalf.</p>
+<ul>
+  <li><b>Azure prerequisites:</b> register the <code>Microsoft.PowerPlatform</code> resource provider on the subscription; grant the <b>Dataverse</b> service principal (enterprise app "Dataverse", app ID <code>00000007-0000-0000-c000-000000000000</code>) the <b>Key Vault Secrets User</b> role on the vault (RBAC model) or Get secret permission (access policy model); the maker who creates the variable needs read access to the vault too.</li>
+  <li><b>Consumers:</b> cloud flows and custom connectors (for example as the API key parameter of the <i>Contoso Asset Risk API</i> connection). Secret values are not exposed to canvas apps. Plug-ins can read them through the <code>RetrieveEnvironmentVariableSecretValue</code> message.</li>
+  <li><b>Per environment:</b> use a vault per environment tier (<code>kv-contoso-awom-dev</code>, <code>-test</code>, <code>-prod</code>) and set the reference in each environment's deployment settings file. The secret value itself never appears in source control.</li>
+  <li>Turn on <b>Secure inputs/outputs</b> on actions that handle the secret so it is not visible in run history.</li>
+</ul>
+
+<h3>Consuming environment variables</h3>
+<p>Defining a variable is half the job; every tier of AWOM then has to read it. Here is how each one does it:</p>
+<div class="tabs">
+<div class="tab-panel" data-tab="Cloud flow">
+<p>In a solution-aware flow, env vars appear in dynamic content under <i>Environment variables</i>. The expression form is <code>@parameters('&lt;display name&gt; (&lt;schema name&gt;)')</code>, for example <code>@parameters('Maximo Base URL (cu_MaximoBaseUrl)')</code>.</p>
+<div class="code" data-title="Flow · HTTP action URI (INT | Push WO to Maximo)"><pre><code>@{parameters('Maximo Base URL (cu_MaximoBaseUrl)')}/api/os/mxapiwo?lean=1</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="Canvas app">
+<p>Add the <b>Environment Variable Values</b> and <b>Environment Variable Definitions</b> tables as data sources and read once into a named formula. For data source variables (SharePoint) the app binds to the variable directly when you add the data source inside a solution.</p>
+<div class="code" data-title="Power Fx · App.Formulas"><pre><code>nfApprovalThreshold = Value(
+    Coalesce(
+        LookUp('Environment Variable Values',
+            'Environment Variable Definition'.'Schema Name' = "cu_ApprovalThreshold").Value,
+        LookUp('Environment Variable Definitions',
+            'Schema Name' = "cu_ApprovalThreshold").'Default Value'
+    )
+);</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="Plug-in (C#)">
+<div class="code" data-title="C# · read cu_ApprovalThreshold in WorkOrderValidation"><pre><code>var query = new QueryExpression("environmentvariabledefinition")
+{
+    ColumnSet = new ColumnSet("defaultvalue"),
+    Criteria = { Conditions = { new ConditionExpression("schemaname", ConditionOperator.Equal, "cu_ApprovalThreshold") } }
+};
+var valueLink = query.AddLink("environmentvariablevalue", "environmentvariabledefinitionid",
+                              "environmentvariabledefinitionid", JoinOperator.LeftOuter);
+valueLink.Columns = new ColumnSet("value");
+valueLink.EntityAlias = "v";
+
+var def = service.RetrieveMultiple(query).Entities.FirstOrDefault();
+var raw = def?.GetAttributeValue&lt;AliasedValue&gt;("v.value")?.Value as string
+          ?? def?.GetAttributeValue&lt;string&gt;("defaultvalue");
+decimal threshold = decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var t) ? t : 5000m;</code></pre></div>
+<p>Cache the value per plug-in execution (not in a static field across executions, because plug-in instances are reused and values can change). <a href="05-extensibility.html">Module 05</a> and Demo D5 build this plug-in.</p>
+</div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">07.4</span>Connection references</h2>
+<p>Configuration values are sorted. But remember the approval email landing in Dev's personal inbox, and think about what happens to every flow Dev owns the day Dev changes jobs. You have probably seen this in a Nintex or Power Automate estate: the workflow is fine, but it runs as someone who left two years ago. Connections are the other half of "what differs per environment", and connection references are how we pull them out of the flow.</p>
+<div class="callout definition"><div class="label">Definition</div>
+<p>A <b>connection reference</b> is a solution component that says "this solution needs a connection to connector X". Flows (and canvas apps for non-Dataverse connectors) bind their actions to the <em>reference</em>, not to a specific connection. Each environment then maps the reference to a real connection that exists there.</p></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 250" role="img" aria-label="Connection reference binding">
+    <defs><marker id="a7e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <text x="20" y="22" class="s-ink3" font-weight="700" letter-spacing="1.5">IN THE SOLUTION (TRAVELS)</text>
+      <rect x="20" y="32" width="190" height="44" rx="8" class="s-teal-soft"/><text x="115" y="59" text-anchor="middle" class="s-teal" font-weight="700">WO | Approval on Submit</text>
+      <rect x="20" y="86" width="190" height="44" rx="8" class="s-teal-soft"/><text x="115" y="113" text-anchor="middle" class="s-teal" font-weight="700">CHILD | Request Approval</text>
+      <rect x="20" y="140" width="190" height="44" rx="8" class="s-teal-soft"/><text x="115" y="167" text-anchor="middle" class="s-teal" font-weight="700">INT | Push WO to Maximo</text>
+
+      <rect x="290" y="32" width="200" height="40" rx="8" class="s-brand-soft"/><text x="390" y="57" text-anchor="middle" class="s-brand" font-weight="700">cu_CR_Dataverse</text>
+      <rect x="290" y="80" width="200" height="40" rx="8" class="s-brand-soft"/><text x="390" y="105" text-anchor="middle" class="s-brand" font-weight="700">cu_CR_Approvals</text>
+      <rect x="290" y="128" width="200" height="40" rx="8" class="s-brand-soft"/><text x="390" y="153" text-anchor="middle" class="s-brand" font-weight="700">cu_CR_Outlook</text>
+      <rect x="290" y="176" width="200" height="40" rx="8" class="s-brand-soft"/><text x="390" y="201" text-anchor="middle" class="s-brand" font-weight="700">cu_CR_AssetRiskApi</text>
+
+      <path d="M212 54 L286 52" class="s-ink-st" stroke-width="1.5" marker-end="url(#a7e)"/>
+      <path d="M212 108 L286 100" class="s-ink-st" stroke-width="1.5" marker-end="url(#a7e)"/>
+      <path d="M212 112 L286 148" class="s-ink-st" stroke-width="1.5" marker-end="url(#a7e)"/>
+      <path d="M212 162 L286 60" class="s-ink-st" stroke-width="1.5" marker-end="url(#a7e)"/>
+      <path d="M212 166 L286 196" class="s-ink-st" stroke-width="1.5" marker-end="url(#a7e)"/>
+
+      <text x="575" y="22" class="s-ink3" font-weight="700" letter-spacing="1.5">IN CONTOSO-AWOM-PROD (LOCAL)</text>
+      <rect x="575" y="32" width="225" height="40" rx="8" class="s-sunk"/><text x="590" y="57" class="s-ink" font-size="11.5">Dataverse · svc-awom (SPN)</text>
+      <rect x="575" y="80" width="225" height="40" rx="8" class="s-sunk"/><text x="590" y="105" class="s-ink" font-size="11.5">Approvals · svc-awom@contoso</text>
+      <rect x="575" y="128" width="225" height="40" rx="8" class="s-sunk"/><text x="590" y="153" class="s-ink" font-size="11.5">Outlook · awom-noreply@contoso</text>
+      <rect x="575" y="176" width="225" height="40" rx="8" class="s-sunk"/><text x="590" y="201" class="s-ink" font-size="11.5">Asset Risk API · Prod key (KV)</text>
+      <path d="M492 52 L571 52" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a7e)"/>
+      <path d="M492 100 L571 100" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a7e)"/>
+      <path d="M492 148 L571 148" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a7e)"/>
+      <path d="M492 196 L571 196" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a7e)"/>
+      <text x="532" y="236" text-anchor="middle" class="s-amber" font-size="11" font-weight="700">bound at import (prompt, pipeline or deployment settings file)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.5 · Connection references decouple flows from connections.</b> Several flows share one reference per connector. In each environment the reference is bound once to a connection owned by a service account or service principal, not to a maker's personal account.</figcaption>
+</figure>
+<ul>
+  <li><b>Create them explicitly</b> in the solution (<span class="ui">New</span> → <span class="ui">More</span> → <span class="ui">Connection reference</span>) with the canonical names (<code>cu_CR_Dataverse</code>, <code>cu_CR_Outlook</code>, <code>cu_CR_Approvals</code>, <code>cu_CR_Teams</code>, <code>cu_CR_AssetRiskApi</code>). Flows created inside a solution generate references automatically with auto-generated names; rename or replace those before the first release.</li>
+  <li><b>One reference per connector per identity</b>, shared by all flows in the solution. Do not create one per flow: every reference is one more thing to bind in every environment.</li>
+  <li><b>Identity:</b> in Test and Prod bind references to connections owned by a service account (for connectors that need a user, such as Outlook) or a service principal where the connector supports it (Dataverse). Contoso's flows are then owned by the ALM service principal, so they do not break when a maker leaves.</li>
+  <li><b>Flows are turned on after import</b> only when every reference they use is bound to a working connection. Unbound references are the top reason for "flows imported but turned off".</li>
+  <li><b>Canvas apps</b>: Dataverse is accessed as the signed-in user with no reference needed; other connectors used by a solution canvas app get connection references too, and users are prompted to consent to their own connections on first run (or connections are shared, for service-account patterns).</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">07.5</span>The deployment settings file</h2>
+<p>We now have variables and references that need a value in every environment. When you import by hand, Power Platform asks you for those values. But the whole point of this module is to stop importing by hand, and for automated deployments there is no human to answer the import prompts. If you know .NET, this is your <code>appsettings.Test.json</code>. The <b>deployment settings file</b> is a JSON file that supplies environment variable values and connection reference bindings for one target environment. Generate the skeleton from the solution, then keep one copy per environment in source control.</p>
+
+<div class="code" data-title="PAC CLI · generate the skeleton"><pre><code>pac solution create-settings --solution-zip ./out/ContosoAWOM_managed.zip --settings-file ./deployment/settings/deploymentSettings.json
+# or from the unpacked folder
+pac solution create-settings --solution-folder ./src/solutions/ContosoAWOM --settings-file ./deployment/settings/deploymentSettings.json</code></pre></div>
+
+<div class="code" data-title="code/alm/deploymentSettings.test.json (excerpt: 2 of 5 connection references)"><pre><code>{
+  "EnvironmentVariables": [
+    { "SchemaName": "cu_ApprovalThreshold",  "Value": "5000" },
+    { "SchemaName": "cu_AssetRiskApiHost",   "Value": "func-contoso-awom-test.azurewebsites.net" },
+    { "SchemaName": "cu_MaximoBaseUrl",      "Value": "https://maximo-test.contoso-utilities.example/maximo" },
+    { "SchemaName": "cu_ApprovalsTeamEmail", "Value": "awom-approvals-test@contoso-utilities.example" },
+    { "SchemaName": "cu_AssetRiskApiKey",
+      "Value": "/subscriptions/1b2c3d4e-0000-4a5b-8c9d-0e1f2a3b4c5d/resourceGroups/rg-contoso-awom-test/providers/Microsoft.KeyVault/vaults/kv-contoso-awom-test/secrets/AssetRiskApiKey" }
+  ],
+  "ConnectionReferences": [
+    { "LogicalName": "cu_CR_Dataverse",
+      "ConnectionId": "a3f5c1d2e4b64f7a9c8d0e1f2a3b4c5d",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps" },
+    { "LogicalName": "cu_CR_Outlook",
+      "ConnectionId": "b4e6d2c3f5a74e8b0d9e1f2a3b4c5d6e",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365" }
+  ]
+}</code></pre></div>
+<dl class="read-like">
+  <dt>EnvironmentVariables[].Value</dt><dd>Always a string, even for numbers. For a Secret variable, the Key Vault secret reference path, never the secret itself. An empty string means "leave it unset" (the default value applies).</dd>
+  <dt>ConnectionReferences[].ConnectionId</dt><dd>The ID of a connection that already exists in the <em>target</em> environment (from the connection's URL in Power Automate → <span class="ui">Connections</span>, or <code>pac connection list</code>). Create these connections once per environment, owned by the service account.</dd>
+  <dt>ConnectorId</dt><dd>The connector's API ID. Microsoft connectors use <code>shared_…</code> names; custom connectors have a generated ID including the publisher prefix.</dd>
+</dl>
+<p>Use it with <code>pac solution import --settings-file</code>, the Build Tools import task (<code>UseDeploymentSettingsFile: true</code>) or the GitHub action (<code>use-deployment-settings-file: true</code>). Power Platform pipelines collect the same information interactively, or from a pre-deployment extension.</p>
+
+<details class="tryit">
+  <summary>Try it now · what goes where?</summary>
+  <div class="q">Sam is reviewing Dev's pull request and wants every value in the right home. For each item, decide: solution component, deployment settings file, Key Vault, or nowhere in source control.</div>
+  <ol>
+    <li>The approval threshold of 5,000, identical everywhere.</li>
+    <li>The Maximo base URL for Test.</li>
+    <li>The Asset Risk API key for Prod.</li>
+    <li>The connection ID of the Prod Outlook connection.</li>
+    <li>The definition of <code>cu_MaximoBaseUrl</code> (name, type, description).</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>Default value of the env var definition (in the solution). It can still be overridden per environment.</li>
+    <li>Test deployment settings file.</li>
+    <li>Key Vault <code>kv-contoso-awom-prod</code>. Only the reference path goes in the Prod settings file.</li>
+    <li>Prod deployment settings file (it is an identifier, not a secret, but treat the files as controlled config).</li>
+    <li>The solution (<code>ContosoAWOM_Core</code>), in source control as unpacked XML.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">07.6</span>Power Platform pipelines (in-product ALM)</h2>
+<p>We have a well-built package and its configuration. Now let's automate the movement, starting with the easiest road. Not every team at Contoso writes YAML, and they should not have to. <b>Power Platform pipelines</b> bring ALM into the maker experience. A maker opens their solution, picks a pipeline, and deploys to the next stage. Behind the scenes the pipeline exports the solution from Dev, stores the managed and unmanaged artefacts in a <b>host environment</b>, validates, and imports the <b>managed</b> solution into the target, all with an audit trail.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Power Platform pipelines architecture">
+    <defs><marker id="a7f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="250" y="16" width="320" height="120" rx="12" class="s-amber-soft"/>
+      <text x="410" y="42" text-anchor="middle" class="s-amber" font-weight="800" font-size="13">Contoso-Pipelines-Host</text>
+      <text x="410" y="64" text-anchor="middle" class="s-ink2" font-size="11.5">Power Platform Pipelines app (Deployment Pipeline Configuration)</text>
+      <text x="410" y="84" text-anchor="middle" class="s-ink2" font-size="11.5">pipelines · stages · environments · run history</text>
+      <text x="410" y="104" text-anchor="middle" class="s-ink2" font-size="11.5">solution artefacts (managed + unmanaged zips)</text>
+      <text x="410" y="124" text-anchor="middle" class="s-ink2" font-size="11.5">gated extensions → Power Automate approvals</text>
+
+      <rect x="20" y="200" width="200" height="110" rx="12" class="s-brand-soft"/>
+      <text x="120" y="228" text-anchor="middle" class="s-brand" font-weight="800">Contoso-AWOM-Dev</text>
+      <text x="120" y="250" text-anchor="middle" class="s-ink2" font-size="11.5">maker opens ContosoAWOM</text>
+      <text x="120" y="268" text-anchor="middle" class="s-ink2" font-size="11.5">→ Pipelines → Deploy here</text>
+      <text x="120" y="292" text-anchor="middle" class="s-ink3" font-size="11">development environment</text>
+
+      <rect x="310" y="200" width="200" height="110" rx="12" class="s-teal-soft"/>
+      <text x="410" y="228" text-anchor="middle" class="s-teal" font-weight="800">Stage 1 · Test</text>
+      <text x="410" y="250" text-anchor="middle" class="s-ink2" font-size="11.5">Contoso-AWOM-Test</text>
+      <text x="410" y="268" text-anchor="middle" class="s-ink2" font-size="11.5">managed import</text>
+      <text x="410" y="292" text-anchor="middle" class="s-ink3" font-size="11">target environment</text>
+
+      <rect x="600" y="200" width="200" height="110" rx="12" class="s-brand"/>
+      <text x="700" y="228" text-anchor="middle" fill="#fff" font-weight="800">Stage 2 · Prod</text>
+      <text x="700" y="250" text-anchor="middle" fill="#fff" font-size="11.5">Contoso-AWOM-Prod</text>
+      <text x="700" y="268" text-anchor="middle" fill="#fff" font-size="11.5">pre-deployment approval</text>
+      <text x="700" y="292" text-anchor="middle" fill="#fff" font-size="11">delegated (runs as SPN)</text>
+
+      <path d="M222 255 L306 255" class="s-ink-st" stroke-width="2.2" marker-end="url(#a7f)"/>
+      <path d="M512 255 L596 255" class="s-ink-st" stroke-width="2.2" marker-end="url(#a7f)"/>
+      <text x="554" y="246" text-anchor="middle" class="s-ink3" font-size="10.5">previous stage</text>
+      <path d="M120 198 L300 120" class="s-amber-st" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a7f)"/>
+      <path d="M410 198 L410 140" class="s-amber-st" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a7f)"/>
+      <path d="M700 198 L520 120" class="s-amber-st" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a7f)"/>
+      <text x="410" y="340" text-anchor="middle" class="s-ink2" font-size="11.5">All environments in a pipeline must be Managed Environments (at time of writing). Artefacts are stored once and re-used for later stages.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.6 · Power Platform pipelines.</b> The host environment holds configuration, artefacts and history. A stage deploys the artefact produced for the run, so Prod gets exactly what Test validated.</figcaption>
+</figure>
+
+<h3>Setting up (admin, once)</h3>
+<p>This part is Sam's job, and it is done once for the whole estate:</p>
+<ol>
+  <li><b>Choose a host.</b> The <b>platform host</b> is provisioned automatically and is fine for simple scenarios. Enterprises use a <b>custom host</b> so they control security, extensions and data: create <code>Contoso-Pipelines-Host</code> (production type, Dataverse), then PPAC → <span class="ui">Environments</span> → host → <span class="ui">Resources</span> → <span class="ui">Dynamics 365 apps</span> → <span class="ui">Install app</span> → <b>Power Platform Pipelines</b>.</li>
+  <li><b>Register environments</b> in the <i>Deployment Pipeline Configuration</i> app in the host: one record per environment with its environment ID, type <i>Development Environment</i> (Dev) or <i>Target Environment</i> (Test, Prod).</li>
+  <li><b>Create the pipeline</b> <i>AWOM Release</i>: link the development environment(s), add stages <i>Deploy to Test</i> (target Test) and <i>Deploy to Prod</i> (target Prod, previous stage Test).</li>
+  <li><b>Stage options</b>: <i>Pre-deployment step required</i> (gate), <i>Is delegated deployment</i> (run as a service principal or the stage owner instead of the maker).</li>
+  <li><b>Security</b>: give makers the <i>Deployment Pipeline User</i> role in the host (they can run pipelines) and admins the <i>Deployment Pipeline Administrator</i> role. Share the pipeline with the makers' team.</li>
+  <li><b>Associate</b> development environments with the custom host (admins can enforce a tenant-wide default host via environment group rules so makers do not end up on the platform host).</li>
+</ol>
+
+<h3>Running a deployment (maker)</h3>
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerapps.com · Solutions › ContosoAWOM › Pipelines</span></div>
+  <svg viewBox="0 0 820 340" role="img" aria-label="Pipelines deploy panel mockup">
+    <rect x="0" y="0" width="820" height="340" class="s-bg"/>
+    <rect x="0" y="0" width="56" height="340" class="s-soft"/>
+    <g class="s-ink3" font-size="10"><text x="10" y="40">Objects</text><text x="10" y="76">History</text><rect x="4" y="96" width="48" height="24" rx="5" class="s-brand-soft"/><text x="8" y="112" class="s-brand" font-weight="700">Pipelines</text><text x="10" y="148">Source</text></g>
+    <text x="76" y="34" class="s-ink" font-size="15" font-weight="800">Pipelines</text>
+    <rect x="76" y="46" width="260" height="30" rx="6" class="s-sunk"/><text x="88" y="66" class="s-ink" font-size="12">Pipeline: AWOM Release  ▾</text>
+    <g font-size="12">
+      <rect x="76" y="92" width="200" height="88" rx="10" class="s-brand-soft"/>
+      <text x="92" y="116" class="s-brand" font-weight="700">Development</text>
+      <text x="92" y="138" class="s-ink2">Contoso-AWOM-Dev</text>
+      <text x="92" y="158" class="s-ink2">ContosoAWOM 1.4.27.0</text>
+      <rect x="296" y="92" width="200" height="88" rx="10" class="s-teal-soft"/>
+      <text x="312" y="116" class="s-teal" font-weight="700">Deploy to Test</text>
+      <text x="312" y="138" class="s-ink2">Last: 1.4.26.0 ✓</text>
+      <rect x="312" y="148" width="96" height="24" rx="6" class="s-brand"/><text x="360" y="165" text-anchor="middle" fill="#fff" font-weight="700">Deploy here</text>
+      <rect x="516" y="92" width="200" height="88" rx="10" class="s-sunk"/>
+      <text x="532" y="116" class="s-ink" font-weight="700">Deploy to Prod</text>
+      <text x="532" y="138" class="s-ink2">Last: 1.4.22.0 ✓</text>
+      <text x="532" y="160" class="s-ink3">requires approval</text>
+    </g>
+    <rect x="456" y="196" width="344" height="134" rx="10" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="11.5">
+      <text x="472" y="218" class="s-ink" font-weight="800">Deploy to Test · settings</text>
+      <text x="472" y="240" class="s-ink2">Connections</text>
+      <text x="472" y="258" class="s-ink3">cu_CR_Dataverse → svc-awom (SPN) ✓</text>
+      <text x="472" y="274" class="s-ink3">cu_CR_Outlook → awom-noreply ✓</text>
+      <text x="472" y="296" class="s-ink2">Environment variables</text>
+      <text x="472" y="314" class="s-ink3">cu_MaximoBaseUrl  [ https://maximo-test… ]</text>
+    </g>
+    <rect x="76" y="196" width="364" height="134" rx="10" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="11.5">
+      <text x="92" y="218" class="s-ink" font-weight="800">Run history</text>
+      <text x="92" y="242" class="s-ink2">1.4.26.0 → Test · Succeeded · Marcus · 11 Dec</text>
+      <text x="92" y="262" class="s-ink2">1.4.22.0 → Prod · Succeeded · approved by Elena</text>
+      <text x="92" y="282" class="s-ink2">1.4.22.0 → Test · Succeeded · Dev · 2 Dec</text>
+      <text x="92" y="302" class="s-ink2">Deployment notes (AI-generated, editable)</text>
+    </g>
+  </svg>
+  <figcaption>Mock-up of the Pipelines page inside a solution. <span class="ui">Deploy here</span> opens a panel that validates dependencies, asks for connections and environment variable values that are not yet set in the target, and lets the maker add (or generate with Copilot) deployment notes.</figcaption>
+</figure>
+<p>Pipelines also expose a CLI for automation: <code>pac pipeline list</code> and <code>pac pipeline deploy --environment &lt;dev-url&gt; --solutionName ContosoAWOM --stageId &lt;stage-guid&gt; --currentVersion 1.4.26.0 --newVersion 1.4.27.0 --wait</code>.</p>
+
+<h3>Approvals, delegated deployments and extensions</h3>
+<p>This is where pipelines answer Elena's and Sam's questions from Thursday. If you have ever chased an email approval chain for a production change, you will like this part: the approval lives inside the deployment, and the record is kept for you.</p>
+<ul>
+  <li><b>Pre-deployment approval:</b> with <i>Pre-deployment step required</i> on the Prod stage, the run pauses in a "pending" state. A cloud flow in the host triggered by the Dataverse <i>When an action is performed</i> trigger on the <code>OnPreDeploymentStarted</code> event sends an approval to Elena, then calls the unbound action <code>UpdatePreDeploymentStepStatus</code> to let the run continue or fail it.</li>
+  <li><b>Delegated deployments:</b> with <i>Is delegated deployment</i> set to a <b>service principal</b>, the import runs as the SPN (which must be an application user with sufficient privileges in the target) rather than as the maker. The maker needs no rights in Prod at all. A delegated deployment requires an approval via the <code>OnApprovalStarted</code> event and the <code>UpdateApprovalStatus</code> action. Flows are then owned by the SPN, which is exactly what you want in Prod.</li>
+  <li><b>Other extension points</b> (business events in the host): <code>OnDeploymentRequested</code>, <code>OnDeploymentStarted</code>, <code>OnDeploymentCompleted</code>, <code>OnApprovalCompleted</code>, <code>OnPreDeploymentCompleted</code>. Use them to post to Teams, create a change record in the ITSM tool, or trigger a test run in Azure DevOps.</li>
+  <li><b>Managed Environment policies</b> pair well with pipelines: block sharing beyond security groups, enforce solution checker on import, and restrict who can import outside the pipeline.</li>
+</ul>
+
+<h3>Git integration (native source control in Dataverse)</h3>
+<p>Pipelines move the solution, but they do not give you a line-by-line history of what changed. For a long time that meant pro-code tooling. Dataverse can now connect a development environment or a solution directly to a Git repository (Azure DevOps Git at the time of writing): make.powerapps.com → <span class="ui">Solutions</span> → <span class="ui">Connect to Git</span>, choose environment-level or solution-level binding, organisation, project, repository, branch and folder. Makers then see a <span class="ui">Source control</span> pane in the solution with pending changes, <span class="ui">Commit</span> and pull. Files are stored in a human-readable, YAML-based source format. This gives low-code teams source control without a pipeline, and pro-developers can build from the same repo. It rolled out through 2025; check current status and supported hosts on Learn before standardising on it.</p>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>Pipelines answer "how do I move my solution safely?" Git integration answers "where is the history of my solution?" Azure DevOps and GitHub answer "how do I add builds, tests, code review and cross-system releases?" Many enterprises use pipelines and Git integration for makers and Azure DevOps or GitHub for the pro-code parts, with the same solution artefact.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">07.7</span>Pro-code CI/CD: Build Tools and GitHub Actions</h2>
+<p>AWOM is not just a maker solution, though. It has Dev's plug-in, a PCF control, an Azure Function and a CAB that wants evidence. This is Dev's home turf, and if you have built CI/CD for a .NET Core Web API, most of what follows will feel familiar. When you need pull requests, automated tests, plug-in and PCF builds, multi-system releases or your organisation already standardises on Azure DevOps or GitHub, use <b>Microsoft Power Platform Build Tools for Azure DevOps</b> or <b>GitHub Actions for Power Platform</b>. Both are thin wrappers around the <b>PAC CLI</b>, so everything they do you can also do from a terminal.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 420" role="img" aria-label="Full CI/CD pipeline">
+    <defs><marker id="a7g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="11.5">
+      <text x="20" y="22" class="s-ink3" font-weight="700" font-size="12" letter-spacing="1.5">1 · EXPORT (on demand / nightly) — from Dev to a branch</text>
+      <rect x="20" y="32" width="120" height="56" rx="8" class="s-brand-soft"/><text x="80" y="56" text-anchor="middle" class="s-brand" font-weight="700">Dev env</text><text x="80" y="74" text-anchor="middle" class="s-ink2" font-size="10.5">set version</text>
+      <rect x="160" y="32" width="120" height="56" rx="8" class="s-sunk"/><text x="220" y="56" text-anchor="middle" class="s-ink" font-weight="700">Export</text><text x="220" y="74" text-anchor="middle" class="s-ink2" font-size="10.5">unmanaged + managed</text>
+      <rect x="300" y="32" width="120" height="56" rx="8" class="s-sunk"/><text x="360" y="56" text-anchor="middle" class="s-ink" font-weight="700">Unpack</text><text x="360" y="74" text-anchor="middle" class="s-ink2" font-size="10.5">Both · canvas src</text>
+      <rect x="440" y="32" width="120" height="56" rx="8" class="s-sunk"/><text x="500" y="56" text-anchor="middle" class="s-ink" font-weight="700">Commit</text><text x="500" y="74" text-anchor="middle" class="s-ink2" font-size="10.5">feature branch</text>
+      <rect x="580" y="32" width="220" height="56" rx="8" class="s-amber-soft"/><text x="690" y="56" text-anchor="middle" class="s-amber" font-weight="700">Pull request → main</text><text x="690" y="74" text-anchor="middle" class="s-ink2" font-size="10.5">review · PR build: pack + checker</text>
+      <path d="M142 60 L156 60" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M282 60 L296 60" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M422 60 L436 60" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M562 60 L576 60" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+
+      <text x="20" y="128" class="s-ink3" font-weight="700" font-size="12" letter-spacing="1.5">2 · BUILD (on merge to main) — one immutable artefact</text>
+      <rect x="20" y="138" width="150" height="56" rx="8" class="s-sunk"/><text x="95" y="162" text-anchor="middle" class="s-ink" font-weight="700">Build code</text><text x="95" y="180" text-anchor="middle" class="s-ink2" font-size="10.5">plug-ins · PCF · tests</text>
+      <rect x="190" y="138" width="150" height="56" rx="8" class="s-sunk"/><text x="265" y="162" text-anchor="middle" class="s-ink" font-weight="700">Pack managed</text><text x="265" y="180" text-anchor="middle" class="s-ink2" font-size="10.5">stamp version 1.4.N.0</text>
+      <rect x="360" y="138" width="150" height="56" rx="8" class="s-sunk"/><text x="435" y="162" text-anchor="middle" class="s-ink" font-weight="700">Solution checker</text><text x="435" y="180" text-anchor="middle" class="s-ink2" font-size="10.5">fail on High/Critical</text>
+      <rect x="530" y="138" width="270" height="56" rx="8" class="s-teal-soft"/><text x="665" y="162" text-anchor="middle" class="s-teal" font-weight="700">Publish artefact</text><text x="665" y="180" text-anchor="middle" class="s-ink2" font-size="10.5">ContosoAWOM_managed.zip + settings files</text>
+      <path d="M172 166 L186 166" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M342 166 L356 166" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M512 166 L526 166" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M690 90 L690 134" class="s-ink-st" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#a7g)"/>
+
+      <text x="20" y="234" class="s-ink3" font-weight="700" font-size="12" letter-spacing="1.5">3 · RELEASE — promote the same artefact</text>
+      <rect x="20" y="244" width="180" height="70" rx="8" class="s-teal-soft"/><text x="110" y="270" text-anchor="middle" class="s-teal" font-weight="700">Import → Test</text><text x="110" y="288" text-anchor="middle" class="s-ink2" font-size="10.5">deploymentSettings.test.json</text><text x="110" y="304" text-anchor="middle" class="s-ink2" font-size="10.5">as SPN · upgrade</text>
+      <rect x="220" y="244" width="160" height="70" rx="8" class="s-sunk"/><text x="300" y="270" text-anchor="middle" class="s-ink" font-weight="700">Automated tests</text><text x="300" y="288" text-anchor="middle" class="s-ink2" font-size="10.5">Test Engine · smoke</text><text x="300" y="304" text-anchor="middle" class="s-ink2" font-size="10.5">API checks</text>
+      <rect x="400" y="244" width="160" height="70" rx="8" class="s-amber-soft"/><text x="480" y="270" text-anchor="middle" class="s-amber" font-weight="700">Approval</text><text x="480" y="288" text-anchor="middle" class="s-ink2" font-size="10.5">environment gate</text><text x="480" y="304" text-anchor="middle" class="s-ink2" font-size="10.5">(Elena / CAB)</text>
+      <rect x="580" y="244" width="220" height="70" rx="8" class="s-brand"/><text x="690" y="270" text-anchor="middle" fill="#fff" font-weight="700">Import → Prod</text><text x="690" y="288" text-anchor="middle" fill="#fff" font-size="10.5">deploymentSettings.prod.json</text><text x="690" y="304" text-anchor="middle" fill="#fff" font-size="10.5">as SPN · upgrade · tag release</text>
+      <path d="M202 279 L216 279" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M382 279 L396 279" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M562 279 L576 279" class="s-ink-st" stroke-width="2" marker-end="url(#a7g)"/>
+      <path d="M665 196 L110 240" class="s-ink-st" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#a7g)"/>
+
+      <rect x="20" y="340" width="780" height="66" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="40" y="364" class="s-ink" font-weight="800" font-size="12">Identity: one Entra app registration (sp-contoso-awom-alm) → application user in Dev, Test, Prod</text>
+      <text x="40" y="386" class="s-ink2">Azure DevOps: "Power Platform" service connections per environment · GitHub: secrets + Environments with required reviewers</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.7 · The full pro-code pipeline.</b> Source control holds the unpacked solution; the build packs a managed solution once and checks it; the release promotes that one artefact with environment-specific settings. Demo D11 implements this with GitHub Actions and shows the Azure DevOps equivalent.</figcaption>
+</figure>
+
+<h3>The service principal and application users</h3>
+<p>Before we write a single line of YAML, we need an identity. Pipelines should never run as a person: a password change, an MFA prompt or a resignation should never stop a release. Create one Entra ID app registration for ALM and make it an <b>application user</b> in every environment it deploys to.</p>
+<ol>
+  <li><b>App registration</b>: Entra admin center → <span class="ui">App registrations</span> → <span class="ui">New registration</span> → <code>sp-contoso-awom-alm</code>, single tenant. Add a client secret (short expiry, stored in the CI system) or, better, a <b>federated credential</b> (workload identity federation) for GitHub Actions or Azure DevOps, so there is no secret at all. No Dataverse API permission is needed for server-to-server access as an application user.</li>
+  <li><b>Application user</b> per environment: PPAC → <span class="ui">Environments</span> → <i>Contoso-AWOM-Test</i> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Application users</span> → <span class="ui">+ New app user</span> → select the app, business unit, and security role. Or <code>pac admin create-service-principal --environment &lt;url&gt; --role "System Administrator"</code>, which creates the registration and the application user together.</li>
+  <li><b>Role</b>: System Administrator is the pragmatic default for an import identity (solution import touches almost everything). If your security team requires least privilege, use System Customizer plus the specific privileges your solution's components need, and test an import before relying on it.</li>
+  <li><b>Licensing</b>: application users do not need a licence; their requests count against the tenant's non-licensed pool (Module 06).</li>
+</ol>
+<p>The ready-made script <a href="../code/alm/setup-spn.ps1">code/alm/setup-spn.ps1</a> automates steps 1 to 3 with the Azure CLI and PAC CLI.</p>
+
+<h3>Build Tools vs GitHub Actions: the same steps</h3>
+<p>People often ask me which one to learn. My honest answer: learn the PAC CLI steps, and you have learned both. The table shows the same pipeline in three dialects:</p>
+<div class="table-wrap"><table>
+<tr><th>Step</th><th>PAC CLI</th><th>Azure DevOps task</th><th>GitHub action (<code>microsoft/powerplatform-actions/…@v1</code>)</th></tr>
+<tr><td>Install tools</td><td>dotnet tool / installer</td><td><code>PowerPlatformToolInstaller@2</code></td><td><code>actions-install</code></td></tr>
+<tr><td>Check identity</td><td><code>pac auth create</code> + <code>pac org who</code></td><td><code>PowerPlatformWhoAmi@2</code></td><td><code>who-am-i</code></td></tr>
+<tr><td>Set version</td><td><code>pac solution online-version</code></td><td><code>PowerPlatformSetSolutionVersion@2</code></td><td>(PAC CLI step)</td></tr>
+<tr><td>Export</td><td><code>pac solution export</code></td><td><code>PowerPlatformExportSolution@2</code></td><td><code>export-solution</code></td></tr>
+<tr><td>Unpack</td><td><code>pac solution unpack</code></td><td><code>PowerPlatformUnpackSolution@2</code></td><td><code>unpack-solution</code></td></tr>
+<tr><td>Commit to branch</td><td>git</td><td>git (script step)</td><td><code>branch-solution</code> or git</td></tr>
+<tr><td>Pack</td><td><code>pac solution pack</code></td><td><code>PowerPlatformPackSolution@2</code></td><td><code>pack-solution</code></td></tr>
+<tr><td>Static analysis</td><td><code>pac solution check</code></td><td><code>PowerPlatformChecker@2</code></td><td><code>check-solution</code></td></tr>
+<tr><td>Import</td><td><code>pac solution import</code></td><td><code>PowerPlatformImportSolution@2</code></td><td><code>import-solution</code></td></tr>
+</table></div>
+
+<div class="tabs">
+<div class="tab-panel" data-tab="GitHub Actions">
+<div class="code" data-title="code/github/.github/workflows/release.yml (import job excerpt)"><pre><code>  deploy-test:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: test                      # GitHub Environment: secrets + protection rules
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: managed-solution, path: drop }
+      - uses: microsoft/powerplatform-actions/actions-install@v1
+      - uses: microsoft/powerplatform-actions/import-solution@v1
+        with:
+          environment-url: ${{ vars.POWERPLATFORM_TEST_URL }}
+          app-id: ${{ secrets.POWERPLATFORM_CLIENT_ID }}
+          client-secret: ${{ secrets.POWERPLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWERPLATFORM_TENANT_ID }}
+          solution-file: drop/out/ContosoAWOM_managed.zip
+          use-deployment-settings-file: true
+          deployment-settings-file: drop/deployment/settings/deploymentSettings.test.json
+          stage-and-upgrade: true
+          run-asynchronously: true
+          publish-changes: true</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="Azure DevOps">
+<div class="code" data-title="code/azure-devops/azure-pipelines-release.yml (import step excerpt)"><pre><code>- task: PowerPlatformToolInstaller@2
+  inputs:
+    DefaultVersion: true
+- task: PowerPlatformImportSolution@2
+  displayName: Import managed solution to Test
+  inputs:
+    authenticationType: PowerPlatformSPN
+    PowerPlatformSPN: sc-powerplatform-awom-test
+    SolutionInputFile: $(Pipeline.Workspace)/drop/ContosoAWOM_managed.zip
+    UseDeploymentSettingsFile: true
+    DeploymentSettingsFile: $(Pipeline.Workspace)/drop/settings/deploymentSettings.test.json
+    AsyncOperation: true
+    MaxAsyncWaitTime: 60
+    PublishWorkflows: true</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="PAC CLI">
+<div class="code" data-title="code/alm/pac-scripts.ps1 (import excerpt)"><pre><code>pac auth create --name AWOM-Test-SPN --environment $TestUrl `
+    --applicationId $env:PP_CLIENT_ID --clientSecret $env:PP_CLIENT_SECRET --tenant $env:PP_TENANT_ID
+pac solution import --path ./out/ContosoAWOM_managed.zip `
+    --settings-file ./deployment/settings/deploymentSettings.test.json `
+    --async --activate-plugins --publish-changes</code></pre></div>
+</div>
+</div>
+
+<div class="callout tip"><div class="label">Tip · run solution checker in the PR build</div>
+<p>Solution checker (<code>pac solution check</code>, <code>PowerPlatformChecker@2</code>, <code>check-solution</code>) analyses plug-ins, web resources, canvas apps and flows against Microsoft's rule set. Running it on every pull request, and failing on High or Critical issues, is the cheapest quality gate you will ever add. Managed Environments can also enforce it on import. <a href="08-security-governance.html">Module 08</a> and Demo D12 cover the rules.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">07.8</span>Source control layout and branching</h2>
+<p>Now let's look at what actually lands in the repository, because this is where a reviewer can finally see what Dev changed. A Power Platform solution zip is not diff-friendly. <b>Unpacking</b> it with <code>pac solution unpack</code> (which wraps the older <code>SolutionPackager</code> tool) explodes it into one file per component, so pull requests show meaningful diffs and merges are possible.</p>
+
+<div class="code" data-title="Repository layout · contoso-awom"><pre><code>contoso-awom/
+├─ .github/workflows/            export-unpack.yml · release.yml       (or pipelines/ for Azure DevOps)
+├─ src/
+│  ├─ solutions/
+│  │  └─ ContosoAWOM/                unpacked with --packagetype Both
+│  │     ├─ Other/Solution.xml        publisher, version, root components
+│  │     ├─ Other/Customizations.xml  connection references, ribbon, …
+│  │     ├─ Entities/cu_workorder/    Entity.xml, FormXml/, SavedQueries/
+│  │     ├─ OptionSets/               global choices
+│  │     ├─ Workflows/                cloud flows as JSON (one file per flow)
+│  │     ├─ CanvasApps/               .msapp, or unpacked source with --processCanvasApps
+│  │     ├─ environmentvariabledefinitions/cu_ApprovalThreshold/
+│  │     ├─ PluginAssemblies/         (mapped to build output, see below)
+│  │     └─ Controls/                 PCF (mapped to build output)
+│  ├─ plugins/Contoso.AWOM.Plugins/   C# project + unit tests
+│  ├─ pcf/Contoso.HealthGauge/        TypeScript project
+│  └─ functions/func-contoso-awom/    Azure Function (.NET 8 isolated)
+├─ deployment/settings/              deploymentSettings.test.json · deploymentSettings.prod.json
+├─ docs/adr/                         architecture decision records
+└─ README.md</code></pre></div>
+<ul>
+  <li><b>Unpack <code>Both</code></b> (managed and unmanaged exports into one folder) so you can pack either type from source. Managed-only differences are kept in <code>*_managed.xml</code> files.</li>
+  <li><b>Canvas apps:</b> <code>--processCanvasApps</code> unpacks the <code>.msapp</code> into source files (YAML-based Power Fx source) so formula changes are reviewable. Treat this as review aid; avoid two people editing the same canvas app in parallel.</li>
+  <li><b>Binaries:</b> do not commit compiled plug-in DLLs and PCF bundles as the source of truth. Use a <b>mapping file</b> (<code>--map</code>) so <code>pack</code> pulls the freshly built assembly and control bundle from the build output.</li>
+  <li><b>Alternative project format:</b> <code>pac solution clone --name ContosoAWOM --outputDirectory ./src/solutions --processCanvasApps</code> creates a <code>.cdsproj</code> MSBuild project; <code>pac solution sync</code> refreshes it from the environment; <code>dotnet build</code> packs it (configurable to produce managed, unmanaged or both). Good for teams already living in Visual Studio / VS Code.</li>
+</ul>
+
+<h3>Branching strategy</h3>
+<p>Branching on Power Platform has one twist that surprises pro-developers, so let me name it up front: your "working copy" is not a folder on your laptop, it is a shared, stateful environment. Keep that in mind as you read the figure.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 260" role="img" aria-label="Branching strategy">
+    <g font-size="11.5">
+      <line x1="40" y1="130" x2="790" y2="130" class="s-brand-st" stroke-width="4"/>
+      <text x="40" y="118" class="s-brand" font-weight="800" font-size="12.5">main (protected · always releasable)</text>
+      <path d="M100 130 C130 70, 170 70, 200 70 L300 70 C330 70, 340 110, 360 130" fill="none" class="s-teal-st" stroke-width="2.5"/>
+      <text x="200" y="60" class="s-teal" font-weight="700">feature/wo-escalation  (Dev env A)</text>
+      <circle cx="230" cy="70" r="5" class="s-teal"/><circle cx="280" cy="70" r="5" class="s-teal"/>
+      <text x="335" y="100" class="s-ink3" font-size="10.5">PR + checker</text>
+
+      <path d="M260 130 C290 190, 330 190, 360 190 L470 190 C500 190, 510 150, 530 130" fill="none" class="s-teal-st" stroke-width="2.5"/>
+      <text x="340" y="214" class="s-teal" font-weight="700">feature/healthgauge-v2  (Dev env B)</text>
+      <circle cx="400" cy="190" r="5" class="s-teal"/><circle cx="450" cy="190" r="5" class="s-teal"/>
+
+      <circle cx="360" cy="130" r="7" class="s-brand"/><circle cx="530" cy="130" r="7" class="s-brand"/>
+      <text x="560" y="152" class="s-ink2">tag v1.4.27</text>
+      <path d="M600 130 C620 80, 650 80, 680 80 L760 80" fill="none" class="s-amber-st" stroke-width="2.5"/>
+      <text x="640" y="70" class="s-amber" font-weight="700">release/1.4 (hotfix 1.4.27.1)</text>
+      <circle cx="720" cy="80" r="5" class="s-amber"/>
+      <path d="M720 85 L740 125" class="s-amber-st" stroke-width="1.6" stroke-dasharray="4 4"/>
+      <text x="40" y="246" class="s-ink2">Each feature branch pairs with its own development environment. Export → commit on the branch → PR → merge → build once → release.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 7.8 · Trunk-based branching for Power Platform.</b> Short-lived feature branches, a protected <code>main</code>, release tags, and release branches only for hotfixes. The Power Platform twist: an environment is a shared, stateful working copy, so isolation comes from <em>environments per developer or feature</em>, not just from branches.</figcaption>
+</figure>
+<ul>
+  <li><b>Developer environments</b> (free with the Developer Plan or provisioned via Managed Environments) give each developer or feature an isolated working copy. Recreate them from <code>main</code> by importing the unmanaged solution packed from source.</li>
+  <li><b>Shared Dev</b> is acceptable for a small team, with the discipline that an export captures everyone's changes; then the branch is per release rather than per feature.</li>
+  <li><b>Merge conflicts</b> in solution XML are real but rare when work is split by component. Conflicts in <code>Solution.xml</code> (version, root components) are trivial; take both sides' components.</li>
+  <li><b>Hotfixes</b>: branch from the release tag, fix in a Dev environment restored from that tag, bump the revision, release, and merge back to <code>main</code>.</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">07.9</span>Beyond the solution: data, tests, packages and rollback</h2>
+<p>At this point Dev has a pipeline that works beautifully for the solution. Then Marcus opens AWOM in a brand-new Test environment and the region dropdown is empty. A solution carries <em>metadata and components</em>. A real release also needs reference data, automated tests, a deployment order across several solutions, and a plan for when things go wrong. In my experience, architects are judged on exactly these gaps.</p>
+
+<h3>What does not travel in a solution</h3>
+<p>I keep this table next to every release runbook I write:</p>
+<div class="table-wrap"><table>
+<tr><th>Item</th><th>Why it is not in the solution</th><th>How Contoso handles it</th></tr>
+<tr><td>Business data and reference data rows (e.g. <code>cu_location</code> sites, regions)</td><td>Solutions transport schema, not rows</td><td>Configuration Migration tool schema + data file, imported by the pipeline (see below), or upsert by alternate key</td></tr>
+<tr><td>Environment variable <em>current values</em></td><td>Belong to each environment</td><td>Deployment settings file per environment</td></tr>
+<tr><td>Connections</td><td>Credentials are per environment and per identity</td><td>Created once per environment by the service account; referenced by ID</td></tr>
+<tr><td>Application users, team memberships, Entra group links</td><td>Environment security configuration</td><td>Scripted (<code>pac admin assign-user</code>) and documented in the environment runbook</td></tr>
+<tr><td>Environment settings (auditing, plug-in trace, Managed Environment policies)</td><td>Environment-level, not solution-level</td><td>Admin runbook / PPAC; Power Platform admin automation for consistency</td></tr>
+<tr><td>DLP policies</td><td>Tenant/environment governance</td><td>Owned by the CoE (Module 08); changes go through their own approval</td></tr>
+<tr><td>Azure resources (Function App, Service Bus, Key Vault)</td><td>Outside Power Platform</td><td>Bicep/Terraform in the same repo, deployed by the same release before the solution import</td></tr>
+<tr><td>Power BI workspace content</td><td>Separate ALM (deployment pipelines, Git integration in Fabric)</td><td><i>Asset Health</i> report via Fabric deployment pipelines</td></tr>
+</table></div>
+
+<h3>Reference data with the Configuration Migration tool</h3>
+<p>This is how Marcus gets his regions back. Lookup-heavy reference data (locations, asset types held in tables, approval matrices) must have the <b>same GUIDs</b> in every environment or lookups break. The Configuration Migration tool exports rows with their IDs and re-imports them as upserts.</p>
+<div class="code" data-title="PAC CLI · reference data (Windows, at time of writing)"><pre><code># 1. Build a schema once (GUI): choose tables and columns, e.g. cu_location (cu_name, cu_region, cu_latitude, cu_longitude)
+pac tool cmt
+# 2. Export rows from Dev using that schema
+pac data export --schemaFile ./data/awom-reference.schema.xml --dataFile ./data/awom-reference-data.zip --environment https://contoso-awom-dev.crm.dynamics.com
+# 3. Import into the target as part of the release (upserts by primary key)
+pac data import --data ./data/awom-reference-data.zip --environment https://contoso-awom-test.crm.dynamics.com</code></pre></div>
+<p>Keep the schema and the data zip in source control next to the solution. For data that is mastered elsewhere (Maximo locations), prefer an integration that upserts by alternate key over copying data between environments.</p>
+
+<h3>Packages: one deployable unit for several solutions</h3>
+<p>With segmented solutions, order matters: Core before Integration, Automation and Apps. A <b>Package Deployer</b> package bundles several solutions, configuration data and optional custom code that runs before or after import, into one artefact.</p>
+<div class="code" data-title="PAC CLI · package"><pre><code>pac package init --outputDirectory ./deploy/ContosoAWOM.Package
+pac package add-solution --path ./out/ContosoAWOM_Core_managed.zip
+pac package add-solution --path ./out/ContosoAWOM_Integration_managed.zip
+pac package add-solution --path ./out/ContosoAWOM_Automation_managed.zip
+pac package add-solution --path ./out/ContosoAWOM_Apps_managed.zip
+dotnet publish ./deploy/ContosoAWOM.Package          # produces a .pdpkg.zip under bin/Release
+pac package deploy --package ./deploy/ContosoAWOM.Package/bin/Release/ContosoAWOM.Package.pdpkg.zip --environment https://contoso-awom-test.crm.dynamics.com</code></pre></div>
+<p>Packages are also what ISVs ship to AppSource. For a single-solution app they add little; for AWOM's four solutions plus reference data they make the release order explicit and testable.</p>
+
+<h3>Automated tests in the pipeline</h3>
+<p>A pipeline that deploys untested code is just a faster way to break things. Here is the testing ladder Contoso climbs, cheapest first:</p>
+<ul>
+  <li><b>Unit tests at build time:</b> plug-in logic (<code>Contoso.AWOM.Plugins.WorkOrderValidation</code>) with a Dataverse fake context, run by <code>dotnet test</code> before packing. Failing tests stop the artefact being produced.</li>
+  <li><b>Static analysis at build time:</b> solution checker (07.7) plus your linters for TypeScript (PCF) and C#.</li>
+  <li><b>UI and flow tests after deploying to Test:</b> <b>Power Apps Test Engine</b> runs Power Fx test plans against a deployed canvas or model-driven app (<code>pac test run --test-plan-file testPlan.fx.yaml …</code>). Contoso's starting plan is in <a href="../code/testing/testPlan.fx.yaml">code/testing/testPlan.fx.yaml</a>.</li>
+  <li><b>Smoke tests:</b> a few Web API calls as the SPN (create a draft work order, check that the plug-in set <code>cu_approvalrequired</code>, delete it) prove the deployment is alive before the Prod approval is even requested.</li>
+</ul>
+
+<h3>Rollback is a roll forward</h3>
+<p>And now the question every CAB asks: "What is the rollback plan?" Here is the uncomfortable truth. You cannot simply re-import an older version of a managed solution over a newer one. So plan recovery explicitly:</p>
+<ol>
+  <li><b>Roll forward (default):</b> fix on a hotfix branch, bump the revision, release through the same pipeline. Fast when the pipeline is fast, which is another reason to automate.</li>
+  <li><b>Rebuild the previous release with a higher version:</b> check out the last good tag, stamp a higher revision (<code>1.4.27.2</code>) and release it. Because the artefact is built from source, this is always possible.</li>
+  <li><b>Feature switches:</b> a Yes/No environment variable (for example "Push WOs to Maximo") lets you disable a new behaviour without a deployment.</li>
+  <li><b>Environment backup/restore</b> as last resort: system backups are automatic; take a manual backup before a risky release. Restoring rolls back <em>data</em> too, so it is a business decision, not a developer's.</li>
+</ol>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a release that had to be reversed (for example a Maximo or Oracle Fusion change) and what "roll forward" versus "restore" meant for the business on the day.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s10"><span class="num">07.10</span>Choosing the ALM approach</h2>
+<p>We have walked through a lot of tooling. Let me step back, because not every team needs all of it. The right road depends on who is driving. Here is how I would advise a team, with AWOM as the third row:</p>
+<div class="table-wrap"><table>
+<tr><th>Situation</th><th>Recommended approach</th><th>Why</th></tr>
+<tr><td>Citizen makers, departmental apps, no Git skills</td><td>Power Platform pipelines (platform or custom host), Managed Environments</td><td>In-product, no infrastructure, governed by admins</td></tr>
+<tr><td>Fusion team: makers plus a few pro-developers</td><td>Pipelines for promotion + Git integration for history; Azure DevOps/GitHub for plug-in and PCF builds</td><td>Each persona uses the tool they know; one solution artefact</td></tr>
+<tr><td>Enterprise app with code, tests, CAB and multiple systems (AWOM)</td><td>Azure DevOps Build Tools or GitHub Actions end to end, SPN, environment approvals; pipelines optional for makers' Dev→Test</td><td>Full control: PR gates, checker, automated tests, coordinated Azure + Power Platform release</td></tr>
+<tr><td>ISV / multi-tenant distribution</td><td>Build Tools/GitHub + package deployer (<code>pac package</code>) or AppSource</td><td>Packages bundle several solutions and data</td></tr>
+<tr><td>One-off move of a prototype</td><td>Manual export/import of a managed solution, then move to one of the above</td><td>Acceptable once; not a process</td></tr>
+</table></div>
+
+<h3>Managed vs unmanaged: the decision table</h3>
+<p>And because this question comes up in every design review (and on the exam), here it is in one place:</p>
+<div class="table-wrap"><table>
+<tr><th>If you need to…</th><th>Use</th></tr>
+<tr><td>Develop and customise components</td><td>Unmanaged, in a development environment</td></tr>
+<tr><td>Deploy to Test, UAT, Prod or any customer environment</td><td>Managed</td></tr>
+<tr><td>Remove components cleanly when they are deleted in Dev</td><td>Managed + Upgrade</td></tr>
+<tr><td>Uninstall the whole app and its data</td><td>Managed (delete solution)</td></tr>
+<tr><td>Allow customers or downstream teams to extend some components</td><td>Managed with <b>managed properties</b> set to allow customisation of those components</td></tr>
+<tr><td>Recreate a Dev environment from source</td><td>Unmanaged, packed from source control</td></tr>
+<tr><td>Hotfix production "right now"</td><td>Still managed: hotfix branch → revision bump → release. Never an unmanaged edit in Prod.</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s11"><span class="num">07.11</span>ALM anti-patterns</h2>
+<p>Finally, the rogues' gallery. You will recognise several of these from Contoso's Thursday evening, and probably a few from your own career. Each one has a symptom you can spot in a support ticket and a fix from this module:</p>
+<div class="table-wrap"><table>
+<tr><th>Anti-pattern</th><th>Symptom</th><th>Fix</th></tr>
+<tr><td>Building in the Default environment / Default solution</td><td>Components with <code>cr123_</code> prefix, no way to move them cleanly</td><td>Dedicated Dev environment, custom publisher <code>cu</code>, solution from day one</td></tr>
+<tr><td>Unmanaged in Prod</td><td>Cannot remove components; changes made in Prod; "which version is live?"</td><td>Managed only downstream; lock down customisation rights</td></tr>
+<tr><td>Hotfixes in Test/Prod</td><td>Active layers hide later deployments</td><td>Remove active customisations; hotfix via release branch</td></tr>
+<tr><td>Hard-coded URLs and emails</td><td>Test flows call Dev Maximo</td><td>Environment variables + deployment settings</td></tr>
+<tr><td>Dev current values exported</td><td>Prod quietly uses Dev values</td><td>Remove current value from solution before export</td></tr>
+<tr><td>Personal connections</td><td>Flows stop when a maker leaves</td><td>Connection references bound to service account/SPN connections</td></tr>
+<tr><td>Manual zip passing</td><td>No history, no review, no repeatability</td><td>Pipelines or CI/CD with source control</td></tr>
+<tr><td>Re-exporting from Test to Prod</td><td>Prod gets something nobody tested from source</td><td>Build once, promote the same artefact</td></tr>
+<tr><td>Version never increases</td><td>Imports behave unexpectedly; no traceability</td><td>Pipeline stamps build number</td></tr>
+<tr><td>Twenty micro-solutions</td><td>Dependency hell, long release checklists</td><td>Segment by owner and change rate (3–5 solutions)</td></tr>
+<tr><td>Secrets in settings files or env var defaults</td><td>API keys in Git history</td><td>Secret env vars → Key Vault; CI secrets/federation</td></tr>
+<tr><td>Pipelines running as a person</td><td>Breaks on password change/MFA; flows owned by that person</td><td>Service principal application user; delegated deployments</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s12"><span class="num">07.12</span>Self-check</h2>
+<div class="selfcheck">
+<ol>
+  <li><b>A form change deployed to Prod as managed version 1.4.27.0 does not appear. Version is correct. What do you check first?</b>
+    <details class="answer"><summary>Answer</summary>Solution layers on that form in Prod: an unmanaged active layer from a direct edit overrides the managed layer. Remove active customizations, then prevent direct edits.</details></li>
+  <li><b>What is the difference between Upgrade and Update when importing a managed solution?</b>
+    <details class="answer"><summary>Answer</summary>Upgrade removes components no longer in the new version (and rolls up patches); Update replaces components but leaves removed ones in place.</details></li>
+  <li><b>How do you supply environment variable values and connection references to an unattended import?</b>
+    <details class="answer"><summary>Answer</summary>A deployment settings file generated with <code>pac solution create-settings</code>, filled per environment, passed with <code>--settings-file</code> or the task/action's deployment settings input.</details></li>
+  <li><b>What must be true in Azure for a Secret environment variable to work?</b>
+    <details class="answer"><summary>Answer</summary>The secret is in Key Vault; the subscription has the <code>Microsoft.PowerPlatform</code> resource provider registered; the Dataverse service principal has Key Vault Secrets User (or Get secret) access; the variable stores the secret's reference path.</details></li>
+  <li><b>In Power Platform pipelines, how can a maker deploy to Prod without having any rights in Prod?</b>
+    <details class="answer"><summary>Answer</summary>A delegated deployment stage that runs as a service principal (application user in Prod), with approval via the <code>OnApprovalStarted</code> extension.</details></li>
+  <li><b>Name the GitHub actions for export, unpack, pack, check and import.</b>
+    <details class="answer"><summary>Answer</summary><code>microsoft/powerplatform-actions/export-solution</code>, <code>unpack-solution</code>, <code>pack-solution</code>, <code>check-solution</code>, <code>import-solution</code> (all <code>@v1</code>, after <code>actions-install</code>).</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Production is a deployment target, not a workspace. If a change did not come from source control through an automated, identity-based, versioned deployment of a managed solution, it did not happen properly. Configuration differs per environment; the artefact never does. Get this right, and the next Thursday evening release is a pull request, a green build and an approval click from Elena.</p>
+</div>
+
+<p>So the road is built: every change now travels from Dev to Prod the same way, carried by an identity that is not a person. Which raises the question Sam has been waiting to ask all course: who is allowed on that road, which connectors may AWOM talk to, and how do we prove the whole thing is safe and of good quality? In the final module, Sam takes the lead on security, governance and quality, and we bring the whole Contoso story together.</p>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-10-alm-pipelines.html">Demo D10 · Solutions, env vars &amp; pipelines</a> adds env vars and connection references to ContosoAWOM, creates deployment settings, and deploys Dev → Test with Power Platform pipelines. <a href="../demos/demo-11-github-actions.html">Demo D11 · Source control &amp; GitHub Actions</a> exports, unpacks, reviews and releases with GitHub Actions, with Azure DevOps YAML alongside.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

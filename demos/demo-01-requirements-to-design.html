@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D1 · Requirement → design with Copilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D1</div>
+<span class="kicker">Demo D1 · supports Module 01</span>
+<h1>Requirement → Design with Copilot</h1>
+<p class="lead">This is where the Contoso story starts on screen. Marcus the planner has handed us requirement R-07: Priya needs to raise a work order from a failed inspection, Elena must approve the expensive ones, and Maximo has to hear about it quickly. I'm going to let Copilot draft a data model and solution plan in moments, and then do the part that is actually our job as architects: challenge that draft against the six principles and write down what we decided, as an ADR and an SDD outline. What we're proving is simple. AI drafts fast; architects decide.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Show that AI drafts fast and architects decide; turn R-07 into explicit, recorded decisions.</div>
+  <div><b>You will show</b>Plan designer (or M365 Copilot) draft → critique table → ADR-0004 → SDD outline.</div>
+  <div><b>Where you work</b><code>Contoso-AWOM-Dev</code> in make.powerapps.com (Plan designer); Microsoft 365 Copilot in the browser; VS Code for Markdown.</div>
+  <div><b>Ready-made assets</b><a href="../code/prompts/plan-designer-prompt.md">plan-designer-prompt.md</a> · <a href="../code/prompts/critique-prompt.md">critique-prompt.md</a> · <a href="../code/prompts/adr-generation-prompt.md">adr-generation-prompt.md</a> · <a href="../code/prompts/sdd-outline-template.md">sdd-outline-template.md</a></div>
+  <div><b>Fallback</b>If Copilot is unavailable or slow, show the "typical draft" in Part B of this page and run the critique on it.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 178" role="img" aria-label="Demo D1 route: 5 parts">
+    <rect x="10" y="20" width="149" height="138" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">Frame the</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">requirement</text><path d="M160 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M169 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="173" y="20" width="149" height="138" rx="12" class="s-teal-soft"/><circle cx="197" cy="46" r="14" class="s-teal"/><text x="197" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="219" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="187" y="84" font-size="12" font-weight="700" class="s-ink">Copilot drafts</text><text x="187" y="100" font-size="12" font-weight="700" class="s-ink">the plan</text><path d="M323 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M332 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="336" y="20" width="149" height="138" rx="12" class="s-blue-soft"/><circle cx="360" cy="46" r="14" class="s-blue"/><text x="360" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="382" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="350" y="84" font-size="12" font-weight="700" class="s-ink">Critique against</text><text x="350" y="100" font-size="12" font-weight="700" class="s-ink">the principles</text><path d="M485 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M494 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="498" y="20" width="149" height="138" rx="12" class="s-amber-soft"/><circle cx="522" cy="46" r="14" class="s-amber"/><text x="522" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="544" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="512" y="84" font-size="12" font-weight="700" class="s-ink">Record the</text><text x="512" y="100" font-size="12" font-weight="700" class="s-ink">decision as an</text><text x="512" y="116" font-size="12" font-weight="700" class="s-ink">ADR</text><path d="M648 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M657 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="661" y="20" width="149" height="138" rx="12" class="s-brand-soft"/><circle cx="685" cy="46" r="14" class="s-brand"/><text x="685" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="707" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="675" y="84" font-size="12" font-weight="700" class="s-ink">Drop it into the</text><text x="675" y="100" font-size="12" font-weight="700" class="s-ink">SDD outline</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D1.</b> 5 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D1.1</span>Before class</h2>
+<p>Here's what I set up before anyone walks into the room. None of it is glamorous, but every item on this list is something I've seen derail a live AI demo when it was skipped.</p>
+<ol class="steps">
+  <li><b>Check Plan designer availability.</b> Open <span class="ui">make.powerapps.com</span>, select <code>Contoso-AWOM-Dev</code> in the environment picker, and confirm the home page offers to describe what you want to build (Plan designer). If it is missing, check in <span class="ui">admin.powerplatform.microsoft.com → Manage → Environments → Contoso-AWOM-Dev → Settings → Features</span> that the relevant Copilot / AI features are on, and that your region supports them. Feature names move; verify on Learn.</li>
+  <li><b>Check Microsoft 365 Copilot.</b> Open <span class="ui">m365.cloud.microsoft</span> (Copilot Chat) signed in with a Copilot-licensed account. Run a one-line test prompt.</li>
+  <li><b>Open the prompt files.</b> Open the four files in <code>handbook/code/prompts/</code> in VS Code, each in its own tab, so you can copy the fenced <code>text</code> blocks quickly.</li>
+  <li><b>Prepare the repo folder.</b> Create <code>docs/adr/</code> and <code>docs/sdd/</code> in a scratch Git repo. Copy <code>sdd-outline-template.md</code> to <code>docs/sdd/AWOM-SDD.md</code>.</li>
+  <li><b>Open Module 01 at section 01.4</b> in a second browser tab. You will point back at R-07 and the decision table.</li>
+  <li><b>Do a dry run.</b> Paste the plan prompt once. Save a screenshot of the output as your fallback in case the live run is slow.</li>
+  <li><b>Set the zoom.</b> Browser zoom 125%, VS Code font 16 pt, notifications off.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D1.2</span>The demo, step by step</h2>
+<p>Read this top to bottom and perform it. Each part opens with the scene I set for the room, then the clicks and what I say while I make them, then why it matters. Every part picks up exactly where the last one left off: R-07 becomes a draft, the draft becomes a critique, the critique becomes a recorded decision, and the decision lands in the design document.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 120" role="img" aria-label="Demo D1 flow">
+    <defs><marker id="d1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="30" width="140" height="60" rx="10" class="s-soft s-line" stroke-width="1"/><text x="80" y="56" text-anchor="middle" class="s-ink" font-weight="800">A · Frame R-07</text>
+      <line x1="150" y1="60" x2="176" y2="60" class="s-ink-st" stroke-width="2" marker-end="url(#d1a)"/>
+      <rect x="180" y="30" width="140" height="60" rx="10" class="s-brand-soft"/><text x="250" y="56" text-anchor="middle" class="s-brand" font-weight="800">B · Copilot draft</text>
+      <line x1="320" y1="60" x2="346" y2="60" class="s-ink-st" stroke-width="2" marker-end="url(#d1a)"/>
+      <rect x="350" y="30" width="140" height="60" rx="10" class="s-red-soft"/><text x="420" y="56" text-anchor="middle" class="s-red" font-weight="800">C · Critique</text>
+      <line x1="490" y1="60" x2="516" y2="60" class="s-ink-st" stroke-width="2" marker-end="url(#d1a)"/>
+      <rect x="520" y="30" width="140" height="60" rx="10" class="s-amber-soft"/><text x="590" y="56" text-anchor="middle" class="s-amber" font-weight="800">D · ADR</text>
+      <line x1="660" y1="60" x2="686" y2="60" class="s-ink-st" stroke-width="2" marker-end="url(#d1a)"/>
+      <rect x="690" y="30" width="120" height="60" rx="10" class="s-teal-soft"/><text x="750" y="56" text-anchor="middle" class="s-teal" font-weight="800">E · SDD</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure D1.1 · Demo flow.</b> Capture → Classify → Decide → Record from Module 01, with Copilot accelerating the first draft.</figcaption>
+</figure>
+
+<div class="demo-part"><span class="k">Part A</span>Frame the requirement</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Picture Priya standing next to a leaking pump at Pump Station 7, phone in hand, one bar of signal. She has just marked the inspection as <i>Fail</i>. What happens next is requirement R-07, and it's the requirement we'll carry through the whole course. Let me read it to you, and I want you to listen for the decisions hiding inside it. There are five: a UI, data, a business rule, a human process and an integration with a latency budget. Copilot will find some of them. Our job is to find all of them, and to decide.</p></div>
+<ol class="steps">
+  <li>Show R-07 in <a href="../modules/01-design-principles.html#s4">Module 01 · 01.4</a>. Read it aloud, slowly:
+    <div class="callout imagine"><div class="label">R-07</div><p>"As a field technician, I want to raise a work order from an inspection when the result is <i>Major Issue</i> or <i>Fail</i>, so that repairs start the same day. Work orders over $5,000 need Ops Manager approval. Approved orders must appear in Maximo within 15 minutes. Must work with poor signal."</p></div></li>
+  <li>Highlight the NFR phrases with the learner: "same day", "over $5,000", "within 15 minutes", "poor signal". Write them on the whiteboard as <b>offline</b>, <b>configurable threshold</b>, <b>latency budget + outage tolerance</b>. Say: "These four phrases are the non-functional requirements. They're the ones that will hurt us if we miss them."</li>
+  <li>Point at the board and name the five hidden decisions out loud: a mobile UI for Priya, a data model for assets, inspections and work orders, the $5,000 approval rule, Elena's approval as a human process, and the Maximo hand-off with its 15-minute budget.</li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Capture → Classify → Decide → Record from Module 01 starts here, with classification. Most failed projects I've seen didn't fail on the build; they failed because a phrase like "must work with poor signal" was read as a nice-to-have instead of an architectural constraint. If you've ever run a Maximo upgrade, you know the requirement that bites you in UAT is always the one nobody wrote on the board.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"In Maximo terms, where would you have put the $5,000 rule?" (Typical answer: a condition in a workflow or an automation script on WORKORDER.) "And if someone loads WOs through MIF, does the rule still run?" That is the server-side question we come back to in Part C.</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Copilot drafts the plan</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>So we've got R-07 classified on the board. Now let's see how far Copilot gets on its own. Watch what I give it: context and constraints, not just the story. Our publisher prefix, our table names, the fact that Maximo is the system of record. A prompt without our names and limits produces a generic answer we can't use, and I'd rather show you a useful draft than a pretty one.</p></div>
+<ol class="steps">
+  <li>In <span class="ui">make.powerapps.com</span> (environment <code>Contoso-AWOM-Dev</code>), on <span class="ui">Home</span>, click into the "describe what you want to build" box (Plan designer). Say: "This is Plan designer. It turns a description into personas, stories, tables and suggested apps."</li>
+  <li>Paste the full prompt from <a href="../code/prompts/plan-designer-prompt.md">plan-designer-prompt.md</a>. Scroll to the OUTPUT section and point out that I'm telling it exactly which headings to use. Key part:
+<div class="code" data-title="code/prompts/plan-designer-prompt.md (excerpt)"><pre><code>OUTPUT (use headings exactly)
+1. Personas and the app each one uses (canvas, model-driven, Power Pages, Teams, Copilot Studio) with one-line reason.
+2. Data model: for each table give columns (logical name, type), primary name column, ownership
+   (user/team or organization), relationships with cascade behaviour, alternate keys, and choices
+   (say global or local).
+3. Business logic: each rule, where it runs (client, business rule, Power Fx formula column, plug-in,
+   cloud flow, Azure) and why.
+4. Integration with Maximo: pattern (sync, async, batch), direction, error handling.
+5. Security: business units, teams, roles, column security.
+6. Assumptions and open questions (at least 5).</code></pre></div></li>
+  <li>Press <span class="ui">Enter</span> / <span class="ui">Generate</span>. While it works, explain that Plan designer produces personas, user stories, a proposed data model (tables and relationships it can create in Dataverse) and suggested apps and flows. Do <b>not</b> accept the creation of tables yet; we only want the plan.</li>
+  <li>Open the proposed <span class="ui">data model</span> view and the <span class="ui">solution</span> summary. Scroll slowly. Say: "Honestly, this is impressive for a first pass. Now hold that thought, because in a moment we're going to look for what it got wrong."</li>
+</ol>
+<div class="expect">A plan with 2–4 personas, 4–6 tables close to <code>cu_asset</code>, <code>cu_workorder</code>, <code>cu_inspection</code>, one or two apps and one or two flows. Usually: some relationship behaviours missing, threshold hard-coded, Maximo integration as a direct flow call.</div>
+<div class="shot"><b>Screenshot slot · Plan designer output (personas + data model)</b>Replace with your tenant screenshot: make.powerapps.com → Home → Plan designer → generated plan → Data model tab</div>
+
+<h4>Fallback: typical draft (show this if Copilot is unavailable)</h4>
+<div class="code" data-title="Typical Copilot draft (abridged, from a dry run)"><pre><code>Personas: Field Technician (canvas mobile app), Ops Manager (approvals in Teams), Planner (model-driven app)
+Tables:
+  Asset (cu_asset): Name, Asset Type (choice), Status (choice), Location (text), Maximo ID (text)
+  Inspection (cu_inspection): Asset (lookup), Date, Result (choice), Notes, Photo
+  Work Order (cu_workorder): Title, Asset (lookup), Inspection (lookup), Priority, Status, Estimated Cost
+Logic:
+  - In the canvas app, if Estimated Cost > 5000 set Approval Required = true
+  - Cloud flow "When work order approved" calls Maximo REST API with HTTP action
+Integration: Power Automate flow with HTTP connector to Maximo, retry policy default
+Security: Security roles Technician, Manager
+Open questions: Is offline needed? What happens if Maximo is unavailable? ...</code></pre></div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Copilot just compressed the "Capture" step and the first half of "Decide" into a few moments. That's real value: the blank-page problem is gone. But notice what a draft is. It's the same thing you get when a vendor hands you a solution design on day two of a project: plausible, well formatted, and built on assumptions nobody has checked yet. The context in the prompt is why it used our <code>cu_</code> names at all.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Looking at this draft, what's the first thing you'd challenge?" Collect two or three answers on the board; we'll see whether Copilot spots them too.</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>Critique against the principles</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>We have a draft that looks finished. This is the moment where a lot of teams stop, accept the tables and start building. Let's not. I'm going to turn Copilot into a sceptical reviewer of its own output, and then I'm going to review the reviewer. The model is a sparring partner, not an authority.</p></div>
+<ol class="steps">
+  <li>In the same conversation (or in M365 Copilot with the draft pasted), paste <a href="../code/prompts/critique-prompt.md">critique-prompt.md</a>. Say: "I'm asking it to check its own draft against the six principles and against R-07's non-functional requirements."</li>
+  <li>While it runs, open a blank table on the whiteboard or in VS Code with the columns <i>Finding · Principle · Our decision</i>.</li>
+  <li>Walk through the model's findings. Keep, reject or add. Fill the table live, and compare against the answers the room gave you at the end of Part B. Aim for these rows:</li>
+</ol>
+<div class="table-wrap"><table>
+<tr><th>Finding in the draft</th><th>Principle / NFR</th><th>Our decision</th><th>Where it is built</th></tr>
+<tr><td>Approval rule in the canvas app</td><td>Separation of concerns</td><td>Server-side plug-in sets <code>cu_approvalrequired</code></td><td>Module 05 · <a href="demo-05-dataverse-plugin.html">D5</a></td></tr>
+<tr><td>5000 hard-coded</td><td>Loose coupling, DRY</td><td>Environment variable <code>cu_ApprovalThreshold</code> (default 5000)</td><td>Module 07 · <a href="demo-10-alm-pipelines.html">D10</a></td></tr>
+<tr><td>Flow calls Maximo directly</td><td>Loose coupling; outage NFR</td><td>Service endpoint → Service Bus → Function (ADR-0003)</td><td>Module 05 · <a href="demo-08-service-bus-integration.html">D8</a></td></tr>
+<tr><td>Location stored as text</td><td>Data integrity, reporting</td><td>Table <code>cu_location</code>, lookup, Restrict delete; global choice <code>cu_region</code></td><td>Module 02 · <a href="demo-02-dataverse-model-environments.html">D2</a></td></tr>
+<tr><td>No cascade behaviours</td><td>Data model</td><td>Inspections parental; WOs restrict delete</td><td>D2</td></tr>
+<tr><td>No alternate key</td><td>Integration idempotency</td><td>AK on <code>cu_maximoassetid</code>; upsert</td><td>D2</td></tr>
+<tr><td>Offline not designed</td><td>NFR "poor signal"</td><td>Canvas with Dataverse offline profile</td><td>Module 03 · <a href="demo-03-canvas-components-powerfx.html">D3</a></td></tr>
+<tr><td>Roles only; no regional scoping</td><td>Security</td><td>BUs North/South + owner teams; column security on cost</td><td>Module 08 · <a href="demo-12-security-dlp-checker.html">D12</a></td></tr>
+</table></div>
+<div class="expect">At least 5 of the 8 rows are raised by the model; you add the rest. The learner sees that the model is useful but incomplete, and occasionally confidently wrong (for example claiming business rules can read environment variables).</div>
+<div class="shot"><b>Screenshot slot · critique table from Copilot</b>Replace with your tenant screenshot: Microsoft 365 Copilot Chat → critique prompt → response table</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Each row is a principle from Module 01 applied to a concrete choice. The approval rule in the canvas app is the classic one: it works perfectly until somebody imports work orders from Excel or Maximo sync writes them, and then the rule silently doesn't run. If you've ever found a Nintex workflow condition that only fired from one form, you've lived this. Look at the last column too: this table is the map of the rest of the course. Every decision here gets built in a later demo.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Which finding would cost the most to fix after go-live?" Steer to ownership and cascade behaviour (one-way doors from Module 02) and the integration pattern.</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>Record the decision as an ADR</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>We now have eight decisions in a table on the board. Here's the uncomfortable truth: if I wipe this board, half of them will be re-argued in six months by someone who wasn't in the room. So let's take the one Elena cares about most, the $5,000 approval threshold, and write it down properly as an Architecture Decision Record. Copilot is good at turning my notes into a clean ADR in our template; I stay responsible for what it says.</p></div>
+<ol class="steps">
+  <li>Paste <a href="../code/prompts/adr-generation-prompt.md">adr-generation-prompt.md</a> into M365 Copilot. The INPUT block already holds the decision for ADR-0004 (threshold in env var, enforced by plug-in). Say: "These are the first two rows of our critique table, turned into a decision."</li>
+  <li>Copy the result into <code>docs/adr/0004-approval-threshold-server-side.md</code> in VS Code.</li>
+  <li>Edit live: check the options list matches exactly what was considered, and add one consequence the model missed, for example "<i>- Offline technicians see the approval flag only after sync.</i>" Say: "That consequence came from Part A, the poor-signal phrase. The model didn't connect it; we did."</li>
+  <li>Commit: <code>git add docs/adr &amp;&amp; git commit -m "ADR-0004 approval threshold server-side"</code>.</li>
+</ol>
+<div class="code" data-title="docs/adr/0004-approval-threshold-server-side.md (expected shape)"><pre><code># ADR-0004: Enforce the work-order approval threshold server-side from an environment variable
+Status: Proposed     Date: 2026-12-15     Deciders: Solution Architect, Lead Developer, Ops Manager
+
+## Context
+Work orders over a threshold (today $5,000) need approval. Rows arrive from the canvas app,
+the model-driven app, Excel import and Maximo sync. The threshold changes about once a year.
+
+## Options considered
+1. Hard-code 5000 in the canvas app OnSelect (fast; bypassed by every other channel)
+2. Business rule, table scope (no code; cannot read env vars, value duplicated)
+3. Cloud flow on create/update (configurable; runs after save, so a window exists without the flag)
+4. Plug-in reading cu_ApprovalThreshold (server-side, in transaction, configurable)
+
+## Decision
+Option 4. Contoso.AWOM.Plugins.WorkOrderValidation (PreOperation, sync) sets cu_approvalrequired.
+
+## Consequences
++ One rule for all channels; threshold changed per environment without redeploying.
+- Requires C# skills and plug-in ALM; offline technicians see the flag only after sync.
+
+## Open points
+- Who may change the env var value in Prod (Sam, via change request)?</code></pre></div>
+<div class="shot"><b>Screenshot slot · ADR in VS Code</b>Replace with your screenshot: VS Code → docs/adr/0004-approval-threshold-server-side.md (Markdown preview side by side)</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>An ADR is the artefact your support team will thank you for. When someone opens a ticket at 2 a.m. asking "why is there a plug-in on work orders?", the answer is in the repo, with the options we rejected and why. Notice the format: context, options, decision, consequences. The consequences section is where honesty lives; a decision with only plus signs is a decision nobody challenged.</p></div>
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects of a design decision that was re-argued because nobody had written down why it was made.]</p></div>
+
+<div class="demo-part"><span class="k">Part E</span>Drop it into the SDD outline</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>One ADR on its own is a note. A set of ADRs inside a Solution Design Document is a design. So let's take the critique table from Part C and the ADR from Part D and put them where the whole team, and the next architect, will find them.</p></div>
+<ol class="steps">
+  <li>Open <code>docs/sdd/AWOM-SDD.md</code> (from <a href="../code/prompts/sdd-outline-template.md">sdd-outline-template.md</a>).</li>
+  <li>Show sections 3 (Architecture overview), 4 (Data model), 5 (Component design) and 9 (ADR log). Paste the critique table under section 5 and add ADR-0004 to the log.</li>
+  <li>Point at section 4: "the ERD goes here; we build it in Demo D2."</li>
+</ol>
+<div class="expect">An SDD skeleton with R-07 traced to components, an ADR log with 0001–0004, and a visible list of open questions.</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>This closes the loop: Capture (R-07), Classify (the board), Decide (the critique table), Record (the ADR and the SDD). The SDD is a living document, not a sign-off ritual. Section 4 is deliberately empty right now, and that empty section is our next demo.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Who in your organisation would read this SDD after go-live, and what would they look for first?" Usually the answer is support. Design the document for them.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D1.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>No Plan designer / describe box on Home</td><td>Feature off for the environment, region not supported, or UI changed</td><td>Use M365 Copilot with the same prompt; mention that Plan designer can also create the tables for you</td></tr>
+<tr><td>Plan designer truncates the prompt</td><td>Input length limit</td><td>Paste REQUIREMENT first; send CONTEXT and CONSTRAINTS as a follow-up message</td></tr>
+<tr><td>Output ignores the <code>cu_</code> names</td><td>Model paraphrased</td><td>Follow up: "Use exactly these logical names: cu_location, cu_asset, …"</td></tr>
+<tr><td>Copilot refuses or returns a generic answer</td><td>Content filters, missing context</td><td>Re-run with the full CONTEXT block; avoid pasting real customer data</td></tr>
+<tr><td>Response is very slow</td><td>Service load</td><td>Show the fallback draft on this page and continue with Part C</td></tr>
+<tr><td>Learner asks "why not just accept the generated tables?"</td><td>Fair question</td><td>Generated tables use the environment's default publisher and miss ownership and cascade decisions; we build them deliberately in D2 under publisher <code>cu</code></td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D1.4</span>Debrief: connect back to the concepts</h2>
+<p>Let's step back. We started with Priya at a leaking pump and one sentence of requirement. We now have eight explicit decisions, one of them fully recorded, and a design document with a gap labelled "data model". Copilot got us to a draft quickly; we turned the draft into decisions. Here's how that maps to what you learned in Module 01:</p>
+<ul>
+  <li><b>Capture → Classify → Decide → Record</b> (Module 01.4) is the same with or without AI. Copilot compresses "Capture" and the first half of "Decide".</li>
+  <li>The findings map to principles: rule in the UI breaks <b>separation of concerns</b>; hard-coded threshold breaks <b>loose coupling</b> and <b>DRY</b>; direct Maximo call breaks <b>loose coupling</b> and the outage NFR.</li>
+  <li>Several decisions are <b>one-way doors</b> covered in <a href="../modules/02-solution-architecture.html">Module 02</a>: ownership, cascade behaviour, alternate keys, system of record.</li>
+  <li>The ADR is the artefact your support team will thank you for: it explains <em>why</em> the plug-in exists.</li>
+</ul>
+<div class="callout trainer"><div class="label">Discussion questions</div>
+<ol>
+  <li>In your Maximo estate, which business rules live in the UI layer (application designer conditions) and would be bypassed by MIF loads? How would you find them?</li>
+  <li>Where would AI drafting save your team the most time today: requirement analysis, data modelling, ADRs, or test cases? What review step would you insist on?</li>
+</ol></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D1.5</span>Clean-up</h2>
+<ul>
+  <li>Delete the Plan designer plan if it created any draft artefacts (<span class="ui">make.powerapps.com → Plans</span> or the solution it created), so D2 starts from a clean <code>Contoso-AWOM-Dev</code>.</li>
+  <li>Keep <code>docs/adr/0004-…</code> and <code>docs/sdd/AWOM-SDD.md</code>; D2 adds the ERD to section 4.</li>
+</ul>
+<p>In the next demo, we fill that empty section 4. Sam sets up the environments, and we build the AWOM data model in Dataverse the deliberate way, with our own publisher, the ownership and cascade decisions from the critique table, and an alternate key ready for Maximo.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

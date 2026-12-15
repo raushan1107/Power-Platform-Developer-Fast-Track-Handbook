@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>References &amp; next steps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="index.html">Handbook</a> / Part III · Keep / References</div>
+<span class="kicker">Reference · official Microsoft Learn sources</span>
+<h1>References &amp; next steps</h1>
+<p class="lead">The Microsoft Learn pages behind every module, grouped by topic, plus certifications and a practical plan for what to do after class. Links point to section landing pages where possible, because deep links move more often than section roots.</p>
+
+<p>Our time with Contoso ends here, but your own projects don't. These are the Microsoft Learn pages I rely on and go back to whenever a design question comes up, grouped by the module they support. At the end I've added a simple plan for putting the course to work with your own team, because the real test of any training is what you do on Monday morning.</p>
+
+<div class="callout tip"><div class="label">Tip · read this page first</div><p>Bookmark <a href="https://learn.microsoft.com/power-platform/important-changes-coming">Important changes (deprecations) coming in Power Platform</a>. In 2026 alone it announced the deprecation of Power Apps Test Engine, of unmanaged developer environments and of new feature work on the CoE Starter Kit. Checking it once a month is the cheapest way to keep a design current.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">R.1</span>Architecture and design guidance</h2>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>Use it for</th><th>Modules</th></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/well-architected/">Power Platform Well-Architected</a></td><td>Five pillars (reliability, security, operational excellence, performance efficiency, experience optimisation), design checklists and the assessment tool</td><td>01, 02, 06, 08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/architecture">Power Platform and Copilot Studio Architecture Center</a></td><td>Reference architectures and solution ideas</td><td>01, 02</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/guidance/">Power Platform guidance</a></td><td>Adoption, governance, ALM, and product guidance in one place</td><td>All</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/guidance/adoption/">Power Platform adoption guidance</a></td><td>CoE operating model, environment strategy, maker enablement</td><td>02, 08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/">Power Platform documentation (root)</a></td><td>Start point for admin, developer and product docs</td><td>All</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">R.2</span>Build: apps, flows, Dataverse and extensibility</h2>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>Use it for</th><th>Modules</th></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/">Power Apps documentation</a></td><td>Canvas and model-driven apps, Power Fx, components</td><td>03</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/maker/canvas-apps/delegation-overview">Understand delegation in canvas apps</a></td><td>Delegable functions and data row limits</td><td>03, 06</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-automate/">Power Automate documentation</a></td><td>Cloud flows, child flows, error handling</td><td>04</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-automate/guidance/">Power Automate guidance</a></td><td>Coding guidelines, error handling, automation at scale</td><td>04</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/developer/data-platform/">Dataverse developer guide</a></td><td>Web API, SDK, plug-ins, custom APIs, service endpoints</td><td>04, 05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/developer/data-platform/plug-ins">Use plug-ins to extend business processes</a></td><td>Plug-in design, registration, event pipeline stages</td><td>04, 05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/developer/component-framework/overview">Power Apps component framework (PCF) overview</a></td><td>Building code components</td><td>05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/connectors/custom-connectors/">Custom connectors</a></td><td>OpenAPI definitions, authentication, policies, certification</td><td>05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/connectors/">Connectors reference</a></td><td>Actions, triggers and known limits per connector</td><td>04, 05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/developer/data-platform/azure-integration">Azure integration (Dataverse)</a></td><td>Service endpoints, Service Bus, webhooks</td><td>05</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-pages/">Power Pages documentation</a></td><td>External sites (Contractor Portal)</td><td>02</td></tr>
+<tr><td><a href="https://learn.microsoft.com/microsoft-copilot-studio/">Microsoft Copilot Studio documentation</a></td><td>Agents (Maintenance Assistant)</td><td>02, 05</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">R.3</span>Scale, limits and monitoring</h2>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>Use it for</th><th>Modules</th></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/developer/data-platform/api-limits">Service protection API limits (Dataverse)</a></td><td>6,000 requests / 20 min execution time per 5-minute window, 52+ concurrent, per user per web server; Retry-After handling</td><td>06</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/api-request-limits-allocations">Requests limits and allocations</a></td><td>Power Platform request entitlements per licence per 24 hours</td><td>06</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-automate/limits-and-config">Power Automate limits and configuration</a></td><td>Run duration, concurrency, loops, timeouts, IP addresses</td><td>04, 06</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/">Power Platform admin documentation</a></td><td>Capacity, analytics, Inventory, Usage, Monitor</td><td>06, 08</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">R.4</span>ALM and DevOps</h2>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>Use it for</th><th>Modules</th></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/alm/">ALM with Microsoft Power Platform</a></td><td>Solutions, layering, environment strategy, source control</td><td>07</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/alm/pipelines">Pipelines in Power Platform</a></td><td>In-product deployment pipelines</td><td>07</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/alm/devops-build-tools">Power Platform Build Tools for Azure DevOps</a></td><td>Pipeline tasks (export, unpack, checker, import)</td><td>07</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/alm/devops-github-actions">GitHub Actions for Power Platform</a></td><td>Workflow actions for solutions</td><td>07</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/developer/cli/introduction">Power Platform CLI (PAC) introduction and reference</a></td><td>Every <code>pac</code> command and parameter</td><td>05, 07, 08</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">R.5</span>Security, governance and quality</h2>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>Use it for</th><th>Modules</th></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/wp-security">Security in Power Platform (admin)</a></td><td>Security concepts, roles, business units, teams</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/wp-data-loss-prevention">Data policies</a></td><td>Classic DLP concepts, design-time vs runtime, policy change process and latency</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/advanced-connector-policies">Advanced connector policies</a></td><td>Allow-list connector governance, mixed mode, migration from data policies</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/admin/managed-environment-overview">Managed Environments overview</a></td><td>Sharing limits, usage insights, solution checker enforcement, IP firewall, CMK, routing</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/guidance/coe/starter-kit">CoE Starter Kit transition to Power Platform admin center</a></td><td>What replaced the Starter Kit: Inventory, Usage, Monitor, Actions</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-apps/maker/data-platform/use-powerapps-checker">Solution checker</a></td><td>Running the checker, report columns, the full rule list</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/developer/playwright-samples/overview">Power Platform Playwright samples</a></td><td>Automated UI tests for canvas and model-driven apps (replaces Test Engine)</td><td>08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/power-platform/important-changes-coming">Important changes (deprecations) coming in Power Platform</a></td><td>Deprecations that affect designs: Test Engine, unmanaged developer environments, and more</td><td>All</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">R.6</span>Certifications and courses</h2>
+<div class="callout exam"><div class="label">For the exam · what changed in 2026</div>
+<p>The Power Platform certification paths moved in 2026. <b>PL-400</b> was retired on 30 October 2026 and replaced by <b>AB-400</b>, which leads to the same <i>Power Platform Developer Associate</i> certification. <b>PL-600</b> (Solution Architect) was retired on 30 June 2026; the architect-level path is now <b>AB-100</b> (Agentic AI Business Solutions Architect Expert). The "For the exam" callouts in this handbook still map to the skills those exams test. Check the pages below for the current skills outline before you book.</p></div>
+<div class="table-wrap"><table>
+<tr><th>Resource</th><th>What it is</th><th>Fits after</th></tr>
+<tr><td><a href="https://learn.microsoft.com/training/courses/ab-400t00">Course AB-400T00: Extend Microsoft Power Platform Solutions with code and AI</a></td><td>3-day instructor-led course with hands-on labs (your lab course): extensibility, code apps, Foundry and Copilot Studio integration</td><td>Modules 03–07</td></tr>
+<tr><td><a href="https://learn.microsoft.com/credentials/certifications/exams/ab-400/">Exam AB-400</a> · <a href="https://learn.microsoft.com/credentials/certifications/power-platform-developer-associate/">Power Platform Developer Associate</a></td><td>Developer certification (replaced PL-400)</td><td>Modules 03–07 + AB-400T00</td></tr>
+<tr><td><a href="https://learn.microsoft.com/credentials/certifications/exams/ab-100/">Exam AB-100</a> · <a href="https://learn.microsoft.com/training/courses/ab-100t00">Course AB-100T00</a></td><td>Agentic AI Business Solutions Architect Expert: architecture of AI and agent-based business solutions (requires a qualifying associate certification, for example Power Platform Developer Associate)</td><td>Modules 01, 02, 06–08</td></tr>
+<tr><td><a href="https://learn.microsoft.com/credentials/certifications/exams/pl-400/">Exam PL-400 (retired)</a> · <a href="https://learn.microsoft.com/credentials/certifications/exams/pl-600/">Exam PL-600 (retired)</a></td><td>Retired exam pages; the skills outlines are still a useful checklist</td><td>Reference</td></tr>
+<tr><td><a href="https://learn.microsoft.com/training/powerplatform/">Microsoft Learn: Power Platform training</a></td><td>Free self-paced learning paths and modules</td><td>Any time</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">R.7</span>Next steps: a 30-60-90 day plan</h2>
+<div class="table-wrap"><table>
+<tr><th>When</th><th>Do this</th><th>Handbook support</th></tr>
+<tr><td><b>Week 1</b></td><td>Pick one production app your team supports. Walk the security layers (Figure 8.1) and the anti-pattern table (Module 01). Write three ADRs for decisions you find undocumented.</td><td><a href="modules/01-design-principles.html">Module 01</a>, <a href="modules/08-security-governance.html">Module 08</a></td></tr>
+<tr><td><b>30 days</b></td><td>Run Solution Checker on every solution your team owns; fix Critical and High. Check that no team asset lives in the Default environment or an unmanaged developer environment.</td><td><a href="cheat-sheet.html#s10">Review checklist</a></td></tr>
+<tr><td><b>60 days</b></td><td>Put one solution under source control with an automated pipeline (export, unpack, checker gate, managed import). Add unit tests for one plug-in or Function.</td><td><a href="modules/07-alm-devops.html">Module 07</a>, <a href="demos/demo-11-github-actions.html">D11</a>, <a href="code/testing/README.md">code/testing</a></td></tr>
+<tr><td><b>90 days</b></td><td>Review data policies with your platform admin; plan the advanced connector policy pilot on one environment group. Add a Playwright regression test for your most critical user journey. Book AB-400 (or AB-100).</td><td><a href="modules/08-security-governance.html#s6">08.6</a>, <a href="#s6">R.6</a></td></tr>
+</table></div>
+
+<div class="callout trainer"><div class="label">From the trainer</div><p>Microsoft Learn URLs occasionally move. If a link here fails, search Learn for the page title shown; the title is more stable than the path. Treat every number in this handbook as "true at time of writing" and confirm it on Learn before you put it in a design document.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architect's cheat sheet · Power Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="index.html">Handbook</a> / Part III · Keep / Cheat sheet</div>
+<span class="kicker">Reference · print it, pin it</span>
+<h1>Architect's cheat sheet</h1>
+<p class="lead">The decisions you make every week, on as few pages as possible: which component, where the logic goes, which integration pattern, how to package, the PAC CLI commands you actually use, the limits that bite, naming, Power Fx and expression snippets, and a review checklist.</p>
+
+<p>Keep this page open in a design review or when you're helping a support team untangle a ticket. Everything we worked through with Contoso is boiled down here to the tables and commands you'll actually reach for. Print it, pin it next to your screen, and when someone asks "should this be a flow or a plug-in?", let the table start the conversation for you.</p>
+
+<div class="callout trap"><div class="label">Verify on Learn</div><p>Limits, licences and preview features change. Numbers here are correct to the best of our knowledge at the time of writing (late 2026) and are marked "verify". Check the linked Microsoft Learn pages on <a href="references.html">References</a> before you rely on a number in a design.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">1</span>Component choice</h2>
+<div class="table-wrap"><table>
+<tr><th>If the requirement says…</th><th>Choose</th><th>Not</th><th>Why</th></tr>
+<tr><td>Mobile, task-focused, custom layout, offline, camera/GPS</td><td><b>Canvas app</b></td><td>Model-driven</td><td>Pixel control, device features, offline profile</td></tr>
+<tr><td>Data-dense back office, many related tables, role-based forms, BPF</td><td><b>Model-driven app</b></td><td>Canvas</td><td>Generated UI, security-trimmed, low maintenance</td></tr>
+<tr><td>External or anonymous users, partners, customers</td><td><b>Power Pages</b></td><td>Sharing an internal app with guests</td><td>Web roles, table permissions, external identity providers</td></tr>
+<tr><td>Event, schedule or approval orchestration across services</td><td><b>Cloud flow</b></td><td>Canvas formulas</td><td>Runs server-side with retry, monitoring, connectors</td></tr>
+<tr><td>Rule that must hold for every channel, inside the transaction</td><td><b>Plug-in</b> (or table-scope business rule if simple)</td><td>Flow, canvas formula</td><td>Synchronous, transactional, cannot be bypassed</td></tr>
+<tr><td>Interactive analytics, trends, large aggregations</td><td><b>Power BI</b></td><td>Canvas charts</td><td>Semantic model, performance at scale</td></tr>
+<tr><td>Conversational help, Q&amp;A over knowledge, guided actions</td><td><b>Copilot Studio agent</b></td><td>Chat-style canvas app</td><td>Topics, knowledge, actions, channels, governance</td></tr>
+<tr><td>Legacy UI with no API</td><td><b>Desktop flow (RPA)</b></td><td>Screen scraping in a cloud flow</td><td>Attended/unattended automation of UI</td></tr>
+<tr><td>Heavy compute, custom protocols, high throughput integration</td><td><b>Azure Functions / Logic Apps / Service Bus</b></td><td>Long flows with loops</td><td>Scale, cost, resilience beyond low-code limits</td></tr>
+<tr><td>Reusable UI behaviour across many apps</td><td><b>Component library</b> → <b>PCF</b> when code is needed</td><td>Copy-pasted controls</td><td>DRY and reuse</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">2</span>Where should the logic go?</h2>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 330" role="img" aria-label="Logic placement decision tree">
+    <defs><marker id="cs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="20" y="20" width="230" height="52" rx="10" class="s-sunk"/><text x="135" y="42" text-anchor="middle" class="s-ink" font-weight="700">Must it hold for every</text><text x="135" y="60" text-anchor="middle" class="s-ink" font-weight="700">channel (API, import, apps)?</text>
+      <rect x="20" y="130" width="230" height="52" rx="10" class="s-sunk"/><text x="135" y="152" text-anchor="middle" class="s-ink" font-weight="700">Only UI guidance</text><text x="135" y="170" text-anchor="middle" class="s-ink" font-weight="700">for one app?</text>
+      <rect x="20" y="240" width="230" height="60" rx="10" class="s-brand-soft"/><text x="135" y="264" text-anchor="middle" class="s-brand" font-weight="800">Power Fx in the app</text><text x="135" y="284" text-anchor="middle" class="s-ink2">or form business rule</text>
+
+      <rect x="300" y="20" width="230" height="52" rx="10" class="s-sunk"/><text x="415" y="42" text-anchor="middle" class="s-ink" font-weight="700">Must it run inside the</text><text x="415" y="60" text-anchor="middle" class="s-ink" font-weight="700">transaction / block save?</text>
+      <rect x="300" y="130" width="230" height="52" rx="10" class="s-sunk"/><text x="415" y="152" text-anchor="middle" class="s-ink" font-weight="700">Simple field logic,</text><text x="415" y="170" text-anchor="middle" class="s-ink" font-weight="700">no lookups to other rows?</text>
+      <rect x="300" y="240" width="230" height="60" rx="10" class="s-teal-soft"/><text x="415" y="264" text-anchor="middle" class="s-teal" font-weight="800">Business rule (table scope)</text><text x="415" y="284" text-anchor="middle" class="s-ink2">or formula / calculated column</text>
+
+      <rect x="580" y="20" width="220" height="60" rx="10" class="s-teal"/><text x="690" y="46" text-anchor="middle" fill="#fff" font-weight="800">Plug-in (PreValidation</text><text x="690" y="64" text-anchor="middle" fill="#fff" font-weight="800">/ PreOperation, sync)</text>
+      <rect x="580" y="130" width="220" height="60" rx="10" class="s-blue-soft"/><text x="690" y="156" text-anchor="middle" class="s-blue" font-weight="800">Cloud flow</text><text x="690" y="174" text-anchor="middle" class="s-ink2">async, connectors, approvals</text>
+      <rect x="580" y="240" width="220" height="60" rx="10" class="s-blue-soft"/><text x="690" y="264" text-anchor="middle" class="s-blue" font-weight="800">Async plug-in / Azure</text><text x="690" y="284" text-anchor="middle" class="s-ink2">heavy, high-volume, code</text>
+    </g>
+    <g class="s-ink-st" stroke-width="1.8" fill="none">
+      <path d="M250 46 L298 46" marker-end="url(#cs)"/>
+      <path d="M135 72 L135 128" marker-end="url(#cs)"/>
+      <path d="M135 182 L135 238" marker-end="url(#cs)"/>
+      <path d="M530 46 L578 46" marker-end="url(#cs)"/>
+      <path d="M415 72 L415 128" marker-end="url(#cs)"/>
+      <path d="M415 182 L415 238" marker-end="url(#cs)"/>
+      <path d="M530 156 L578 160" marker-end="url(#cs)"/>
+      <path d="M690 190 L690 238" stroke-dasharray="4 3" marker-end="url(#cs)"/>
+    </g>
+    <g font-size="11" font-weight="700">
+      <text x="262" y="40" class="s-teal">yes</text><text x="142" y="104" class="s-red">no</text><text x="142" y="214" class="s-teal">yes</text>
+      <text x="540" y="40" class="s-teal">yes</text><text x="422" y="104" class="s-red">no</text><text x="422" y="214" class="s-teal">yes</text>
+      <text x="540" y="150" class="s-red">no</text><text x="698" y="218" class="s-ink3">volume / complexity</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure K.1 · Logic placement.</b> Server-side first for rules that must always hold; flows for orchestration and human steps; Azure when volume or complexity exceeds low-code.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Runs</th><th>Sync?</th><th>Bypassable?</th><th>Good for</th><th>Watch out</th></tr>
+<tr><td>Canvas Power Fx</td><td>Client</td><td>Yes</td><td>Yes (other channels)</td><td>UX, validation hints</td><td>Not a control</td></tr>
+<tr><td>Business rule (form scope)</td><td>Client (forms)</td><td>Yes</td><td>Yes</td><td>Show/hide, require</td><td>Model-driven forms only</td></tr>
+<tr><td>Business rule (table scope)</td><td>Server</td><td>Yes</td><td>No</td><td>Simple set/validate</td><td>Limited logic; no other-row lookups</td></tr>
+<tr><td>Formula / calculated / rollup column</td><td>Server</td><td>On read / scheduled (rollup)</td><td>No</td><td>Derived values</td><td>Rollups are not real-time</td></tr>
+<tr><td>Synchronous plug-in</td><td>Server, in transaction</td><td>Yes</td><td>No</td><td>Validation, defaulting, integrity</td><td>2-minute timeout; keep fast</td></tr>
+<tr><td>Asynchronous plug-in</td><td>Server, async service</td><td>No</td><td>No</td><td>Post-save side effects in code</td><td>Retries; ordering not guaranteed</td></tr>
+<tr><td>Cloud flow (Dataverse trigger)</td><td>Power Automate</td><td>No</td><td>No</td><td>Approvals, notifications, connectors</td><td>Latency seconds–minutes; request limits</td></tr>
+<tr><td>Low-code plug-in / Dataverse function (Power Fx)</td><td>Server</td><td>Yes (instant)</td><td>No</td><td>Simple server logic without C#</td><td>Check feature status on Learn</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">3</span>Integration pattern</h2>
+<div class="table-wrap"><table>
+<tr><th>Need</th><th>Pattern</th><th>Power Platform implementation</th></tr>
+<tr><td>Read/act on external system from app or flow, low volume</td><td>Request/response API</td><td>Standard or <b>custom connector</b> (OpenAPI) in front of the API; APIM if many consumers</td></tr>
+<tr><td>Show external data as if it were a table</td><td>Virtualisation</td><td><b>Virtual tables</b> (connector or OData provider)</td></tr>
+<tr><td>Push Dataverse events reliably to another system, survive outages</td><td>Asynchronous messaging</td><td><b>Service endpoint → Service Bus</b> queue/topic → Function/Logic App consumer with retry and DLQ</td></tr>
+<tr><td>Event fan-out to many consumers</td><td>Publish/subscribe</td><td>Service Bus topics or Event Grid / Event Hubs; webhooks</td></tr>
+<tr><td>Bulk load or nightly sync</td><td>Batch / ETL</td><td>Dataflows, Azure Data Factory, <code>ExecuteMultiple</code> / Web API batch, upsert on alternate key</td></tr>
+<tr><td>Analytics copy of Dataverse</td><td>Replication</td><td>Azure Synapse Link / Microsoft Fabric link</td></tr>
+<tr><td>Legacy app without API</td><td>UI automation</td><td>Desktop flows (RPA)</td></tr>
+<tr><td>Inbound calls from external systems</td><td>API exposure</td><td>Dataverse Web API with an application user; custom API for business operations; HTTP-triggered flow only for low volume</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">4</span>Managed vs unmanaged, and solution strategy</h2>
+<div class="table-wrap"><table>
+<tr><th></th><th>Unmanaged</th><th>Managed</th></tr>
+<tr><td>Where</td><td>Development environment only</td><td>Test, UAT, Production (every downstream environment)</td></tr>
+<tr><td>Editable</td><td>Yes</td><td>No (unless managed properties allow customisation)</td></tr>
+<tr><td>Remove</td><td>Deleting the solution leaves components behind</td><td>Uninstall removes its components (and data in its tables)</td></tr>
+<tr><td>Source control</td><td>Export unmanaged, unpack, commit (source of truth)</td><td>Built from source as a pipeline artefact</td></tr>
+<tr><td>Layering</td><td>Sits in the active layer</td><td>Stacks in layers; upgrades replace the layer</td></tr>
+</table></div>
+<ul>
+  <li><b>One publisher</b> per organisation or product (<code>cu</code>), never the default publisher.</li>
+  <li><b>Segment</b> by layer when teams or release cadences differ: Core (data, security, env vars) ← Apps ← Automation ← Integration.</li>
+  <li><b>Never customise in Prod.</b> Unmanaged changes in Prod create an active layer that hides future upgrades.</li>
+  <li><b>Upgrade, not update</b>, when you need to delete components downstream (stage for upgrade / apply upgrade).</li>
+  <li><b>Configuration per environment</b>: environment variables + connection references + deployment settings file (<code>pac solution create-settings</code>).</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">5</span>PAC CLI commands you actually use</h2>
+<div class="code" data-title="PAC CLI · authentication and environments"><pre><code>pac auth create --name awom-dev --environment "https://contoso-awom-dev.crm.dynamics.com"
+pac auth create --name ci --applicationId &lt;appId&gt; --clientSecret &lt;secret&gt; --tenant &lt;tenantId&gt; --environment &lt;url&gt;
+pac auth list
+pac auth select --name awom-dev
+pac org who                                   # who and where am I?
+pac env list                                  # environments you can see
+pac admin create --name "Contoso-AWOM-Test" --type Sandbox --domain contoso-awom-test</code></pre></div>
+<div class="code" data-title="PAC CLI · solutions"><pre><code>pac solution init --publisher-name contosoutilities --publisher-prefix cu
+pac solution export  --name ContosoAWOM --path .\out\ContosoAWOM.zip --managed false
+pac solution unpack  --zipfile .\out\ContosoAWOM.zip --folder .\src\ContosoAWOM --packagetype Both
+pac solution pack    --zipfile .\out\ContosoAWOM_managed.zip --folder .\src\ContosoAWOM --packagetype Managed
+pac solution create-settings --solution-zip .\out\ContosoAWOM_managed.zip --settings-file .\deploy\settings.test.json
+pac solution import  --path .\out\ContosoAWOM_managed.zip --settings-file .\deploy\settings.test.json --publish-changes
+pac solution check   --path .\out\ContosoAWOM.zip --outputDirectory .\out\checker --geo Europe
+pac solution clone   --name ContosoAWOM --outputDirectory .\src
+pac solution sync    --solution-folder .\src\ContosoAWOM
+pac solution online-version --solution-name ContosoAWOM --solution-version 1.2.0.0
+pac solution list</code></pre></div>
+<div class="code" data-title="PAC CLI · code components, plug-ins, connectors, pipelines, tests, tools"><pre><code>pac pcf init --namespace Contoso --name HealthGauge --template field --run-npm-install
+pac pcf push --publisher-prefix cu            # quick dev deploy to the active environment
+pac plugin init                               # scaffold a plug-in project (.NET Framework 4.6.2)
+pac connector create --api-definition-file .\apiDefinition.swagger.json --api-properties-file .\apiProperties.json
+pac connector update --connector-id &lt;id&gt; --api-definition-file .\apiDefinition.swagger.json
+pac connector list
+pac pipeline list
+pac pipeline deploy --help                    # deploy a solution through a Power Platform pipeline stage
+pac test run --test-plan-file .\testPlan.fx.yaml ...   # legacy: Test Engine was deprecated in April 2026
+pac tool prt                                  # Plug-in Registration Tool
+pac tool cmt                                  # Configuration Migration Tool
+pac tool pd                                   # Package Deployer</code></pre></div>
+<p>Run <code>pac &lt;noun&gt; help</code> (for example <code>pac solution help</code>) for the full parameter list of your PAC version. Parameters are occasionally renamed between versions.</p>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">6</span>Key limits (verify on Learn)</h2>
+<div class="table-wrap"><table>
+<tr><th>Area</th><th>Limit (at time of writing)</th><th>Design response</th></tr>
+<tr><td>Canvas delegation</td><td>Non-delegable queries process the first <b>500</b> rows by default, configurable up to <b>2,000</b></td><td>Use delegable functions/operators; filter server-side; views</td></tr>
+<tr><td>Dataverse service protection (per user, per web server, 5-min sliding window)</td><td><b>6,000</b> requests; <b>20 minutes</b> combined execution time; <b>52</b> concurrent requests</td><td>Honour <code>Retry-After</code> on 429; batch; spread load across app users</td></tr>
+<tr><td>Power Platform requests (per 24 h)</td><td>Entitlement depends on licence (premium user licences much higher than seeded M365 licences; per-flow/process licences higher still)</td><td>Size flows; use a process licence for high-volume flows; monitor in admin center</td></tr>
+<tr><td>Synchronous plug-in</td><td><b>2 minutes</b> execution timeout</td><td>Keep sync logic small; move heavy work async or to Azure</td></tr>
+<tr><td>Flow HTTP / connector request</td><td>Outbound synchronous request timeout around <b>120 seconds</b></td><td>Use async patterns (202 + polling, webhooks, queues)</td></tr>
+<tr><td>Flow run duration</td><td>Up to <b>30 days</b> (including waiting approvals)</td><td>Escalation/timeout on approvals; do not rely on very long runs</td></tr>
+<tr><td>Apply to each</td><td>Concurrency up to <b>50</b>; item limits depend on licence</td><td>Filter before looping; batch; child flows</td></tr>
+<tr><td>Do until</td><td>Default <b>60</b> iterations / 1 hour (configurable)</td><td>Set explicit count and timeout</td></tr>
+<tr><td>Trigger concurrency</td><td>Configurable <b>1–100</b> (off = unlimited parallel)</td><td>Turn on for ordered processing or to protect targets</td></tr>
+<tr><td>ExecuteMultiple / Web API batch</td><td><b>1,000</b> requests per batch</td><td>Batch bulk loads; still subject to service protection</td></tr>
+<tr><td>Non-delegable <code>CountRows</code> etc.</td><td>Return results for the loaded rows only</td><td>Use Dataverse views, rollups or aggregate queries</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">7</span>Naming conventions</h2>
+<div class="table-wrap"><table>
+<tr><th>Artefact</th><th>Convention</th><th>Example</th></tr>
+<tr><td>Publisher prefix / choice prefix</td><td>Short, organisation-wide</td><td><code>cu</code> / 41,520</td></tr>
+<tr><td>Tables and columns</td><td><code>prefix_singularnoun</code>, lowercase logical names</td><td><code>cu_workorder</code>, <code>cu_estimatedcost</code></td></tr>
+<tr><td>Solutions</td><td><code>&lt;Org&gt;&lt;Product&gt;_&lt;Layer&gt;</code></td><td><code>ContosoAWOM_Core</code></td></tr>
+<tr><td>Environment variables</td><td><code>prefix_PascalCase</code></td><td><code>cu_ApprovalThreshold</code></td></tr>
+<tr><td>Connection references</td><td><code>prefix_CR_&lt;Connector&gt;</code></td><td><code>cu_CR_Dataverse</code></td></tr>
+<tr><td>Canvas screens / controls</td><td><code>scr</code> <code>gal</code> <code>btn</code> <code>lbl</code> <code>txt</code> <code>drp</code> <code>cmb</code> <code>frm</code> <code>ico</code> <code>cnt</code> <code>cmp</code> + PascalCase</td><td><code>scrInspection</code>, <code>galAssets</code>, <code>btnRaiseWorkOrder</code></td></tr>
+<tr><td>Canvas variables</td><td><code>gbl</code> global, <code>loc</code> context, <code>col</code> collection</td><td><code>gblCurrentUser</code>, <code>locShowDialog</code>, <code>colDraftOrders</code></td></tr>
+<tr><td>Named formulas / UDFs</td><td><code>nf</code> / <code>fx</code> prefix</td><td><code>nfTheme</code>, <code>fxPriorityColour()</code></td></tr>
+<tr><td>Cloud flows</td><td><code>&lt;AREA&gt; | &lt;Verb Noun&gt;</code></td><td><code>WO | Approval on Submit</code>, <code>CHILD | Log Error</code>, <code>INT | Push WO to Maximo</code></td></tr>
+<tr><td>Flow actions / scopes</td><td>Descriptive action names; scopes <code>Try</code>, <code>Catch</code>, <code>Finally</code></td><td><code>Get Asset Row</code>, <code>Try</code></td></tr>
+<tr><td>Security roles / profiles</td><td><code>&lt;Product&gt; &lt;Persona&gt;</code></td><td><code>AWOM Field Technician</code>, <code>AWOM Cost Visibility</code></td></tr>
+<tr><td>Azure resources</td><td><code>&lt;type&gt;-&lt;org&gt;-&lt;product&gt;-&lt;env&gt;</code></td><td><code>func-contoso-awom-dev</code>, <code>sb-contoso-awom-dev</code></td></tr>
+<tr><td>Entra groups</td><td><code>sg-&lt;product&gt;-&lt;audience&gt;</code></td><td><code>sg-awom-north</code></td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">8</span>Power Fx quick reference</h2>
+<div class="code" data-title="Power Fx · patterns worth memorising"><pre><code>// App.Formulas: named formulas and user-defined functions (DRY)
+nfThreshold = Value(Coalesce(LookUp('Environment Variable Values',
+    'Environment Variable Definition'.'Schema Name' = "cu_ApprovalThreshold").Value, "5000"));
+fxPriorityColour(p: Text): Color = Switch(p, "Emergency", Color.Red, "High", Color.DarkOrange, Color.Green);
+
+// Delegable query against Dataverse (filter + sort run on the server)
+Filter(Assets, Status &lt;&gt; 'Status (Assets)'.Retired &amp;&amp; 'Asset Type' = 'Asset Type (Assets)'.Pump)
+SortByColumns(Filter('Work Orders', Status = 'Status (Work Orders)'.Submitted), "cu_duedate", SortOrder.Ascending)
+Search(Assets, txtSearch.Text, cu_assetnumber, cu_name)              // Search is delegable to Dataverse
+
+// Write with error handling
+IfError(
+    Patch('Work Orders', Defaults('Work Orders'), { Title: txtWoTitle.Text, Asset: galAssets.Selected }),
+    Notify("Could not save: " &amp; FirstError.Message, NotificationType.Error),
+    Notify("Work order submitted", NotificationType.Success)
+)
+
+// Parallel loading at start-up
+Concurrent(
+    ClearCollect(colLocations, Locations),
+    Set(gblMe, User())
+)
+
+// Readability and single evaluation
+With({ wo: LookUp('Work Orders', 'Work Order' = locWoId) }, wo.Title &amp; " · " &amp; Text(wo.'Due Date', "dd mmm"))
+
+// Safe defaults
+Coalesce(txtReading.Text, "0")   IsBlank(drpResult.Selected)   Trace("Saved inspection", TraceSeverity.Information)</code></pre></div>
+<div class="table-wrap"><table>
+<tr><th>Delegable to Dataverse (common)</th><th>Not delegable (common)</th></tr>
+<tr><td><code>Filter</code>, <code>LookUp</code>, <code>Search</code>, <code>Sort</code>/<code>SortByColumns</code>, <code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&gt;</code>, <code>And</code>/<code>Or</code>/<code>Not</code>, <code>StartsWith</code>, <code>in</code> (membership), <code>IsBlank</code>, <code>Sum</code>/<code>Min</code>/<code>Max</code>/<code>Average</code>, <code>CountRows</code> (with limits)</td><td><code>EndsWith</code>, string functions inside the predicate (<code>Len</code>, <code>Left</code>, <code>Lower</code>), <code>AddColumns</code>/<code>GroupBy</code> on large sets, <code>ForAll</code> over the source, comparisons on non-delegable column types. Check Learn for the current Dataverse list.</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">9</span>Flow expression quick reference</h2>
+<div class="code" data-title="Power Automate · expressions"><pre><code>triggerOutputs()?['body/cu_title']                              // Dataverse trigger column
+outputs('Get_Asset_Row')?['body/cu_status']                     // output of a renamed action
+body('Parse_JSON')?['riskScore']
+parameters('Approval Threshold (cu_ApprovalThreshold)')         // environment variable in a solution flow
+coalesce(triggerOutputs()?['body/cu_estimatedcost'], 0)
+if(greater(float(coalesce(triggerOutputs()?['body/cu_estimatedcost'], 0)), 5000), true, false)
+formatDateTime(utcNow(), 'yyyy-MM-dd')       addDays(utcNow(), 7)       convertFromUtc(utcNow(), 'GMT Standard Time')
+concat('WO-', triggerOutputs()?['body/cu_wonumber'])            // or string interpolation in the designer
+empty(body('List_rows')?['value'])           length(body('List_rows')?['value'])
+guid()                                                          // correlation ID for cu_integrationlog
+result('Try')                                                   // array of action results inside the Try scope (for Catch)
+concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'],
+       '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])   // link to this run</code></pre></div>
+<p>To find the failed action in a Catch scope, add a <i>Filter array</i> action over <code>result('Try')</code> with the condition <code>item()?['status']</code> is equal to <code>Failed</code>, then log <code>first(body('Filter_array'))?['error']?['message']</code>.</p>
+
+<!-- ===================================================== -->
+<h2 id="s10"><span class="num">10</span>Solution review checklist</h2>
+<div class="table-wrap"><table>
+<tr><th>Area</th><th>Check</th></tr>
+<tr><td>Design</td><td>Every component maps to a requirement; ADRs exist for significant decisions; no god apps or god flows</td></tr>
+<tr><td>Data</td><td>Ownership chosen per table; relationship behaviour deliberate (Restrict / Parental); alternate keys for integration; no SharePoint-as-database</td></tr>
+<tr><td>Logic</td><td>Rules that must always hold are server-side; thresholds and URLs in environment variables; no hard-coded GUIDs</td></tr>
+<tr><td>Apps</td><td>Naming convention; component library; named formulas; no delegation warnings on large tables; App Checker clean</td></tr>
+<tr><td>Flows</td><td>Child flows for reuse; Try/Catch/Finally; retry policies set; errors logged with correlation ID; connection references; Flow checker clean</td></tr>
+<tr><td>Integration</td><td>Contracts via custom connector/API; async for unreliable targets; DLQ monitored; secrets in Key Vault</td></tr>
+<tr><td>Scale</td><td>Volumes estimated; request and service protection limits considered; monitoring (App Insights, run history, admin analytics)</td></tr>
+<tr><td>ALM</td><td>Own publisher; segmented or single solution by decision; managed downstream; pipeline with approvals; source control; deployment settings per environment</td></tr>
+<tr><td>Security</td><td>Least-privilege roles (copy of Basic User / App Opener); Entra group teams; column security for sensitive data; application users for integrations; no sharing as the main model</td></tr>
+<tr><td>Governance</td><td>Data policies allow only needed connectors; Managed Environment for Prod; checker enforcement; owner and support model recorded</td></tr>
+<tr><td>Quality</td><td>Solution Checker with zero critical/high; unit tests for plug-ins/Functions/PCF; Playwright UI tests (Power Platform Playwright samples) for critical journeys; UAT sign-off; SDD and runbook updated</td></tr>
+</table></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

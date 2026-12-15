@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · Power Automate and Dataverse Best Practices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 04</div>
+<span class="kicker">Module 04 · Power Automate &amp; Dataverse</span>
+<h1>Power Automate and Dataverse Best Practices</h1>
+<p class="lead">Let me be honest with you: getting a flow to work on your own laptop is the easy part. Getting a flow that an app-support team can run for five years, with clear names, predictable triggers, handled errors, a log row for every failure and an owner who is not a person, that is engineering. The same is true for the logic that runs inside Dataverse. In this module I want to show you how to do both on purpose, using the work-order approval at Contoso Utilities as our running example.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demos: <a href="../demos/demo-04-modular-flows-error-handling.html">D4 · Modular flows</a> · <a href="../demos/demo-05-dataverse-plugin.html">D5 · Plug-in</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+  <span class="pill">Handbook: full depth · class: highlights</span>
+</div>
+
+<div class="callout imagine"><div class="label">Picture this · Contoso Utilities, a Tuesday morning</div>
+<p>Elena, the Ops Manager, opens Outlook and finds three approval requests for the same work order, WO-000123, a pump repair at a North Region site. She approves the first one, rejects the second by mistake, and ignores the third. Meanwhile Marcus, the planner, is confused: he only fixed a typo in the description after Priya submitted the request from the field. Nobody knows which decision counts.</p>
+<p>Sam, the platform admin, starts digging. The flow fires on every save, not just on submit. It has no error handling, so last week's failures simply vanished. And it is owned by a maker who moved to another team, so the connection is about to expire. Dev, the pro developer, looks over Sam's shoulder and adds the last piece: "The approval flag is set by a flow after the save. Half the time it's wrong when the approval starts."</p></div>
+
+<p>This is exactly the kind of problem this module is about. None of it is exotic. In most support teams I have worked with, flows cause more tickets than apps, and the causes repeat: a trigger that fires on every save, a loop that updates the row that triggered it, a failure nobody noticed for three weeks, a flow owned by someone who left.</p>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>If you have ever been on call for an email approval chain or a Nintex workflow nobody understands any more, you already know the pain. On the Dataverse side it looks a little different: a plug-in that retrieves every column, a rule duplicated in three places, or synchronous code that calls an external API and times out. Here's the good news. Each of these has a known, simple prevention, and I'll walk you through all of them so you can fix Elena's inbox and Sam's Tuesday for good.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Pick the right flow type (automated, instant, scheduled, desktop) and explain why production flows must be solution-aware.</li>
+    <li>Design modular flows with child flows, typed inputs and outputs, scopes, and a naming standard that an operator can read.</li>
+    <li>Write triggers that fire only when they should, using Dataverse <em>Filter rows</em>, <em>Select columns</em> and trigger conditions, and explain how this prevents trigger loops.</li>
+    <li>Implement Try / Catch / Finally with <em>Configure run after</em>, <code>result()</code>, <code>workflow()</code>, retry policies, idempotency and central logging to <code>cu_integrationlog</code>.</li>
+    <li>Monitor flows in production (run history, analytics, admin center, Application Insights) and set up ownership that survives staff changes.</li>
+    <li>Choose between a business rule, a Power Fx formula column, a low-code plug-in, a C# plug-in, a cloud flow and a custom API, and place logic correctly in the Dataverse event pipeline.</li>
+    <li>Apply plug-in engineering rules: stateless, fast, traced, filtered, using the context's services and images.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">04.1</span>The automation toolbox: flow types</h2>
+<p>Let's start where Sam started: with the question "what kind of flow is this, anyway?" Power Automate is one product with several engines under the hood. Choosing the right one is your first design decision, because the trigger type decides who the flow runs as, how it is licensed and how it can be deployed.</p>
+<p>Think of it the way you think of Maximo: an escalation, an object launch point script and a workflow process all "automate" something, but you would never mix them up, because each one runs at a different moment and as a different identity. Power Automate is the same. At Contoso, the work-order approval reacts to an event, so it is an automated flow. The error logger is called by other flows, so it is an instant (child) flow. The overdue reminder runs on a clock, so it is scheduled. Here is the full map.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 330" role="img" aria-label="Power Automate flow types and where they live">
+    <text x="20" y="26" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">CLOUD FLOWS (run in Microsoft's cloud, connector-based)</text>
+    <g font-size="13">
+      <rect x="20" y="38" width="190" height="118" rx="12" class="s-brand-soft"/>
+      <text x="115" y="66" text-anchor="middle" class="s-brand" font-weight="800">Automated</text>
+      <text x="115" y="90" text-anchor="middle" class="s-ink2" font-size="12">event trigger</text>
+      <text x="115" y="108" text-anchor="middle" class="s-ink2" font-size="12">row added / modified,</text>
+      <text x="115" y="126" text-anchor="middle" class="s-ink2" font-size="12">email arrives, file created</text>
+      <text x="115" y="146" text-anchor="middle" class="s-brand" font-size="11.5" font-weight="700">WO | Approval on Submit</text>
+
+      <rect x="222" y="38" width="190" height="118" rx="12" class="s-teal-soft"/>
+      <text x="317" y="66" text-anchor="middle" class="s-teal" font-weight="800">Instant</text>
+      <text x="317" y="90" text-anchor="middle" class="s-ink2" font-size="12">started by a person or caller</text>
+      <text x="317" y="108" text-anchor="middle" class="s-ink2" font-size="12">button · Power Apps (V2) ·</text>
+      <text x="317" y="126" text-anchor="middle" class="s-ink2" font-size="12">selected row · child flow</text>
+      <text x="317" y="146" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">CHILD | Log Error</text>
+
+      <rect x="424" y="38" width="190" height="118" rx="12" class="s-blue-soft"/>
+      <text x="519" y="66" text-anchor="middle" class="s-blue" font-weight="800">Scheduled</text>
+      <text x="519" y="90" text-anchor="middle" class="s-ink2" font-size="12">recurrence trigger</text>
+      <text x="519" y="108" text-anchor="middle" class="s-ink2" font-size="12">nightly sync, reminders,</text>
+      <text x="519" y="126" text-anchor="middle" class="s-ink2" font-size="12">overdue escalations</text>
+      <text x="519" y="146" text-anchor="middle" class="s-blue" font-size="11.5" font-weight="700">SCH | Escalate Overdue WOs</text>
+
+      <rect x="626" y="38" width="174" height="118" rx="12" class="s-sunk"/>
+      <text x="713" y="66" text-anchor="middle" class="s-ink" font-weight="800">Agent flows</text>
+      <text x="713" y="90" text-anchor="middle" class="s-ink2" font-size="12">built in Copilot Studio,</text>
+      <text x="713" y="108" text-anchor="middle" class="s-ink2" font-size="12">called as agent tools</text>
+      <text x="713" y="126" text-anchor="middle" class="s-ink2" font-size="12">(same designer)</text>
+      <text x="713" y="146" text-anchor="middle" class="s-ink" font-size="11.5" font-weight="700">Maintenance Assistant</text>
+    </g>
+
+    <text x="20" y="190" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">OTHER ENGINES</text>
+    <g font-size="13">
+      <rect x="20" y="200" width="392" height="62" rx="12" class="s-amber-soft"/>
+      <text x="36" y="226" class="s-amber" font-weight="800">Desktop flows (RPA)</text>
+      <text x="36" y="248" class="s-ink2" font-size="12">UI automation of apps with no API · attended / unattended</text>
+      <rect x="424" y="200" width="376" height="62" rx="12" class="s-soft s-line" stroke-width="1"/>
+      <text x="440" y="226" class="s-ink" font-weight="800">Business process flows</text>
+      <text x="440" y="248" class="s-ink2" font-size="12">guided stages on model-driven forms (data, not automation)</text>
+    </g>
+
+    <rect x="20" y="276" width="500" height="42" rx="10" class="s-brand"/>
+    <text x="270" y="302" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Solution-aware: connection refs · env vars · ALM · Dataverse-stored</text>
+    <rect x="532" y="276" width="268" height="42" rx="10" class="s-red-soft"/>
+    <text x="666" y="302" text-anchor="middle" class="s-red" font-size="13" font-weight="700">"My flows" only: personal, no ALM</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.1 · Flow types and where they live.</b> The trigger decides the type. Everything that goes to production, of any type, is created inside a solution so it can be deployed with connection references and environment variables.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Trigger examples</th><th>Runs as</th><th>Use it for</th><th>Watch out for</th></tr>
+<tr><td><b>Automated cloud flow</b></td><td>Dataverse <i>When a row is added, modified or deleted</i>; Outlook <i>When a new email arrives</i>; SharePoint <i>When an item is created</i></td><td>The connection's identity (owner or the account behind the connection reference)</td><td>Reacting to business events: approvals, notifications, integration hand-offs</td><td>Over-firing triggers; loops; trigger storms after bulk imports</td></tr>
+<tr><td><b>Instant cloud flow</b></td><td><i>Manually trigger a flow</i>; <i>When Power Apps calls a flow (V2)</i>; <i>For a selected row</i></td><td>The invoking user (unless connections are embedded via run-only settings)</td><td>App buttons, child flows, on-demand admin actions</td><td>Power Apps waits for a response for a limited time (around two minutes); keep app-called flows short or make them asynchronous</td></tr>
+<tr><td><b>Scheduled cloud flow</b></td><td><i>Recurrence</i> (every N minutes/hours/days, with time zone)</td><td>The connection's identity</td><td>Batch, reminders, reconciliation, clean-up</td><td>Paging through large tables; overlapping runs if a run is slower than the interval (set trigger concurrency to 1)</td></tr>
+<tr><td><b>Desktop flow</b></td><td>Called from a cloud flow (<i>Run a flow built with Power Automate for desktop</i>) or started locally</td><td>A Windows account on a registered machine or hosted machine</td><td>Legacy UIs without an API (an old Maximo screen, a green-screen system, a desktop finance tool)</td><td>Unattended runs need the right licence and a machine; UI selectors break on UI changes. API first, RPA last</td></tr>
+<tr><td><b>Agent flow</b></td><td>Called by a Copilot Studio agent</td><td>Agent's configured auth</td><td>Deterministic steps an agent invokes as a tool</td><td>Same engineering rules as cloud flows; billed under Copilot Studio</td></tr>
+<tr><td><b>Business process flow</b></td><td>Form-based stages</td><td>n/a</td><td>Guiding a person through stages (Submitted → Approved → Scheduled)</td><td>It is a data guide, not an automation engine</td></tr>
+</table></div>
+
+<h3>Solution-aware versus non-solution flows</h3>
+<p>Now the part that caused half of Sam's problems. The approval flow at Contoso was originally built under <span class="ui">My flows</span>, by one maker, with personal connections. You have probably seen this pattern: a SharePoint list workflow that started as "just a quick helper" and quietly became business-critical. Here is the distinction that matters.</p>
+<p>A <b>solution-aware flow</b> is created inside a solution (or added to one). It is stored in Dataverse (the <code>workflow</code> table, category Modern Flow), uses <b>connection references</b> instead of direct connections and can read <b>environment variables</b>. It is exported, source-controlled and deployed like any other component. A <b>non-solution flow</b> lives only under <span class="ui">My flows</span>, is bound to personal connections and cannot be moved through environments in a governed way.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Capability</th><th>Solution-aware</th><th>Non-solution ("My flows")</th></tr>
+<tr><td>Deploy Dev → Test → Prod with pipelines</td><td>Yes</td><td>No (manual export as a package, not supported for governed ALM)</td></tr>
+<tr><td>Connection references</td><td>Yes (<code>cu_CR_Dataverse</code>, <code>cu_CR_Approvals</code> …)</td><td>No, direct personal connections</td></tr>
+<tr><td>Environment variables</td><td>Yes (<code>cu_ApprovalsTeamEmail</code>)</td><td>No</td></tr>
+<tr><td>Can be a child flow / call a child flow</td><td>Yes</td><td>No</td></tr>
+<tr><td>Owned by a service principal</td><td>Yes</td><td>No</td></tr>
+<tr><td>Source control (unpacked JSON)</td><td>Yes</td><td>No</td></tr>
+</table></div>
+
+<div class="callout tip"><div class="label">Tip · make solution-aware the default</div>
+<p>In the Power Platform admin center an admin can turn on the environment setting that makes new cloud flows (and canvas apps) solution-aware by default, and makers can set a <b>preferred solution</b> so new components land in it. Do both in <code>Contoso-AWOM-Dev</code>. It removes the "I built it in My flows, can you move it?" ticket forever. Existing non-solution flows can be added to a solution with <span class="ui">Add existing → Automation → Cloud flow → Outside Dataverse</span>.</p></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>If it matters to the business, it goes in a solution. "My flows" is for your personal productivity in the Default environment, nothing else.</p></div>
+
+<p>So Sam moves the approval into <code>ContosoAWOM</code>. The flow now has a proper home. The next thing he notices is that it is one enormous flow, with the same "send an error email" block copied into four places. That brings us to modular design.</p>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">04.2</span>Modular design with child flows</h2>
+<p>Here's the concept in one line: a child flow is Power Automate's function call. The parent calls it with typed inputs, the child does one job and returns typed outputs. It is the main tool for DRY and modularity in automation (see <a href="01-design-principles.html#s3">Module 01 · the six principles</a>).</p>
+<p>If you have built Nintex workflows, think of a child flow the way you think of a reusable component workflow: you write the "request approval" logic once and every workflow calls it. If you come from .NET, it is simply a method with a signature. At Contoso, Dev splits the approval into a parent that orchestrates and two children: one that runs the approval, and one that every AWOM flow calls when something goes wrong. On the platform, that looks like this.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 340" role="img" aria-label="Parent flow calling two child flows">
+    <defs><marker id="a42" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- parent -->
+    <rect x="20" y="20" width="360" height="300" rx="14" class="s-soft s-line" stroke-width="1"/>
+    <text x="40" y="46" class="s-ink" font-size="14" font-weight="800">WO | Approval on Submit (parent)</text>
+    <g font-size="12.5">
+      <rect x="40" y="60" width="320" height="34" rx="8" class="s-brand-soft"/><text x="56" y="82" class="s-brand" font-weight="700">Trigger · row modified · cu_status = Submitted</text>
+      <rect x="40" y="104" width="320" height="120" rx="10" class="s-teal-soft"/>
+      <text x="56" y="124" class="s-teal" font-weight="800">Scope · Try</text>
+      <rect x="56" y="134" width="288" height="26" rx="6" class="s-bg"/><text x="68" y="152" class="s-ink2">Get Asset row</text>
+      <rect x="56" y="166" width="288" height="26" rx="6" class="s-bg"/><text x="68" y="184" class="s-ink" font-weight="700">Run Child Request Approval</text>
+      <rect x="56" y="198" width="288" height="20" rx="6" class="s-bg"/><text x="68" y="212" class="s-ink2" font-size="11.5">Update WO set outcome</text>
+      <rect x="40" y="232" width="320" height="38" rx="10" class="s-red-soft"/>
+      <text x="56" y="256" class="s-red" font-weight="800">Scope · Catch</text><text x="160" y="256" class="s-ink" font-weight="700">Run Child Log Error</text>
+      <rect x="40" y="278" width="320" height="30" rx="10" class="s-sunk"/>
+      <text x="56" y="298" class="s-ink" font-weight="800">Scope · Finally</text><text x="170" y="298" class="s-ink2">summary, terminate</text>
+    </g>
+    <!-- arrows -->
+    <path d="M344 179 C 400 179, 410 90, 452 90" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a42)"/>
+    <text x="388" y="120" class="s-ink3" font-size="11">inputs</text>
+    <path d="M452 118 C 420 118, 410 200, 352 200" fill="none" class="s-ink-st" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a42)"/>
+    <text x="398" y="168" class="s-ink3" font-size="11">outputs</text>
+    <path d="M360 251 C 410 251, 410 245, 452 245" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a42)"/>
+    <!-- child 1 -->
+    <g font-size="12.5">
+      <rect x="454" y="20" width="346" height="140" rx="14" class="s-brand-soft"/>
+      <text x="470" y="44" class="s-brand" font-size="14" font-weight="800">CHILD | Request Approval</text>
+      <text x="470" y="68" class="s-ink2">Manually trigger a flow: WorkOrderId, Number,</text>
+      <text x="470" y="86" class="s-ink2">Title, AssetName, EstimatedCost, ApproverEmail,</text>
+      <text x="470" y="104" class="s-ink2">CorrelationId</text>
+      <text x="470" y="126" class="s-ink">Start and wait for an approval (timeout P7D)</text>
+      <text x="470" y="148" class="s-brand" font-weight="700">Respond: outcome, approverEmail, comments</text>
+      <rect x="454" y="180" width="346" height="140" rx="14" class="s-red-soft"/>
+      <text x="470" y="204" class="s-red" font-size="14" font-weight="800">CHILD | Log Error</text>
+      <text x="470" y="228" class="s-ink2">Manually trigger a flow: Source, CorrelationId,</text>
+      <text x="470" y="246" class="s-ink2">Severity, Message, Payload, RunUrl</text>
+      <text x="470" y="270" class="s-ink">Add a new row → cu_integrationlog (org-owned)</text>
+      <text x="470" y="292" class="s-red" font-weight="700">Respond: logId, logged</text>
+      <text x="470" y="312" class="s-ink3" font-size="11">Called from the Catch of every AWOM flow</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.2 · Parent and child flows in AWOM.</b> The parent orchestrates. Each child has one job and a contract (inputs and outputs). <code>CHILD | Log Error</code> is shared by every flow in the solution, so the logging format is defined once.</figcaption>
+</figure>
+
+<h3>How it works</h3>
+<p>The mechanics are simple once you see them laid out.</p>
+<ul>
+  <li>The child starts with an instant trigger, normally <b>Manually trigger a flow</b>, whose inputs (text, number, yes/no, email, date) are the child's parameters.</li>
+  <li>The child ends with <b>Respond to a PowerApp or flow</b>, whose outputs are the return values. Without it, the parent gets no outputs.</li>
+  <li>The parent uses the <b>Run a Child Flow</b> action (in the <i>Flows</i> connector). The parent waits until the child responds.</li>
+</ul>
+
+<h3>The requirements (the three that trip people up)</h3>
+<p>A pattern I see again and again: the child flow works perfectly when you test it on its own, and then the parent fails the moment it calls it. It is almost always one of these three.</p>
+<ol>
+  <li><b>Both flows must be solution-aware and in the same environment.</b> The <i>Run a Child Flow</i> action only lists flows that are in a solution. For deployment, keep parent and children in the same solution (or the child in a solution deployed first, such as <code>ContosoAWOM_Automation</code>).</li>
+  <li><b>The child cannot ask for connections.</b> Open the child → details page → <span class="ui">Run only users</span> → <span class="ui">Edit</span>. For every connection, choose the embedded connection (the connection reference) and <em>not</em> "Provided by run-only user". If you skip this, the parent fails with an error that the child flow uses connections provided by the run-only user.</li>
+  <li><b>Outputs are only returned by the Respond action.</b> If the child fails before it responds, the parent's <i>Run a Child Flow</i> action fails. Design children so that they either respond with a status output, or fail loudly and let the parent's Catch handle it. Pick one convention and document it.</li>
+</ol>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>A child flow that waits days for an approval keeps the parent run waiting too, and every cloud flow run is limited to 30 days in total (at time of writing; verify in Learn). That is fine for a seven-day approval with an explicit timeout on the approval action. It is not fine for open-ended waits. For those, end the parent after creating the approval request and let a second flow react to the response (or use the approval's <i>When an approval response is received</i>-style pattern with a status column on the work order).</p></div>
+
+<h3>Designing the contract</h3>
+<p>Once a child flow has more than one caller, its inputs and outputs are a contract, exactly like a Web API you would publish from .NET Core or an Oracle Fusion integration endpoint. Change it carelessly and every caller breaks. These are the rules Dev applies to the AWOM children.</p>
+<div class="table-wrap"><table>
+<tr><th>Contract rule</th><th>Why</th><th>AWOM example</th></tr>
+<tr><td>Pass IDs and the few values needed, not whole records</td><td>Small, stable contract. The child can re-read the row if it needs more.</td><td><code>WorkOrderId</code>, <code>WorkOrderNumber</code>, <code>EstimatedCost</code></td></tr>
+<tr><td>Always pass a <b>CorrelationId</b></td><td>Lets you join log rows, approval records and run history for one business transaction.</td><td><code>WO-000123|08585…</code> (WO number + parent run ID)</td></tr>
+<tr><td>Return a status or outcome, not just "done"</td><td>The parent decides what to do next.</td><td><code>outcome = Approve | Reject</code></td></tr>
+<tr><td>Version the contract when it changes</td><td>Adding an optional input is safe. Renaming or removing one breaks every caller.</td><td>Add inputs at the end, mark new ones optional</td></tr>
+<tr><td>Document the contract next to the flow</td><td>Child flows are APIs. Treat them like one.</td><td><a href="../code/flows/child-log-error.schema.json">child-log-error.schema.json</a></td></tr>
+</table></div>
+
+<div class="callout definition"><div class="label">Definition · run-only users and connection embedding</div>
+<p><b>Run-only users</b> are people or groups allowed to start an instant flow without editing it. For each connection the flow uses, the owner decides: use the connection embedded in the flow (the flow runs with the owner's or service account's permissions), or require each user to provide their own connection (the flow runs as them). Child flows must use embedded connections because there is no person at a child-flow call to provide one.</p></div>
+
+<h3>When not to use a child flow</h3>
+<p>Child flows are a great tool, but not every block deserves one. Here's when I'd reach for something else.</p>
+<ul>
+  <li><b>Across environments or tenants.</b> Use an HTTP-triggered flow behind a custom connector, or better, an Azure Function or API (see <a href="05-extensibility.html">Module 05</a>).</li>
+  <li><b>For a two-action helper used once.</b> A scope with a clear name is enough. Every child call adds latency and an extra run to monitor.</li>
+  <li><b>For logic that must run in the Dataverse transaction.</b> Flows are never in the transaction. Use a plug-in or custom API (section 04.9).</li>
+</ul>
+
+<!-- ===================================================== -->
+<p>So the approval is now a parent and two children. Good. But when Sam opens the parent in edit mode, he still sees <i>Compose 7</i>, <i>Condition 3</i> and <i>Get a row by ID 2</i>. Modular is not the same as readable. Let's fix that next.</p>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">04.3</span>Structure and naming that an operator can read</h2>
+<p>Here is the test I use. Picture a support ticket at 2 a.m., or an operator opening a failed run at 07:00 before coffee. They should understand the flow in 30 seconds. If they can, the structure and naming are good enough. If they have to click into every action to work out what it does, they are not.</p>
+<p>You have probably inherited a Nintex workflow or a Maximo workflow process where every node was called "Action" or "Node 12". Power Automate makes that just as easy to do. At Contoso, every flow follows one standard, and when you collapse <code>WO | Approval on Submit</code> to the top level it reads like a story.</p>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerautomate.com · Solutions › ContosoAWOM › WO | Approval on Submit · Edit</span></div>
+  <svg viewBox="0 0 820 420" role="img" aria-label="Flow designer with scopes and renamed actions">
+    <rect x="0" y="0" width="820" height="420" class="s-bg"/>
+    <rect x="0" y="0" width="820" height="40" class="s-soft"/>
+    <text x="16" y="25" class="s-ink" font-size="13" font-weight="700">← WO | Approval on Submit</text>
+    <rect x="560" y="9" width="70" height="24" rx="5" class="s-sunk"/><text x="595" y="25" text-anchor="middle" class="s-ink2" font-size="11.5">Flow checker</text>
+    <rect x="640" y="9" width="70" height="24" rx="5" class="s-sunk"/><text x="675" y="25" text-anchor="middle" class="s-ink2" font-size="11.5">Test</text>
+    <rect x="720" y="9" width="84" height="24" rx="5" class="s-brand"/><text x="762" y="25" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">Save</text>
+    <g font-size="12.5">
+      <rect x="230" y="56" width="360" height="40" rx="8" class="s-brand-soft"/><text x="246" y="80" class="s-brand" font-weight="700">⚡ When a Work Order is submitted</text>
+      <line x1="410" y1="96" x2="410" y2="106" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="106" width="360" height="32" rx="8" class="s-sunk"/><text x="246" y="127" class="s-ink">{x} Compose Correlation Id</text>
+      <line x1="410" y1="138" x2="410" y2="146" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="146" width="360" height="32" rx="8" class="s-sunk"/><text x="246" y="167" class="s-ink">{x} Compose Run URL</text>
+      <line x1="410" y1="178" x2="410" y2="188" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="188" width="360" height="94" rx="8" class="s-teal-soft"/><text x="246" y="208" class="s-teal" font-weight="800">▣ Try</text>
+      <text x="520" y="208" class="s-ink3" font-size="11">note ✎</text>
+      <rect x="246" y="216" width="328" height="26" rx="6" class="s-bg"/><text x="258" y="234" class="s-ink2">Get Asset row</text>
+      <rect x="246" y="248" width="328" height="26" rx="6" class="s-bg"/><text x="258" y="266" class="s-ink2">Condition Approval required</text>
+      <line x1="410" y1="282" x2="410" y2="292" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="292" width="360" height="34" rx="8" class="s-red-soft"/><text x="246" y="314" class="s-red" font-weight="800">▣ Catch</text><text x="330" y="314" class="s-ink3" font-size="11">run after: Try has failed, has timed out</text>
+      <line x1="410" y1="326" x2="410" y2="336" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="336" width="360" height="34" rx="8" class="s-soft s-line" stroke-width="1"/><text x="246" y="358" class="s-ink" font-weight="800">▣ Finally</text><text x="330" y="358" class="s-ink3" font-size="11">run after: Catch succeeded/failed/skipped/timed out</text>
+      <line x1="410" y1="370" x2="410" y2="380" class="s-ink-st" stroke-width="1.5"/>
+      <rect x="230" y="380" width="360" height="30" rx="8" class="s-sunk"/><text x="246" y="400" class="s-ink">◇ Condition Did Catch run</text>
+    </g>
+    <!-- right panel -->
+    <rect x="620" y="56" width="186" height="230" rx="8" class="s-soft s-line" stroke-width="1"/>
+    <text x="632" y="78" class="s-ink" font-size="12.5" font-weight="700">Catch · Settings</text>
+    <text x="632" y="102" class="s-ink3" font-size="11">Run after</text>
+    <text x="632" y="122" class="s-ink2" font-size="11.5">Try</text>
+    <text x="644" y="142" class="s-teal" font-size="11.5">☐ Is successful</text>
+    <text x="644" y="160" class="s-teal" font-size="11.5">☑ Has timed out</text>
+    <text x="644" y="178" class="s-teal" font-size="11.5">☐ Is skipped</text>
+    <text x="644" y="196" class="s-teal" font-size="11.5">☑ Has failed</text>
+    <text x="632" y="222" class="s-ink3" font-size="11">Tracked properties · Secure</text>
+    <text x="632" y="240" class="s-ink3" font-size="11">inputs/outputs · Retry policy</text>
+    <!-- left -->
+    <rect x="16" y="56" width="196" height="160" rx="8" class="s-amber-soft"/>
+    <text x="28" y="78" class="s-amber" font-size="12.5" font-weight="700">Note on Try</text>
+    <text x="28" y="100" class="s-ink2" font-size="11.5">Owner: AWOM Automation</text>
+    <text x="28" y="118" class="s-ink2" font-size="11.5">Purpose: route submitted</text>
+    <text x="28" y="136" class="s-ink2" font-size="11.5">WOs for approval when</text>
+    <text x="28" y="154" class="s-ink2" font-size="11.5">cu_approvalrequired = true</text>
+    <text x="28" y="176" class="s-ink2" font-size="11.5">(set by WorkOrderValidation</text>
+    <text x="28" y="194" class="s-ink2" font-size="11.5">plug-in). See ADR-0005.</text>
+  </svg>
+  <figcaption>Flow designer, collapsed to the top level. The structure tells the story: trigger, correlation, Try, Catch, Finally. Every action is renamed. The note on <i>Try</i> says why the flow exists and where the rule comes from.</figcaption>
+</figure>
+
+<h3>Naming standard</h3>
+<p>This is the standard I recommend, and the one every AWOM flow uses. Agree it once with your team, then enforce it in review.</p>
+<div class="table-wrap"><table>
+<tr><th>Element</th><th>Standard</th><th>Good</th><th>Bad</th></tr>
+<tr><td>Flow</td><td><code>&lt;AREA&gt; | &lt;Verb Noun&gt;</code>. AREA = WO, INT, SCH, CHILD, ADM</td><td><code>WO | Approval on Submit</code>, <code>INT | Push WO to Maximo</code>, <code>CHILD | Log Error</code></td><td><i>Flow 3 (copy)</i>, <i>Priya test approval</i></td></tr>
+<tr><td>Trigger</td><td>Describe the business event</td><td><i>When a Work Order is submitted</i></td><td><i>When a row is added, modified or deleted</i></td></tr>
+<tr><td>Action</td><td>Verb + object, unique, no special characters beyond spaces</td><td><i>Get Asset row</i>, <i>Update WO set outcome</i>, <i>Filter Try failures</i></td><td><i>Get a row by ID 2</i>, <i>Compose 7</i></td></tr>
+<tr><td>Scope</td><td><code>Try</code>, <code>Catch</code>, <code>Finally</code>; other scopes named by purpose</td><td><i>Build approval payload</i></td><td><i>Scope</i></td></tr>
+<tr><td>Variable</td><td><code>var</code> + PascalCase, typed by name</td><td><code>varRetryCount</code>, <code>varApproverEmails</code></td><td><code>x</code>, <code>temp</code></td></tr>
+<tr><td>Connection reference</td><td><code>cu_CR_&lt;Connector&gt;</code></td><td><code>cu_CR_Dataverse</code></td><td>Auto-generated <i>new_sharedcommondataserviceforapps_8a3f2</i></td></tr>
+<tr><td>Environment variable</td><td><code>cu_&lt;PascalName&gt;</code></td><td><code>cu_ApprovalsTeamEmail</code></td><td>Hard-coded email in the action</td></tr>
+</table></div>
+
+<p><b>Rename actions before you reference them.</b> Expressions refer to actions by their internal name (<code>outputs('Get_Asset_row')</code>). The new designer updates references when you rename, but code review, copy-paste and documentation are cleaner when the name is final from the start.</p>
+
+<h3>Notes and comments</h3>
+<p>Names tell the operator <em>what</em>. Notes tell them <em>why</em>. Here's where to put them.</p>
+<ul>
+  <li>Add a <b>note</b> (action menu → <span class="ui">Add a note</span>) to the trigger and to each top-level scope: purpose, owner, related ADR or requirement.</li>
+  <li>Put the <b>description</b> of the flow (details page → <span class="ui">Edit</span>) to work: what it does, inputs, side effects, contact. This is what the CoE inventory and the admin center show.</li>
+  <li>Use the <b>description</b> property of individual actions in code view only when you manage flows in source control; it survives unpack and appears in diffs.</li>
+</ul>
+
+<h3>Scopes as structure</h3>
+<p>If you have used Nintex action sets, a scope will feel familiar: it groups actions. In Power Automate it has three uses: <b>readability</b> (collapse a block with a name), <b>error handling</b> (a scope fails if any action inside it fails, so <i>Configure run after</i> on the next scope gives you try/catch) and <b>result inspection</b> (<code>result('Scope name')</code> returns the status of every top-level action inside it). Keep nesting shallow; two levels is usually enough.</p>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>Here's a question I like to ask a support team: how would you know which of 40 flows sent a wrong email last Tuesday? If the answer involves opening each flow, the naming standard is not done yet. Flow name, trigger name and the correlation ID in every log row are the minimum.</p></div>
+
+<p>Now the flow is tidy and readable. But remember Elena's three approval emails? Tidy does not stop a flow from starting when it shouldn't. That is a trigger problem, and it is the single most common cause of flow tickets I see.</p>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">04.4</span>Triggers that fire only when they should</h2>
+<p>The concept is simple: the cheapest run is the one that never starts. In the real world, though, most flows are built the other way round. The trigger fires on everything, and the first action is a big Condition that throws most runs away. You have probably seen the same thing in a Maximo escalation with a loose condition, or a SharePoint workflow set to "start on every change".</p>
+<p>At Contoso, the approval flow only cares about one moment: a work order's status changing to Submitted. Everything else, Marcus fixing a typo, Priya adding a photo, the Maximo sync touching a reference, should never start a run. On the platform, every Dataverse-triggered flow should filter in three layers, in this order.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Three layers of trigger filtering">
+    <defs><marker id="a43" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <path d="M20 40 L200 40 L200 250 L20 250 Z" class="s-sunk"/>
+      <text x="110" y="70" text-anchor="middle" class="s-ink" font-weight="800" font-size="14">Dataverse events</text>
+      <text x="110" y="100" text-anchor="middle" class="s-ink2">every update to</text>
+      <text x="110" y="118" text-anchor="middle" class="s-ink2">cu_workorder</text>
+      <text x="110" y="168" text-anchor="middle" class="s-ink" font-size="26" font-weight="800">12,000</text>
+      <text x="110" y="190" text-anchor="middle" class="s-ink3">per day</text>
+
+      <path d="M216 145 L250 145" class="s-ink-st" stroke-width="2" marker-end="url(#a43)"/>
+
+      <path d="M254 56 L440 76 L440 214 L254 234 Z" class="s-brand-soft"/>
+      <text x="346" y="96" text-anchor="middle" class="s-brand" font-weight="800">1 · Select columns</text>
+      <text x="346" y="114" text-anchor="middle" class="s-brand" font-weight="800">2 · Filter rows</text>
+      <text x="346" y="138" text-anchor="middle" class="s-ink2">cu_status changed AND</text>
+      <text x="346" y="156" text-anchor="middle" class="s-ink2">cu_status eq Submitted</text>
+      <text x="346" y="180" text-anchor="middle" class="s-ink" font-size="20" font-weight="800">310</text>
+      <text x="346" y="200" text-anchor="middle" class="s-ink3">evaluated in Dataverse</text>
+
+      <path d="M450 145 L484 145" class="s-ink-st" stroke-width="2" marker-end="url(#a43)"/>
+
+      <path d="M488 84 L640 100 L640 190 L488 206 Z" class="s-teal-soft"/>
+      <text x="564" y="118" text-anchor="middle" class="s-teal" font-weight="800">3 · Trigger conditions</text>
+      <text x="564" y="138" text-anchor="middle" class="s-ink2">asset present,</text>
+      <text x="564" y="154" text-anchor="middle" class="s-ink2">not service account</text>
+      <text x="564" y="180" text-anchor="middle" class="s-ink" font-size="18" font-weight="800">302</text>
+
+      <path d="M650 145 L684 145" class="s-ink-st" stroke-width="2" marker-end="url(#a43)"/>
+
+      <rect x="688" y="110" width="112" height="70" rx="10" class="s-brand"/>
+      <text x="744" y="140" text-anchor="middle" fill="#fff" font-weight="800">302 runs</text>
+      <text x="744" y="160" text-anchor="middle" fill="#fff" font-size="11.5">all useful</text>
+    </g>
+    <text x="20" y="282" class="s-ink3" font-size="12">Layers 1–2: no webhook is sent, nothing is recorded. Layer 3: the event reaches the flow service, the condition is checked, no run is created.</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.3 · Filter in layers.</b> Illustrative numbers for AWOM. Without layers 1–2 the flow would start 12,000 times a day and exit early in a Condition 11,700 times, using API requests and filling run history with noise.</figcaption>
+</figure>
+
+<h3>Layer 1 · Select columns (filtering attributes)</h3>
+<p>On the Dataverse trigger <i>When a row is added, modified or deleted</i>, <b>Select columns</b> takes a comma-separated list of logical column names. For the <i>Modified</i> change type, the flow fires only when at least one of those columns is in the update. This is the same mechanism as <b>filtering attributes</b> on a plug-in step. For AWOM: <code>cu_status</code>.</p>
+
+<h3>Layer 2 · Filter rows (OData)</h3>
+<p><b>Filter rows</b> takes an OData <code>$filter</code> expression evaluated against the row <em>after</em> the change. For AWOM: <code>cu_status eq 415200001</code> (Submitted). Combined with Select columns, the meaning is "status changed, and the new status is Submitted".</p>
+<div class="code" data-title="Filter rows · useful OData patterns"><pre><code>cu_status eq 415200001
+cu_status eq 415200001 and cu_estimatedcost gt 0
+cu_priority eq 415200000 or cu_priority eq 415200001
+_cu_assetid_value ne null
+contains(cu_title, 'leak')
+Microsoft.Dynamics.CRM.In(PropertyName='cu_status',PropertyValues=['415200001','415200002'])</code></pre></div>
+<dl class="read-like">
+  <dt>eq / ne / gt / ge / lt / le</dt><dd>Standard OData comparison. Choice columns compare to the integer value, not the label.</dd>
+  <dt>_cu_assetid_value</dt><dd>Lookups are filtered on their <code>_&lt;name&gt;_value</code> property (the GUID).</dd>
+  <dt>Microsoft.Dynamics.CRM.In</dt><dd>Dataverse query functions are allowed. They are handy for "status in (a, b)".</dd>
+</dl>
+
+<div class="callout trap"><div class="label">Common trap · Filter rows alone</div>
+<p>With only <code>cu_status eq 415200001</code> and no Select columns, the flow fires on <em>every</em> update to a work order while it is Submitted: a planner fixing a typo in the description starts a second approval. Filter rows describes the state; Select columns describes the change. You usually need both.</p></div>
+
+<h3>Layer 3 · Trigger conditions</h3>
+<p>Trigger conditions are expressions on the trigger's <span class="ui">Settings</span>. All must be true for a run to start. They see the full trigger output, so they can test things OData cannot express easily, or things that depend on the payload (who modified the row, a calculated combination).</p>
+<div class="code" data-title="Trigger conditions (type them with the leading @)"><pre><code>@not(empty(triggerOutputs()?['body/_cu_assetid_value']))
+
+@not(equals(triggerOutputs()?['body/_modifiedby_value'], '6f1c3a52-0b8e-4b7d-9a43-2d5e8c0f7a11'))
+
+@or(equals(triggerOutputs()?['body/cu_priority'], 415200000), greater(triggerOutputs()?['body/cu_estimatedcost'], 10000))</code></pre></div>
+<dl class="read-like">
+  <dt>@not(empty(…))</dt><dd>Only start if the work order has an asset. A defensive check that keeps a bad row out of the approval process.</dd>
+  <dt>_modifiedby_value</dt><dd>Skip changes made by the integration service account. This is the classic loop breaker when another flow or the Maximo sync writes back to the same table.</dd>
+  <dt>@or(…)</dt><dd>Multiple trigger condition rows are combined with AND. For OR, write one expression.</dd>
+</dl>
+
+<h3>Preventing trigger loops</h3>
+<p>Filtering stops unwanted runs. Loops are the nastier cousin: the flow starts itself. A trigger loop happens when a flow updates the row that triggered it, and that update matches the trigger again. On Dataverse, typical loops are "on modify, recalculate field X, update row" and "two flows that update each other's columns".</p>
+<div class="table-wrap"><table>
+<tr><th>Loop breaker</th><th>How</th><th>Strength</th></tr>
+<tr><td>Select columns excludes what the flow writes</td><td>Trigger on <code>cu_status</code>; the flow writes <code>cu_status</code> but only to Approved or Rejected, which fail Filter rows</td><td>Strong, declarative</td></tr>
+<tr><td>Filter rows excludes the flow's own target state</td><td>Flow sets status to Approved; filter is <code>eq Submitted</code></td><td>Strong</td></tr>
+<tr><td>Trigger condition on modified-by</td><td>Integration writes run as a service account; skip them</td><td>Strong, needs a dedicated identity</td></tr>
+<tr><td>Move derived values server-side</td><td>Compute <code>cu_approvalrequired</code> in a PreOperation plug-in or formula column, not in a flow that updates the row afterwards</td><td>Best: no second write at all</td></tr>
+<tr><td>A "processing" flag column</td><td>Set a flag, ignore rows with it set</td><td>Works, but adds state to manage. Last resort</td></tr>
+</table></div>
+
+<div class="callout definition"><div class="label">Definition · trigger "Run as" and scope</div>
+<p>The Dataverse trigger has <b>Scope</b> (User, Business unit, Parent: child business unit, Organization): whose rows can fire the flow, evaluated against the flow owner's access. Production flows triggered by any user's changes use <b>Organization</b>. The <b>Run as</b> setting (flow owner, row owner, modifying user) decides whose identity later Dataverse actions in the flow use, provided those actions are set to use the invoking user's connection. Use it when the flow must respect the modifying user's security, not the service account's.</p></div>
+
+<details class="tryit">
+  <summary>Try it now · fix the trigger</summary>
+  <div class="q">A flow should notify the planner when a work order becomes <i>Completed</i>. It currently has Change type <i>Added or Modified</i>, no Select columns, Filter rows <code>cu_status eq 415200006</code>, and its last step updates <code>cu_completedon</code> on the same row. What happens, and what are the fixes?</div>
+  <details><summary>Show answer</summary>
+  <p>Every save while the row is Completed starts the flow, including the flow's own update of <code>cu_completedon</code>: a loop that sends repeated emails until Dataverse's loop protection or throttling stops it. Fixes: Change type <i>Modified</i> only; Select columns <code>cu_status</code>; keep the filter; and move "set completed on" to a PreOperation plug-in, a business rule or the app, so the flow does not write back at all.</p></details>
+</details>
+
+<!-- ===================================================== -->
+<p>With the trigger fixed, Elena gets one approval per submission. Now let's look inside the run itself, at how the flow handles its data, because that is where the next class of bugs hides.</p>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">04.5</span>Data inside a flow: variables, Compose, expressions, loops and paging</h2>
+<p>If you write C# or JavaScript, your instinct is to declare a variable for everything. In Power Automate that instinct costs you: variables are global to the run, cannot live inside a scope, and race each other in parallel loops. At Contoso, Dev's rule is "Compose by default, a variable only when the value truly changes". Let me show you why.</p>
+
+<h3>Variables versus Compose</h3>
+<div class="table-wrap"><table>
+<tr><th></th><th>Initialize / Set variable</th><th>Compose</th></tr>
+<tr><td>What it is</td><td>Mutable, typed (Boolean, Integer, Float, String, Object, Array)</td><td>Immutable value computed once</td></tr>
+<tr><td>Where it can be declared</td><td>Top level only (not inside a scope, condition or loop)</td><td>Anywhere</td></tr>
+<tr><td>Inside a parallel loop</td><td>Unsafe: iterations race on the same variable</td><td>Safe: each iteration gets its own output</td></tr>
+<tr><td>Readability in run history</td><td>Shows the value at each Set</td><td>Shows the computed value once, with its name</td></tr>
+<tr><td>Use for</td><td>Counters, accumulators, values that truly change (retry counter in a Do until)</td><td>Everything else: correlation ID, run URL, formatted strings, intermediate results</td></tr>
+</table></div>
+<div class="callout tip"><div class="label">Tip · prefer Compose and data operations</div>
+<p>Most "Append to array variable inside Apply to each" patterns can be replaced by one <b>Select</b> (map) or <b>Filter array</b> action, which is faster, uses fewer actions (each action counts towards request limits) and is safe in parallel. For example, "emails of all approvers" is <code>Select</code> over the list rows, then <code>join(body('Select_emails'), ';')</code>.</p></div>
+
+<h3>Expressions cheat table</h3>
+<p>You don't need to memorise every function. You need the dozen you will use every week. Workflow Definition Language (WDL) expressions are shared with Azure Logic Apps, so anything you learn here carries straight over if your team also runs Logic Apps. The functions below cover most AWOM needs. The full paste-ready set for Demo D4 is in <a href="../code/flows/expressions.md">code/flows/expressions.md</a>.</p>
+<div class="table-wrap"><table>
+<tr><th>Need</th><th>Expression</th><th>Note</th></tr>
+<tr><td>Trigger column</td><td><code>triggerOutputs()?['body/cu_title']</code></td><td><code>?[]</code> returns null instead of failing if missing</td></tr>
+<tr><td>Lookup GUID from trigger</td><td><code>triggerOutputs()?['body/_cu_assetid_value']</code></td><td>Lookups appear as <code>_name_value</code></td></tr>
+<tr><td>Choice label</td><td><code>triggerOutputs()?['body/_cu_status_label']</code></td><td>The integer is <code>body/cu_status</code></td></tr>
+<tr><td>Child-flow input</td><td><code>triggerBody()?['text_2']</code></td><td>Keys are <code>text</code>, <code>text_1</code>, <code>number</code> …</td></tr>
+<tr><td>Output of an action</td><td><code>outputs('Get_Asset_row')?['body/cu_name']</code></td><td>Dataverse actions put columns under <code>body/</code></td></tr>
+<tr><td>Body of a data operation</td><td><code>body('Filter_Try_failures')</code></td><td>For Filter array, Select, child flow results</td></tr>
+<tr><td>Default if null</td><td><code>coalesce(x, 0)</code></td><td>Returns first non-null argument</td></tr>
+<tr><td>Empty test</td><td><code>empty(x)</code></td><td>Works for null, '', [] and {}</td></tr>
+<tr><td>Conditional value</td><td><code>if(equals(a, b), 'x', 'y')</code></td><td>Both branches are evaluated; avoid expressions that fail in the unused branch</td></tr>
+<tr><td>Dates</td><td><code>addDays(utcNow(), 7)</code>, <code>formatDateTime(x, 'yyyy-MM-dd')</code></td><td>Store UTC, convert only for display</td></tr>
+<tr><td>Time zone</td><td><code>convertFromUtc(utcNow(), 'GMT Standard Time')</code></td><td>Windows time-zone IDs</td></tr>
+<tr><td>Array helpers</td><td><code>first()</code>, <code>last()</code>, <code>length()</code>, <code>union()</code>, <code>intersection()</code>, <code>join()</code></td><td><code>union</code> also removes duplicates</td></tr>
+<tr><td>Status of an action</td><td><code>actions('Try')?['status']</code></td><td><code>Succeeded</code>, <code>Failed</code>, <code>Skipped</code>, <code>TimedOut</code></td></tr>
+<tr><td>Results inside a scope</td><td><code>result('Try')</code></td><td>Array of top-level actions in the scope with status, error, outputs</td></tr>
+<tr><td>Flow and run metadata</td><td><code>workflow()?['run']?['name']</code></td><td>Run ID; also <code>name</code> (flow) and <code>tags.environmentName</code></td></tr>
+<tr><td>Lookup bind (write)</td><td><code>concat('/cu_assets(', id, ')')</code></td><td>Used when setting a lookup in Add/Update a row</td></tr>
+</table></div>
+
+<h3>Concurrency: triggers and loops</h3>
+<p>There are two independent concurrency settings, and they are often confused. One controls how many <em>runs</em> of the flow happen at once; the other controls how many <em>iterations</em> of a loop happen at once inside a single run. Picture the Maximo sync dropping 300 work-order updates into Dataverse in one go: the first setting decides whether 300 approval runs start together, the second decides whether one run sends 300 notifications in parallel.</p>
+<div class="table-wrap"><table>
+<tr><th>Setting</th><th>Where</th><th>Default</th><th>Range (at time of writing)</th><th>Use it when</th></tr>
+<tr><td><b>Trigger concurrency control</b></td><td>Trigger → Settings → Concurrency control</td><td>Off: runs start in parallel without a fixed limit</td><td>On: 1–100 concurrent runs (25 when first turned on)</td><td>Set to <b>1</b> to process events strictly one at a time (sequence numbers, shared counters, a fragile downstream system). Set a moderate value to protect a downstream API</td></tr>
+<tr><td><b>Apply to each degree of parallelism</b></td><td>Apply to each → Settings → Concurrency control</td><td>Off: iterations run one after another</td><td>On: 1–50 parallel iterations (20 when turned on)</td><td>Independent items where order does not matter (send 300 notifications). Not when iterations write shared variables</td></tr>
+</table></div>
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Turning on trigger concurrency control changes how the trigger queues runs, and switching it back off is not always possible on an existing trigger (it historically required recreating the trigger). Decide deliberately and document it in the flow note. Also: high parallelism does not make a flow faster if it hits Dataverse service protection limits (6,000 requests per 5 minutes per user per web server at time of writing). It just makes it fail with HTTP 429 faster. See <a href="06-scale-performance.html">Module 06</a>.</p></div>
+
+<h3>Pagination and large result sets</h3>
+<p>And one quiet failure that never raises an error: a flow that reads "all" rows and silently gets only the first page. Here's what to know.</p>
+<ul>
+  <li>Dataverse <b>List rows</b> returns up to 5,000 rows per page by default. To get more, open the action's <span class="ui">Settings</span> → <b>Pagination</b> → On, and set a threshold (the maximum depends on your licence; up to 100,000 for premium plans at time of writing).</li>
+  <li>Use <b>Select columns</b> and <b>Filter rows</b> on List rows too. Pulling 50 columns of 100,000 rows into a flow is a design smell; do the aggregation in Dataverse (FetchXML aggregate, rollup) or in Power BI.</li>
+  <li>For truly large data, a flow is the wrong tool. Use Dataverse bulk APIs from an Azure Function, Dataflows, or Synapse Link / Fabric (see <a href="06-scale-performance.html">Module 06</a>).</li>
+  <li><b>Apply to each</b> handles up to 100,000 items per loop on premium plans (lower on seeded licences); <b>Do until</b> defaults to 60 iterations and a one-hour timeout. Set both limits explicitly.</li>
+</ul>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Expect: "a flow must process items in a fixed order" → trigger concurrency 1 / Apply to each sequential. "Reduce flow runs" → trigger conditions or Filter rows. "Flow returns only 5,000 rows" → pagination. "Variable inside a loop gives wrong totals" → concurrency on Apply to each.</p></div>
+
+<!-- ===================================================== -->
+<p>So far we have made the flow start at the right moment and handle its data well. Now comes the part Sam cares about most: what happens when something goes wrong. Because something always goes wrong.</p>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">04.6</span>Error handling that operations can live with</h2>
+<p>Here's the concept: a production flow must fail in a way that someone notices, understands and can fix. Not silently, not with a generic "An action failed", and not by emailing the original maker who left last year.</p>
+<p>If you have supported an Oracle Fusion or Maximo integration, you know the real-world version: the interface "worked" for weeks, and then someone asks why a batch of records never arrived. Nobody was told, there is no log, and the only clue is a timestamp. At Contoso, Dev and Sam agree that this will never happen with AWOM. Every production flow has the same skeleton: correlation and run URL at the top, then <b>Try</b>, <b>Catch</b> and <b>Finally</b> scopes, then an explicit run status. On the platform, it looks like this, and I'll take you through each part.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Try Catch Finally with run after">
+    <defs><marker id="a44" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="20" y="16" width="250" height="40" rx="8" class="s-brand-soft"/><text x="145" y="41" text-anchor="middle" class="s-brand" font-weight="700">Trigger + Correlation + Run URL</text>
+      <path d="M145 56 L145 76" class="s-ink-st" stroke-width="2" marker-end="url(#a44)"/>
+      <rect x="20" y="80" width="250" height="80" rx="10" class="s-teal-soft"/>
+      <text x="36" y="104" class="s-teal" font-weight="800">Try</text>
+      <text x="36" y="126" class="s-ink2">business actions</text>
+      <text x="36" y="146" class="s-ink2">(child flows, Dataverse, Approvals)</text>
+
+      <path d="M145 160 L145 196" class="s-ink-st" stroke-width="2" marker-end="url(#a44)"/>
+      <text x="155" y="184" class="s-red" font-size="11.5" font-weight="700">run after: has failed · has timed out</text>
+
+      <rect x="20" y="200" width="250" height="70" rx="10" class="s-red-soft"/>
+      <text x="36" y="224" class="s-red" font-weight="800">Catch</text>
+      <text x="36" y="246" class="s-ink2">Filter result('Try') → message</text>
+      <text x="36" y="262" class="s-ink2">Run Child Log Error</text>
+
+      <path d="M145 270 L145 298" class="s-ink-st" stroke-width="2" marker-end="url(#a44)"/>
+      <text x="155" y="290" class="s-ink3" font-size="11.5" font-weight="700">run after: succeeded · failed · skipped · timed out</text>
+
+      <rect x="20" y="300" width="250" height="44" rx="10" class="s-sunk"/>
+      <text x="36" y="327" class="s-ink" font-weight="800">Finally</text><text x="110" y="327" class="s-ink2">summary · then Terminate if Catch ran</text>
+    </g>
+    <!-- right: outcomes -->
+    <g font-size="12.5">
+      <text x="330" y="36" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">WHAT RUNS IN EACH CASE</text>
+      <rect x="330" y="50" width="470" height="30" rx="6" class="s-soft"/>
+      <text x="344" y="70" class="s-ink" font-weight="700">Outcome of Try</text><text x="530" y="70" class="s-ink" font-weight="700">Catch</text><text x="620" y="70" class="s-ink" font-weight="700">Finally</text><text x="710" y="70" class="s-ink" font-weight="700">Run status</text>
+      <text x="344" y="104" class="s-teal" font-weight="700">Succeeded</text><text x="530" y="104" class="s-ink2">Skipped</text><text x="620" y="104" class="s-ink2">Runs</text><text x="710" y="104" class="s-teal" font-weight="700">Succeeded</text>
+      <text x="344" y="134" class="s-red" font-weight="700">Failed</text><text x="530" y="134" class="s-ink2">Runs</text><text x="620" y="134" class="s-ink2">Runs</text><text x="710" y="134" class="s-red" font-weight="700">Failed *</text>
+      <text x="344" y="164" class="s-amber" font-weight="700">Timed out</text><text x="530" y="164" class="s-ink2">Runs</text><text x="620" y="164" class="s-ink2">Runs</text><text x="710" y="164" class="s-red" font-weight="700">Failed *</text>
+      <text x="344" y="194" class="s-red" font-weight="700">Failed, and Catch fails</text><text x="530" y="194" class="s-red">Failed</text><text x="620" y="194" class="s-ink2">Runs</text><text x="710" y="194" class="s-red" font-weight="700">Failed</text>
+      <line x1="330" y1="208" x2="800" y2="208" class="s-line" stroke-width="1"/>
+      <text x="330" y="232" class="s-ink2" font-size="12">* Because the last step is an explicit Terminate (Failed). Without it, a run</text>
+      <text x="330" y="250" class="s-ink2" font-size="12">whose Catch succeeded reports <tspan font-weight="700">Succeeded</tspan>, and alerts never fire.</text>
+      <rect x="330" y="272" width="470" height="72" rx="10" class="s-amber-soft"/>
+      <text x="346" y="296" class="s-amber" font-weight="800">Rule of thumb</text>
+      <text x="346" y="316" class="s-ink2" font-size="12">Catch = observe and compensate. Finally = always-run tidy-up.</text>
+      <text x="346" y="334" class="s-ink2" font-size="12">Terminate = tell the platform the truth about the run.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.4 · Try / Catch / Finally with Configure run after.</b> Run after is set on the <em>following</em> scope. Catch listens to Try; Finally listens to Catch with all four statuses so it always runs.</figcaption>
+</figure>
+
+<h3>Configure run after</h3>
+<p>If you are a .NET developer, you are looking for <code>try { } catch { } finally { }</code> and it is not there as a keyword. Don't worry, it is there as a setting. Every action has a <b>run after</b> setting that lists which statuses of its predecessor allow it to run: <i>is successful</i>, <i>has failed</i>, <i>is skipped</i>, <i>has timed out</i>. The default is "is successful". In code view this is the <code>runAfter</code> object, which is all a try/catch really is:</p>
+<div class="code" data-title="code/flows/scope-try-catch-finally.snippet.json (excerpt)"><pre><code>"Catch": {
+  "type": "Scope",
+  "runAfter": { "Try": [ "Failed", "TimedOut" ] },
+  "actions": { … }
+},
+"Finally": {
+  "type": "Scope",
+  "runAfter": { "Catch": [ "Succeeded", "Failed", "Skipped", "TimedOut" ] },
+  "actions": { … }
+}</code></pre></div>
+<dl class="read-like">
+  <dt>"Try": [ "Failed", "TimedOut" ]</dt><dd>Catch runs only when Try failed or timed out. If Try succeeded, Catch is <i>Skipped</i>.</dd>
+  <dt>Catch: all four statuses</dt><dd>Finally depends on Catch, not on Try. Because Catch is skipped on success, Finally must accept <i>Skipped</i> too, otherwise it never runs on the happy path.</dd>
+  <dt>Why not "Skipped" on Catch?</dt><dd>If an earlier action before Try failed, Try is skipped. Usually you want that to be visible as a failure, not handled silently. Add <i>Skipped</i> only if your Catch can say something useful about it.</dd>
+</dl>
+
+<h3>Getting the real error: <code>result()</code></h3>
+<p>Catching the failure is step one. Knowing <em>what</em> failed is step two, and this is where most flows I review stop short. A failed scope's own error message is generic ("An action failed. No dependent actions succeeded."). The details are on the action inside that failed. <code>result('Try')</code> returns an array with one object per top-level action in the scope: <code>name</code>, <code>status</code>, <code>code</code>, <code>error</code>, <code>inputs</code>, <code>outputs</code>, timings. Filter it to find the failures.</p>
+<div class="code" data-title="Catch · Filter array + Compose (paste into expression editor)"><pre><code>From:      result('Try')
+Condition: @or(equals(item()?['status'], 'Failed'), equals(item()?['status'], 'TimedOut'))
+
+Compose Error message:
+coalesce(
+  first(body('Filter_Try_failures'))?['error']?['message'],
+  first(body('Filter_Try_failures'))?['outputs']?['body']?['error']?['message'],
+  'Unknown failure in Try scope')</code></pre></div>
+<dl class="read-like">
+  <dt>result('Try')</dt><dd>Only top-level actions in the scope. If the failure is inside a Condition or nested scope in Try, you get that container's generic error. Keep Try flat, or call <code>result()</code> on the nested scope too.</dd>
+  <dt>error.message vs outputs.body.error.message</dt><dd>Connector failures (Dataverse 404, Approvals 400) usually put the useful text in the HTTP response body. Expression failures put it in <code>error</code>. <code>coalesce</code> covers both.</dd>
+  <dt>first(…)</dt><dd>Usually one action fails and the rest are skipped. If you run actions in parallel branches inside Try, log all failures (<code>string(body('Filter_Try_failures'))</code> into the payload).</dd>
+</dl>
+
+<h3>The run URL: <code>workflow()</code></h3>
+<p>If I could give a support team only one thing in a log row, it would be this: a link straight to the failed run.</p>
+<div class="code" data-title="Compose Run URL"><pre><code>concat('https://make.powerautomate.com/environments/', workflow()?['tags']?['environmentName'],
+       '/flows/', workflow()?['name'], '/runs/', workflow()?['run']?['name'])</code></pre></div>
+<p>Put it in the log row, in the Teams or email alert, and in the Terminate message. An operator clicks once and sees the failed action, inputs and outputs.</p>
+
+<h3>Terminate</h3>
+<p>Here's a subtle one that catches experienced makers. Once Catch handles the error, the run ends as <i>Succeeded</i>, and every dashboard and alert thinks all is well. <b>Terminate</b> fixes that. It stops the run immediately with a status of <i>Succeeded</i>, <i>Failed</i> (with code and message) or <i>Cancelled</i>. Use it as the last word after Finally so the run's status reflects what happened to the business transaction. Do not put Terminate inside Catch before Finally, because Finally would never run.</p>
+
+<h3>Retry policies</h3>
+<p>Not every failure deserves a log row. Some just need a second attempt: Maximo was restarting, the Asset Risk API was throttling, the network blinked. Connector actions and HTTP actions can retry these transient failures automatically. Open the action → <span class="ui">Settings</span> → <b>Retry policy</b>. Retries apply to HTTP 408 (timeout), 429 (throttled) and 5xx responses and to connectivity failures. A 400, 401, 403 or 404 is not retried: it will not get better by waiting.</p>
+<div class="table-wrap"><table>
+<tr><th>Policy</th><th>Behaviour</th><th>Settings</th><th>Use for</th></tr>
+<tr><td><b>Default</b></td><td>Exponential back-off, up to 4 retries (on most connectors at time of writing)</td><td>none</td><td>Most actions. Leave it unless you have a reason</td></tr>
+<tr><td><b>Exponential interval</b></td><td>Waits grow exponentially with random jitter, between a minimum and maximum</td><td>Count, Interval, Minimum interval, Maximum interval (ISO 8601, e.g. <code>PT10S</code>)</td><td>Rate-limited or recovering APIs (Maximo, Asset Risk API)</td></tr>
+<tr><td><b>Fixed interval</b></td><td>Same wait between each retry</td><td>Count, Interval</td><td>Systems with a known recovery time</td></tr>
+<tr><td><b>None</b></td><td>Fail at the first error</td><td>none</td><td>Non-idempotent calls where a retry could duplicate work; you handle retries yourself</td></tr>
+</table></div>
+<p>Limits (at time of writing, inherited from Logic Apps; verify in Learn): up to 90 retries, intervals between 5 seconds and 1 day. All retries count as requests and all happen inside the action's timeout and the run's 30-day limit.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 210" role="img" aria-label="Retry timelines for exponential and fixed policies">
+    <g font-size="12">
+      <line x1="140" y1="60" x2="800" y2="60" class="s-line" stroke-width="2"/>
+      <line x1="140" y1="140" x2="800" y2="140" class="s-line" stroke-width="2"/>
+      <text x="20" y="64" class="s-teal" font-weight="800">Exponential</text>
+      <text x="20" y="144" class="s-amber" font-weight="800">Fixed PT30S</text>
+      <!-- exponential: attempts at 0, 10, 30, 70, 150 -->
+      <circle cx="150" cy="60" r="8" class="s-red"/><text x="150" y="40" text-anchor="middle" class="s-ink2">call</text>
+      <circle cx="190" cy="60" r="7" class="s-red"/><text x="190" y="88" text-anchor="middle" class="s-ink3">~10s</text>
+      <circle cx="260" cy="60" r="7" class="s-red"/><text x="260" y="88" text-anchor="middle" class="s-ink3">~20s</text>
+      <circle cx="400" cy="60" r="7" class="s-red"/><text x="400" y="88" text-anchor="middle" class="s-ink3">~40s</text>
+      <circle cx="680" cy="60" r="8" class="s-teal"/><text x="680" y="88" text-anchor="middle" class="s-ink3">~80s · OK</text>
+      <text x="680" y="40" text-anchor="middle" class="s-teal" font-weight="700">API recovered</text>
+      <!-- fixed -->
+      <circle cx="150" cy="140" r="8" class="s-red"/>
+      <circle cx="270" cy="140" r="7" class="s-red"/><text x="270" y="168" text-anchor="middle" class="s-ink3">30s</text>
+      <circle cx="390" cy="140" r="7" class="s-red"/><text x="390" y="168" text-anchor="middle" class="s-ink3">60s</text>
+      <circle cx="510" cy="140" r="7" class="s-red"/><text x="510" y="168" text-anchor="middle" class="s-ink3">90s</text>
+      <text x="560" y="145" class="s-red" font-weight="700">count 3 used → action fails → Catch</text>
+      <text x="20" y="198" class="s-ink3">Back-off gives a struggling service time to recover and spreads load; fixed retries can give up just before recovery.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.5 · Exponential versus fixed retry.</b> Illustrative intervals. Exponential back-off is the right default for throttled (429) and overloaded (503) services.</figcaption>
+</figure>
+
+<h3>Idempotency: safe to run twice</h3>
+<p>Retries bring a new risk. Retries, re-submitted runs and duplicate events all mean the same work can be attempted twice. If you have ever cleaned up duplicate work orders after an integration replay, you know exactly why this section exists. An <b>idempotent</b> step gives the same end state no matter how often it runs. Design for it.</p>
+<ul>
+  <li><b>Upsert by alternate key</b> instead of create. <code>cu_asset</code> has alternate key <code>cu_maximoassetid</code>, so the Maximo sync uses <i>Upsert a row</i>-style calls (Web API <code>PATCH cu_assets(cu_maximoassetid='…')</code>) and a replay updates rather than duplicates.</li>
+  <li><b>Check state before acting.</b> Before starting an approval, check that the WO is still <i>Submitted</i> and has no open approval. Before pushing to Maximo, check that <code>cu_maximowonum</code> is empty.</li>
+  <li><b>Pass an idempotency key</b> to external APIs (the correlation ID) so the receiver can ignore duplicates.</li>
+  <li><b>Retry policy None</b> on non-idempotent calls you cannot make safe, and handle the failure explicitly.</li>
+</ul>
+
+<h3>Central logging to <code>cu_integrationlog</code></h3>
+<p>Now we pull it all together. Think of the Maximo message tracking screen, or the Nintex history list: one place where every failure lands, whatever produced it. At Contoso that place is a Dataverse table. Every Catch calls <code>CHILD | Log Error</code>. The child writes one row to the organization-owned <code>cu_integrationlog</code> table: <code>cu_name</code>, <code>cu_source</code>, <code>cu_correlationid</code>, <code>cu_severity</code>, <code>cu_message</code>, <code>cu_payload</code> (with the run URL). Plug-ins and Azure Functions write to the same table, so the support team has one place to look and one view to subscribe to.</p>
+<div class="callout tip"><div class="label">Tip · the logger must not fail its caller</div>
+<p>Give the child's <i>Add a new row</i> an exponential retry policy, make its <i>Respond</i> run after success <em>or</em> failure (returning <code>logged = false</code>), and never let a logging failure hide the original error. Logging is observation, not business logic.</p></div>
+<div class="callout trap"><div class="label">Common trap · logging secrets</div>
+<p><code>string(body('Filter_Try_failures'))</code> contains action inputs and outputs. If Try includes an HTTP call with an API key in a header, that key lands in the log. Turn on <b>Secure inputs</b> and <b>Secure outputs</b> on actions that handle secrets (action → Settings → Security); secured values are masked in run history and in <code>result()</code>.</p></div>
+
+<div class="callout imagine"><div class="label">Imagine this · the same Sam, a few weeks later</div>
+<p>It is Monday 07:10. Sam gets a Teams alert: "3 Errors in Integration Log since 06:00, source WO | Approval on Submit / Get_Asset_row". He opens the model-driven view <i>Integration Log · Errors today</i>, clicks the run URL in the payload, and sees a 404: the asset was deleted in Maximo and the nightly sync removed it. Total time to diagnosis: four minutes, without opening a single flow in edit mode. Compare that with the Tuesday we started with.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a flow or integration failure that went unnoticed until a user complained, and what central logging would have changed.]</p></div>
+
+<p>Good error handling means each failure is caught and recorded. But someone still has to <em>see</em> it, and someone still has to own the flow when people change jobs. That is the operational side, and it is where a lot of good builds quietly fall apart.</p>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">04.7</span>Monitoring, alerting and ownership in production</h2>
+<p>If you manage an applications support team, as I do, you already know the difference between "we log errors" and "we know about errors before the users do". The first is a table. The second is monitoring and alerting. At Contoso, Sam layers the tools: run history to diagnose one run, analytics for trends, and alerts on top of Application Insights and the integration log. Here's how the layers fit together on the platform.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Flow monitoring and alerting architecture">
+    <defs><marker id="a47" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="20" y="110" width="170" height="80" rx="12" class="s-brand-soft"/>
+      <text x="105" y="140" text-anchor="middle" class="s-brand" font-weight="800">AWOM cloud flows</text>
+      <text x="105" y="160" text-anchor="middle" class="s-ink2">Prod (Managed Env)</text>
+      <text x="105" y="178" text-anchor="middle" class="s-ink2">+ plug-ins, Functions</text>
+
+      <path d="M190 130 L268 52" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+      <path d="M190 145 L268 120" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+      <path d="M190 160 L268 190" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+      <path d="M190 175 L268 258" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+
+      <rect x="270" y="22" width="250" height="56" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="286" y="46" class="s-ink" font-weight="700">Run history (per flow)</text>
+      <text x="286" y="66" class="s-ink2" font-size="11.5">28 days · resubmit · inputs/outputs</text>
+
+      <rect x="270" y="92" width="250" height="56" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="286" y="116" class="s-ink" font-weight="700">Admin center analytics</text>
+      <text x="286" y="136" class="s-ink2" font-size="11.5">runs, errors, usage per environment</text>
+
+      <rect x="270" y="162" width="250" height="56" rx="10" class="s-blue-soft"/>
+      <text x="286" y="186" class="s-blue" font-weight="700">Application Insights (export)</text>
+      <text x="286" y="206" class="s-ink2" font-size="11.5">runs, triggers, actions · KQL · retention</text>
+
+      <rect x="270" y="232" width="250" height="56" rx="10" class="s-red-soft"/>
+      <text x="286" y="256" class="s-red" font-weight="700">cu_integrationlog (Dataverse)</text>
+      <text x="286" y="276" class="s-ink2" font-size="11.5">business-level errors, correlation</text>
+
+      <path d="M520 190 L598 160" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+      <path d="M520 260 L598 230" class="s-ink-st" stroke-width="2" marker-end="url(#a47)"/>
+
+      <rect x="600" y="130" width="200" height="56" rx="10" class="s-amber-soft"/>
+      <text x="616" y="154" class="s-amber" font-weight="800">Azure Monitor alert</text>
+      <text x="616" y="174" class="s-ink2" font-size="11.5">failed runs &gt; 0 in 15 min</text>
+      <rect x="600" y="204" width="200" height="56" rx="10" class="s-amber-soft"/>
+      <text x="616" y="228" class="s-amber" font-weight="800">View / Power BI / flow</text>
+      <text x="616" y="248" class="s-ink2" font-size="11.5">"Errors today" → Teams</text>
+      <text x="616" y="100" class="s-ink3" font-size="11.5">→ action group: Teams, email,</text>
+      <text x="616" y="116" class="s-ink3" font-size="11.5">  ITSM ticket</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.6 · Monitoring layers.</b> Run history is for diagnosis of one run. Analytics are for trends. Application Insights and the integration log are for alerting. Platform telemetry tells you <em>that</em> a run failed; the log row tells you <em>which business record</em> was affected.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Tool</th><th>Where</th><th>Good for</th><th>Limits</th></tr>
+<tr><td><b>Run history</b></td><td>Flow details page → <span class="ui">28-day run history</span>; <span class="ui">All runs</span> with filters; select runs → <span class="ui">Resubmit</span></td><td>Diagnosing one run: inputs, outputs, durations, the exact failed action</td><td>Kept about 28 days. No cross-flow view, no alerting</td></tr>
+<tr><td><b>Flow analytics</b></td><td>Flow details page → <span class="ui">Analytics</span> (where available)</td><td>Run counts, error types and trends for one flow</td><td>Per flow; not an alerting tool</td></tr>
+<tr><td><b>Power Platform admin center analytics</b></td><td>admin.powerplatform.microsoft.com → <span class="ui">Analytics</span> / <span class="ui">Monitor</span> → Power Automate</td><td>Environment-wide runs, failures, usage, connectors in use; tenant-level view for the CoE</td><td>Aggregated; data latency of hours</td></tr>
+<tr><td><b>Automation center</b></td><td>make.powerautomate.com → <span class="ui">Monitor</span> → <span class="ui">Automation center</span></td><td>One view of cloud and desktop flow runs, failure trends, top errors, recommendations, Copilot Q&amp;A over run data</td><td>Depends on your access to the flows/environments</td></tr>
+<tr><td><b>Process mining</b></td><td>make.powerautomate.com → <span class="ui">Process mining</span></td><td>Discover how a process really runs from event logs (e.g. WO lifecycle from Dataverse audit or a Maximo export): bottlenecks, variants, rework</td><td>A process-improvement tool, not run monitoring</td></tr>
+<tr><td><b>Application Insights export</b></td><td>Admin center → <span class="ui">Data export</span> / <span class="ui">Application Insights</span> (Managed Environments, at time of writing)</td><td>Long retention, KQL, dashboards, Azure Monitor alerts, correlation with Function and plug-in telemetry</td><td>Needs an Azure subscription and setup; verify current feature status in Learn</td></tr>
+<tr><td><b>Integration log table</b></td><td><code>cu_integrationlog</code> views, Power BI, a scheduled flow</td><td>Business context, correlation across flows, plug-ins and Functions</td><td>You build and maintain it</td></tr>
+</table></div>
+
+<div class="code" data-title="KQL · Application Insights · failed cloud flow runs in the last 15 minutes"><pre><code>requests
+| where timestamp &gt; ago(15m)
+| where customDimensions.resourceProvider == "Cloud Flow"
+| where success == false
+| extend flowName = tostring(customDimensions.flowDisplayName),
+         environment = tostring(customDimensions.environmentId),
+         runId = tostring(customDimensions.runId)
+| summarize failures = count(), lastRun = max(timestamp) by flowName, environment
+| order by failures desc</code></pre></div>
+<dl class="read-like">
+  <dt>requests</dt><dd>Exported cloud flow <em>runs</em> land in the <code>requests</code> table; trigger and action executions land in <code>dependencies</code>. Field names in <code>customDimensions</code> can differ by release; check a sample row in your workspace first.</dd>
+  <dt>success == false</dt><dd>Only works as an alert signal if failed business transactions really end as failed runs. That is why the Terminate step matters.</dd>
+  <dt>summarize … by flowName</dt><dd>Use this as a log-search alert rule (every 15 minutes, threshold &gt; 0) with an action group that posts to the AWOM support Teams channel.</dd>
+</dl>
+
+<h3>Ownership: who owns the flow when Priya leaves?</h3>
+<p>Remember the approval flow from our opening scene, owned by a maker who had moved on? This is the fix. A flow with one human owner is a single point of failure. When that account is disabled, its connections stop working and the flow is suspended or fails.</p>
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>How</th><th>Use</th></tr>
+<tr><td><b>Co-owners</b></td><td>Flow details → <span class="ui">Owners</span> → add users, Entra security groups or Dataverse teams</td><td>Always. Add the AWOM support group so the team can edit and diagnose</td></tr>
+<tr><td><b>Service account connections</b></td><td>Connection references in Test/Prod bound to connections created by a non-personal, licensed account (for example <i>svc-awom-automation</i>)</td><td>The identity the flow acts as. Changes and emails come from the service, not a person</td></tr>
+<tr><td><b>Service principal owner</b></td><td>Deploy with a pipeline that runs as an application user; the flow is owned by the service principal (owner can also be changed in the solution or via API)</td><td>Production flows with no human dependency at all. Check licensing: flows owned by a service principal that use premium connectors need a Process licence (or equivalent) at time of writing</td></tr>
+<tr><td><b>Run-only users</b></td><td>Instant flows only</td><td>Let users run without edit rights</td></tr>
+</table></div>
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>Here's what I'd do on day one. In the admin center, admins can see orphaned flows (owner disabled) and assign new owners; the CoE Starter Kit has an orphaned-object report. Make "no production flow with a single human owner" a release gate, checked in the pipeline review in <a href="07-alm-devops.html">Module 07</a>.</p></div>
+
+<h3>Limits awareness</h3>
+<p>One last thing before we leave Power Automate. Every flow runs inside limits: Power Platform requests per 24 hours per licence, Dataverse service protection limits, action timeouts (synchronous HTTP actions time out after 120 seconds unless they use the asynchronous pattern), message sizes, run duration (30 days) and run history retention. They are covered with numbers and patterns in <a href="06-scale-performance.html">Module 06 · Scale, performance &amp; monitoring</a> and <a href="../demos/demo-09-delegation-limits.html">Demo D9</a>. The design rule here: <b>fewer, smarter actions</b>. Filter at the trigger, use data operations instead of loops, batch where the connector allows it.</p>
+
+<!-- ===================================================== -->
+<p>So the approval flow is now well built, well watched and well owned. But there was one more complaint in our opening scene, and it was Dev's: the approval flag was being set by a flow <em>after</em> the save, so it was sometimes wrong when the approval started. No amount of flow engineering fixes that. It needs logic inside Dataverse itself.</p>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">04.8</span>Dataverse server-side logic: choosing the right tool</h2>
+<p>Here's the concept: logic that protects data integrity belongs on the server, so it runs for every channel: canvas app, model-driven app, Web API, flow, import, Maximo sync. If a rule lives only in the app, the first data import or integration walks straight past it.</p>
+<p>You have lived this. Maybe it was validation in a SharePoint form that the list's REST API ignored, or a Maximo rule enforced in the UI but not in the integration framework. At Contoso, two rules must never be bypassed: no work order on a Retired asset, and the approval flag must match the cost threshold. Dataverse gives you several ways to run logic like this. The table and flowchart below are the AWOM decision aid I'd want you to keep next to you.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Runs</th><th>Timing</th><th>In the transaction?</th><th>Skill</th><th>Good for</th><th>Not for</th></tr>
+<tr><td><b>Business rule</b> (scope: Entity)</td><td>Server on save, and on forms</td><td>Sync</td><td>Yes</td><td>Configuration</td><td>Simple same-row rules: set a default, make a field required, show an error, set a value</td><td>Related tables, queries, loops, complex logic; field visibility is form-only</td></tr>
+<tr><td><b>Formula column</b> (Power Fx)</td><td>Calculated when read</td><td>On retrieve</td><td>n/a (not stored)</td><td>Power Fx</td><td>Derived read-only values (<code>cu_estimatedcost &gt; 5000</code> as a display flag, days overdue), including values from N:1 related rows</td><td>Values you need to store, audit, trigger on or index</td></tr>
+<tr><td><b>Low-code plug-in</b> (Power Fx: instant or automated)</td><td>Server, in the event pipeline</td><td>Sync, pre- or post-operation</td><td>Yes</td><td>Power Fx</td><td>Validation and defaulting with lookups; reusable instant actions callable from apps and flows</td><td>Heavy logic, external calls needing resilience, very high volume (check current feature status and limits)</td></tr>
+<tr><td><b>C# plug-in</b></td><td>Server sandbox</td><td>Sync (stage 10/20/40) or async (40)</td><td>Sync: yes</td><td>.NET</td><td>Complex validation, calculations, multi-row integrity, performance-critical rules, anything needing full SDK control</td><td>Long-running work (2-minute limit), human steps, simple rules a business rule can do</td></tr>
+<tr><td><b>Custom API</b></td><td>Server: your plug-in as the main operation</td><td>Sync (callers can add async steps)</td><td>Yes</td><td>.NET (or Power Fx via instant low-code plug-in)</td><td>A named, secured, reusable business operation: <code>cu_EvaluateWorkOrderRisk</code>, callable from Web API, flows, Power Fx, plug-ins</td><td>Simple CRUD (use the standard messages)</td></tr>
+<tr><td><b>Cloud flow</b> (Dataverse trigger)</td><td>Power Automate</td><td>Async, after commit</td><td>No</td><td>Low-code</td><td>Human approvals, notifications, connector integrations, long waits</td><td>Validation that must block a save; anything that must be atomic with the save</td></tr>
+<tr><td><b>Classic workflow</b> (real-time)</td><td>Server</td><td>Sync</td><td>Yes</td><td>Configuration</td><td>Existing estates only</td><td>New work. Microsoft recommends cloud flows, business rules or plug-ins instead</td></tr>
+<tr><td><b>Service endpoint / webhook</b> → Azure</td><td>Azure Service Bus, Event Hub, webhook</td><td>Usually async</td><td>No (message is sent after commit when async)</td><td>.NET / Azure</td><td>Reliable integration events (WO status → Maximo) and heavy compute outside Dataverse</td><td>In-transaction validation</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 440" role="img" aria-label="Decision flowchart for Dataverse server-side logic">
+    <defs><marker id="a48" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="290" y="12" width="240" height="40" rx="20" class="s-brand"/>
+      <text x="410" y="37" text-anchor="middle" font-weight="800" fill="#fff">Logic needed on a table</text>
+      <path d="M410 52 L410 72" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/>
+
+      <path d="M410 74 L560 110 L410 146 L260 110 Z" class="s-soft s-line" stroke-width="1.2"/>
+      <text x="410" y="106" text-anchor="middle" class="s-ink" font-weight="700">Must it block or change</text>
+      <text x="410" y="122" text-anchor="middle" class="s-ink" font-weight="700">the save itself?</text>
+
+      <!-- no branch -->
+      <path d="M560 110 L640 110" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="590" y="102" class="s-ink3">no</text>
+      <path d="M642 80 L800 110 L642 140 Z" class="s-soft s-line" stroke-width="1.2"/>
+      <text x="690" y="106" class="s-ink" font-size="11.5" font-weight="700">Human step,</text>
+      <text x="690" y="122" class="s-ink" font-size="11.5" font-weight="700">connector?</text>
+      <path d="M700 140 L700 176" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="708" y="162" class="s-ink3">yes</text>
+      <rect x="620" y="178" width="180" height="44" rx="10" class="s-teal-soft"/>
+      <text x="710" y="205" text-anchor="middle" class="s-teal" font-weight="800">Cloud flow (async)</text>
+      <path d="M760 136 L760 240 L760 262" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="768" y="250" class="s-ink3">no</text>
+      <rect x="620" y="264" width="180" height="56" rx="10" class="s-blue-soft"/>
+      <text x="710" y="288" text-anchor="middle" class="s-blue" font-weight="800">Async plug-in or</text>
+      <text x="710" y="306" text-anchor="middle" class="s-blue" font-weight="800">service endpoint → Azure</text>
+
+      <!-- yes branch -->
+      <path d="M410 146 L410 172" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="418" y="164" class="s-ink3">yes</text>
+      <path d="M410 174 L560 210 L410 246 L260 210 Z" class="s-soft s-line" stroke-width="1.2"/>
+      <text x="410" y="206" text-anchor="middle" class="s-ink" font-weight="700">Same-row fields only,</text>
+      <text x="410" y="222" text-anchor="middle" class="s-ink" font-weight="700">simple if/then?</text>
+      <path d="M260 210 L170 210 L170 236" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="200" y="202" class="s-ink3">yes</text>
+      <rect x="40" y="238" width="260" height="56" rx="10" class="s-amber-soft"/>
+      <text x="170" y="262" text-anchor="middle" class="s-amber" font-weight="800">Business rule (Entity scope)</text>
+      <text x="170" y="282" text-anchor="middle" class="s-ink2" font-size="11.5">read-only derived value? formula column</text>
+
+      <path d="M410 246 L410 272" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="418" y="264" class="s-ink3">no</text>
+      <path d="M410 274 L560 310 L410 346 L260 310 Z" class="s-soft s-line" stroke-width="1.2"/>
+      <text x="410" y="306" text-anchor="middle" class="s-ink" font-weight="700">Power Fx enough, modest</text>
+      <text x="410" y="322" text-anchor="middle" class="s-ink" font-weight="700">volume, no external calls?</text>
+      <path d="M260 310 L170 310 L170 336" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="200" y="302" class="s-ink3">yes</text>
+      <rect x="40" y="338" width="260" height="44" rx="10" class="s-brand-soft"/>
+      <text x="170" y="365" text-anchor="middle" class="s-brand" font-weight="800">Low-code plug-in (Power Fx)</text>
+      <path d="M410 346 L410 372" class="s-ink-st" stroke-width="2" marker-end="url(#a48)"/><text x="418" y="364" class="s-ink3">no</text>
+      <rect x="320" y="374" width="180" height="50" rx="10" class="s-brand"/>
+      <text x="410" y="398" text-anchor="middle" fill="#fff" font-weight="800">C# plug-in</text>
+      <text x="410" y="414" text-anchor="middle" fill="#fff" font-size="11">PreValidation / PreOperation</text>
+      <rect x="560" y="360" width="240" height="64" rx="10" class="s-sunk"/>
+      <text x="576" y="384" class="s-ink" font-weight="800">Also callable on demand?</text>
+      <text x="576" y="404" class="s-ink2" font-size="11.5">Wrap the logic as a Custom API</text>
+      <text x="576" y="418" class="s-ink2" font-size="11.5">(C# or instant low-code plug-in)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.7 · Where should this rule live?</b> Start from "must it affect the save?". Validation and defaulting go into the pipeline (business rule → low-code plug-in → C# plug-in, in order of increasing power and cost). Reactions after the save go to flows or asynchronous processing.</figcaption>
+</figure>
+
+<h3>Applying it to AWOM</h3>
+<p>Let's walk the flowchart for each Contoso requirement. Notice that the answer is different almost every time, and that is the point: there is no single "right tool", only the right tool for this rule.</p>
+<div class="table-wrap"><table>
+<tr><th>Requirement</th><th>Choice</th><th>Why not the alternatives</th></tr>
+<tr><td>Block a work order on a Retired asset</td><td>C# plug-in, PreOperation (or a low-code plug-in)</td><td>Business rule cannot read the related asset's status. A flow runs after commit, too late to block</td></tr>
+<tr><td>Set <code>cu_approvalrequired</code> when cost &gt; <code>cu_ApprovalThreshold</code></td><td>Same plug-in, same step</td><td>Must be stored (the flow triggers on it; it is audited) and must read an environment variable</td></tr>
+<tr><td>Make <code>cu_duedate</code> required when priority is Emergency</td><td>Business rule (Entity scope)</td><td>Same-row, simple, configurable by a functional consultant</td></tr>
+<tr><td>Show "days overdue" on the work order</td><td>Formula column</td><td>Derived, read-only, always current on read</td></tr>
+<tr><td>Approval by an Ops Manager</td><td>Cloud flow <code>WO | Approval on Submit</code></td><td>Human step, waits days</td></tr>
+<tr><td>Send approved WOs to Maximo reliably</td><td>Service endpoint → Service Bus → Function (<a href="../demos/demo-08-service-bus-integration.html">D8</a>)</td><td>Must survive Maximo downtime; retries and dead-lettering</td></tr>
+<tr><td>"Evaluate WO risk" button in canvas, agent and flow</td><td>Custom API <code>cu_EvaluateWorkOrderRisk</code></td><td>One contract for every caller; security by privilege</td></tr>
+</table></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Keywords decide: "regardless of how data is entered" → server-side (plug-in or Entity-scope business rule). "Without code" + "related table" → not a business rule; consider a low-code plug-in, formula column or flow depending on timing. "Must prevent the save" → synchronous pre-stage logic, never a cloud flow. "Long-running" → async plug-in, flow or Azure.</p></div>
+
+<!-- ===================================================== -->
+<p>Dev's decision is a C# plug-in for the two integrity rules. Before he writes a line of code, though, he needs to answer one question: <em>where</em> in the save does it run? That is the event pipeline.</p>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">04.9</span>The event execution pipeline</h2>
+<p>If you've built Maximo automation scripts, you already know this idea: an object launch point can run before save, after save or after commit, and choosing the wrong one gives you subtle bugs. Dataverse works the same way, with more precise names. Every Dataverse operation (Create, Update, Delete, Retrieve, Associate, custom API …) is a <b>message</b> that goes through the same pipeline. Plug-ins register <b>steps</b> on a message, a table and a <b>stage</b>.</p>
+<p>For Contoso, <code>WorkOrderValidation</code> must block a bad save and set a column on the record being saved, so it lives in PreOperation. Let me show you the whole pipeline so you can see why.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 330" role="img" aria-label="Dataverse event execution pipeline stages">
+    <defs><marker id="a49" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="110" width="100" height="70" rx="10" class="s-sunk"/>
+      <text x="60" y="138" text-anchor="middle" class="s-ink" font-weight="800">Request</text>
+      <text x="60" y="158" text-anchor="middle" class="s-ink2" font-size="11">Update WO</text>
+      <path d="M110 145 L128 145" class="s-ink-st" stroke-width="2" marker-end="url(#a49)"/>
+
+      <rect x="130" y="100" width="120" height="90" rx="10" class="s-amber-soft"/>
+      <text x="190" y="126" text-anchor="middle" class="s-amber" font-weight="800">10</text>
+      <text x="190" y="146" text-anchor="middle" class="s-amber" font-weight="800">PreValidation</text>
+      <text x="190" y="166" text-anchor="middle" class="s-ink2" font-size="11">outside txn*</text>
+      <text x="190" y="181" text-anchor="middle" class="s-ink2" font-size="11">cheap checks</text>
+
+      <path d="M250 145 L268 145" class="s-ink-st" stroke-width="2" marker-end="url(#a49)"/>
+
+      <rect x="270" y="60" width="420" height="170" rx="14" class="s-brand-st" fill="none" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="282" y="80" class="s-brand" font-size="11.5" font-weight="800" letter-spacing="1">DATABASE TRANSACTION</text>
+
+      <rect x="284" y="100" width="120" height="90" rx="10" class="s-brand-soft"/>
+      <text x="344" y="126" text-anchor="middle" class="s-brand" font-weight="800">20</text>
+      <text x="344" y="146" text-anchor="middle" class="s-brand" font-weight="800">PreOperation</text>
+      <text x="344" y="166" text-anchor="middle" class="s-ink2" font-size="11">change Target,</text>
+      <text x="344" y="181" text-anchor="middle" class="s-ink2" font-size="11">validate</text>
+      <path d="M404 145 L418 145" class="s-ink-st" stroke-width="2" marker-end="url(#a49)"/>
+
+      <rect x="420" y="100" width="120" height="90" rx="10" class="s-sunk"/>
+      <text x="480" y="126" text-anchor="middle" class="s-ink" font-weight="800">30</text>
+      <text x="480" y="146" text-anchor="middle" class="s-ink" font-weight="800">MainOperation</text>
+      <text x="480" y="166" text-anchor="middle" class="s-ink2" font-size="11">platform write</text>
+      <text x="480" y="181" text-anchor="middle" class="s-ink2" font-size="11">(custom API only)</text>
+      <path d="M540 145 L554 145" class="s-ink-st" stroke-width="2" marker-end="url(#a49)"/>
+
+      <rect x="556" y="100" width="120" height="90" rx="10" class="s-teal-soft"/>
+      <text x="616" y="126" text-anchor="middle" class="s-teal" font-weight="800">40</text>
+      <text x="616" y="146" text-anchor="middle" class="s-teal" font-weight="800">PostOperation</text>
+      <text x="616" y="166" text-anchor="middle" class="s-ink2" font-size="11">sync: related</text>
+      <text x="616" y="181" text-anchor="middle" class="s-ink2" font-size="11">rows, outputs</text>
+
+      <path d="M690 145 L716 145" class="s-ink-st" stroke-width="2" marker-end="url(#a49)"/>
+      <rect x="718" y="110" width="92" height="70" rx="10" class="s-sunk"/>
+      <text x="764" y="140" text-anchor="middle" class="s-ink" font-weight="800">Commit</text>
+      <text x="764" y="160" text-anchor="middle" class="s-ink2" font-size="11">response</text>
+
+      <path d="M764 180 L764 262" class="s-ink-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a49)"/>
+      <rect x="420" y="262" width="390" height="56" rx="10" class="s-blue-soft"/>
+      <text x="436" y="286" class="s-blue" font-weight="800">After commit (asynchronous)</text>
+      <text x="436" y="306" class="s-ink2" font-size="11.5">async plug-ins (stage 40) · service endpoints · cloud flow triggers</text>
+
+      <text x="10" y="40" class="s-ink3" font-size="12">A sync exception at 10, 20 or 40 cancels the operation; at 20/40 everything in the transaction rolls back.</text>
+      <text x="10" y="300" class="s-ink3" font-size="11">* For the first operation. Calls made by</text>
+      <text x="10" y="314" class="s-ink3" font-size="11">  other plug-ins join their transaction.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 4.8 · The event execution pipeline.</b> You register at 10, 20 or 40. Stage 30 is the platform's own write, used by your code only as the main operation of a custom API. Async work and flow triggers happen only after the transaction has committed.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Stage</th><th>Value</th><th>Transaction</th><th>Typical use</th><th>Notes</th></tr>
+<tr><td><b>PreValidation</b></td><td>10</td><td>Outside, for the initial operation</td><td>Cheap validation that should fail before any locks are taken; checks on Delete where you need related rows before cascade</td><td>Changes you make here may be lost if later stages fail; avoid writes</td></tr>
+<tr><td><b>PreOperation</b></td><td>20</td><td>Inside</td><td>Validate and <b>modify the Target</b> (set <code>cu_approvalrequired</code>) so the change is saved with the record, no extra update</td><td>The main place for AWOM validation and defaulting</td></tr>
+<tr><td><b>MainOperation</b></td><td>30</td><td>Inside</td><td>Platform's write. Your plug-in only for custom API main operation or virtual table providers</td><td>Cannot register normal steps here</td></tr>
+<tr><td><b>PostOperation</b></td><td>40</td><td>Inside (sync) / after commit (async)</td><td>Create related rows, read generated values (new ID), set output parameters, start async work</td><td>Changing Target here does nothing; you would need another Update (and a depth check)</td></tr>
+</table></div>
+
+<h3>Synchronous versus asynchronous</h3>
+<p>The second choice on every step is whether the user waits for it. Think of it as the difference between a validation that pops up an error before the save completes, and a background job you check on later in the system jobs list.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Synchronous</th><th>Asynchronous</th></tr>
+<tr><td>When it runs</td><td>Inside the user's request; the user waits</td><td>Queued as a system job after commit, run by the async service</td></tr>
+<tr><td>Can block the save</td><td>Yes, by throwing <code>InvalidPluginExecutionException</code></td><td>No; the save has already happened</td></tr>
+<tr><td>Stages</td><td>10, 20, 40</td><td>40 only</td></tr>
+<tr><td>Failure visibility</td><td>Error dialog to the user or error to the API caller</td><td>System job with status Failed (and Plug-in Trace Log); users do not see it</td></tr>
+<tr><td>Time limit</td><td>2 minutes per execution (sandbox)</td><td>2 minutes per execution (sandbox)</td></tr>
+<tr><td>Use for</td><td>Integrity, validation, defaulting</td><td>Side effects that can be slightly delayed; heavier work</td></tr>
+</table></div>
+
+<h3>Transactions</h3>
+<p>This is the part I most want flow-first makers to internalise, because it explains Dev's complaint from the opening scene. Plug-ins can be inside the transaction. Flows never are.</p>
+<ul>
+  <li>The original operation, all synchronous PreOperation and PostOperation plug-ins, and every operation those plug-ins perform through the context's <code>IOrganizationService</code> share <b>one database transaction</b>. Throw at any point and all of it rolls back.</li>
+  <li>Cloud flows are <b>not</b> transactional with Dataverse. If step 3 of a flow fails, steps 1 and 2 stay done. Compensate in Catch, or move the atomic part into a plug-in or custom API.</li>
+  <li>Clients can group operations atomically with <code>ExecuteTransaction</code> (SDK) or a Web API <code>$batch</code> change set. Plug-ins should not use <code>ExecuteMultiple</code> or <code>ExecuteTransaction</code>; they already run in a transaction.</li>
+  <li>Long transactions hold locks. A slow synchronous plug-in blocks other users updating the same rows. Keep synchronous logic fast; that is the real reason for the 2-minute limit.</li>
+</ul>
+
+<h3>Images and filtering attributes</h3>
+<p>Remember the three trigger layers for flows? Plug-ins have the same idea, and a bit more. On Update, the Target contains only the columns that changed. To know the other values without an extra retrieve, register <b>images</b>: snapshots the platform passes into the context.</p>
+<div class="table-wrap"><table>
+<tr><th>Message</th><th>Pre-image</th><th>Post-image</th></tr>
+<tr><td>Create</td><td>Not available (row did not exist)</td><td>PostOperation only</td></tr>
+<tr><td>Update</td><td>Yes (values before the change)</td><td>PostOperation only</td></tr>
+<tr><td>Delete</td><td>Yes</td><td>Not available</td></tr>
+</table></div>
+<p>Register images with only the columns you need. Register Update steps with <b>filtering attributes</b> so the plug-in runs only when relevant columns change. For <code>WorkOrderValidation</code>: filtering attributes <code>cu_assetid, cu_estimatedcost</code>, pre-image <code>PreImage</code> with the same columns.</p>
+
+<details class="tryit">
+  <summary>Try it now · pick the stage</summary>
+  <div class="q">For each requirement, pick stage and mode.</div>
+  <ol>
+    <li>When a work order is created, create a default "Safety checklist" inspection row linked to it.</li>
+    <li>Prevent deleting an asset that has open work orders, with a clear message, before any cascade runs.</li>
+    <li>Uppercase <code>cu_maximowonum</code> on every save.</li>
+    <li>After a WO is completed, recalculate the asset's health score (can lag by a minute).</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>PostOperation, synchronous (needs the new WO's ID; should roll back with the WO if it fails).</li>
+    <li>PreValidation, synchronous (runs before the delete transaction and cascade). (The Restrict relationship already blocks the delete; the plug-in gives a friendlier message.)</li>
+    <li>PreOperation, synchronous: change the Target value. Or a business rule, if the logic stays that simple.</li>
+    <li>PostOperation, asynchronous (or a cloud flow): not needed to complete the save, and slower work is acceptable.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<p>Dev now knows where the plug-in runs. The next question is how to write it so that it never becomes the reason the whole system feels slow.</p>
+
+<!-- ===================================================== -->
+<h2 id="s10"><span class="num">04.10</span>Plug-in engineering best practices</h2>
+<p>Here's the thing about plug-ins: they run inside every save. A bad plug-in slows every user and every integration, and because it is invisible in the UI, it is usually the last thing anyone suspects. If you have tuned a slow Maximo automation script or a chatty .NET Core service, you'll recognise most of these rules. They come from Microsoft's plug-in guidance and from production experience, and the right-hand column shows how Dev applies each one in <code>WorkOrderValidation</code>.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Rule</th><th>Why</th><th>In <code>WorkOrderValidation</code></th></tr>
+<tr><td><b>Stateless: no mutable instance or static fields</b></td><td>Dataverse caches plug-in instances and may run one instance on several threads at once. Shared state leaks data between users and causes race conditions</td><td>Only <code>const</code> and <code>readonly</code> configuration fields; everything else is local</td></tr>
+<tr><td><b>Use the services from the context</b></td><td><code>IOrganizationService</code> from <code>IOrganizationServiceFactory</code> joins the transaction and respects the step's user. Creating your own Web API client does neither</td><td><code>localPluginContext.PluginUserService</code></td></tr>
+<tr><td><b>Finish well inside 2 minutes</b></td><td>The sandbox kills executions after 2 minutes. Long sync code also holds database locks</td><td>Two small queries; no external calls</td></tr>
+<tr><td><b>Retrieve only the columns you need</b></td><td><code>new ColumnSet(true)</code> reads every column, including large ones, and causes unnecessary lock and plug-in cascades</td><td><code>new ColumnSet("cu_status", "cu_assetnumber", "cu_name")</code></td></tr>
+<tr><td><b>Filtering attributes on Update</b></td><td>Without them, the plug-in runs on every update of the row</td><td><code>cu_assetid, cu_estimatedcost</code></td></tr>
+<tr><td><b>Use images instead of retrieves</b></td><td>Saves a round trip</td><td><code>PreImage</code> for stored asset and cost</td></tr>
+<tr><td><b>Prefer PreOperation changes to Target over extra Update calls</b></td><td>No second write, no second audit entry, no recursion</td><td><code>target["cu_approvalrequired"] = …</code></td></tr>
+<tr><td><b>Guard against recursion when you do update</b></td><td>A plug-in that updates its own table re-triggers itself. <code>context.Depth</code> rises by one per level; the platform stops loops at a maximum depth (8 by default)</td><td>Depth is traced; not needed for exit since no extra update</td></tr>
+<tr><td><b>Trace generously, log selectively</b></td><td><code>ITracingService</code> writes to the Plug-in Trace Log (when enabled) and is included in error details. <code>ILogger</code> sends to Application Insights when the environment is connected</td><td>Trace at entry, decisions, exit, with elapsed time</td></tr>
+<tr><td><b>Throw <code>InvalidPluginExecutionException</code> for business errors</b></td><td>Its message is shown to the user; other exceptions become generic errors</td><td>Retired-asset message is actionable</td></tr>
+<tr><td><b>No parallel threads, no <code>ExecuteMultiple</code> inside plug-ins</b></td><td>Not supported for reliability; you are already in a transaction</td><td>n/a</td></tr>
+<tr><td><b>External calls: async, with timeouts, or move out</b></td><td>Network calls make the save depend on another system. If you must, use <code>HttpClient</code> with a short timeout and <code>KeepAlive</code> off, in an async step. Better: a service endpoint to Azure</td><td>Maximo call is not in the plug-in (see <a href="../demos/demo-08-service-bus-integration.html">D8</a>)</td></tr>
+<tr><td><b>Configuration via environment variables or step configuration</b></td><td>No hard-coded thresholds or URLs</td><td>Reads <code>cu_ApprovalThreshold</code> with a fallback</td></tr>
+</table></div>
+
+<h3>The heart of the code</h3>
+<p>Let me show you how those rules look in real code. The full file is in <a href="../code/plugin/WorkOrderValidation.cs">code/plugin/WorkOrderValidation.cs</a>, and I walk through it live in <a href="../demos/demo-05-dataverse-plugin.html">Demo D5</a>. Here is the essential part, the bit that finally fixes Dev's approval-flag problem:</p>
+<div class="code" data-title="code/plugin/WorkOrderValidation.cs (excerpt)"><pre><code>protected override void ExecuteDataversePlugin(ILocalPluginContext localPluginContext)
+{
+    var context = localPluginContext.PluginExecutionContext;
+    if (!(context.InputParameters["Target"] is Entity target)) return;
+
+    var isCreate = context.MessageName == "Create";
+    Entity preImage = isCreate ? null
+        : context.PreEntityImages.Contains("PreImage") ? context.PreEntityImages["PreImage"] : null;
+    var service = localPluginContext.PluginUserService;
+
+    // R1 · block Retired assets (on Create, or when the asset changes)
+    if (isCreate || target.Contains("cu_assetid"))
+    {
+        var assetRef = target.GetAttributeValue&lt;EntityReference&gt;("cu_assetid");
+        if (assetRef != null) ValidateAssetIsNotRetired(localPluginContext, service, assetRef);
+    }
+
+    // R2 · approval flag from env var cu_ApprovalThreshold (fallback 5000)
+    if (isCreate || target.Contains("cu_estimatedcost"))
+    {
+        var cost = GetEffectiveMoney(target, preImage, "cu_estimatedcost");
+        var threshold = GetApprovalThreshold(localPluginContext, service);
+        target["cu_approvalrequired"] = cost.HasValue &amp;&amp; cost.Value &gt; threshold;
+    }
+}</code></pre></div>
+<dl class="read-like">
+  <dt>InputParameters["Target"]</dt><dd>The row being saved. On Update, only changed columns are present, so <code>Contains</code> tells you what changed.</dd>
+  <dt>PreEntityImages["PreImage"]</dt><dd>The stored values before this save, registered on the Update step. Not available on Create.</dd>
+  <dt>PluginUserService</dt><dd>Organization service for the step's run-as user, inside the transaction. Use <code>InitiatingUserService</code> when you need the original caller even if the step runs as someone else.</dd>
+  <dt>target["cu_approvalrequired"] = …</dt><dd>Modifying Target in PreOperation: the value is saved with the record, in the same write.</dd>
+</dl>
+
+<h3>Custom APIs</h3>
+<p>A plug-in reacts to a save. Sometimes, though, you want a named business operation that people and systems can <em>call</em>. Marcus wants an "Evaluate risk" button on the work order; Elena wants the Maintenance Assistant agent to do the same; and a flow needs it too. You would not want three copies of that logic. A <b>custom API</b> defines a new Dataverse message with a name, typed request parameters and response properties, and (usually) a plug-in that implements the main operation. Once it exists, it is a first-class API:</p>
+<ul>
+  <li>Web API: <code>POST [org]/api/data/v9.2/cu_workorders(&lt;id&gt;)/Microsoft.Dynamics.CRM.cu_EvaluateWorkOrderRisk</code> (bound) or <code>POST [org]/api/data/v9.2/cu_EvaluateWorkOrderRisk</code> (unbound).</li>
+  <li>Power Automate: Dataverse <i>Perform a bound action</i> / <i>Perform an unbound action</i>.</li>
+  <li>Power Fx in canvas apps: unbound actions via <code>Environment.cu_EvaluateWorkOrderRisk({ … })</code> once the Environment data source is added.</li>
+  <li>Other plug-ins and the SDK: <code>OrganizationRequest("cu_EvaluateWorkOrderRisk")</code>.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Custom API property</th><th>Meaning</th><th>AWOM choice</th></tr>
+<tr><td>Unique name</td><td>Message name, prefixed</td><td><code>cu_EvaluateWorkOrderRisk</code></td></tr>
+<tr><td>Binding type</td><td>Global, Entity, EntityCollection</td><td>Entity (<code>cu_workorder</code>)</td></tr>
+<tr><td>Is Function</td><td>Function = GET, no side effects; otherwise Action = POST</td><td>No (it records the evaluation)</td></tr>
+<tr><td>Allowed custom processing step type</td><td>None, Async only, Sync and async: can others register steps on your message?</td><td>Async only (others may react, not change it)</td></tr>
+<tr><td>Execute privilege name</td><td>Privilege a caller must hold</td><td>A privilege granted to <i>AWOM Planner</i> and <i>AWOM Approver</i></td></tr>
+<tr><td>Is private</td><td>Hidden from metadata/discovery</td><td>No</td></tr>
+<tr><td>Plug-in type</td><td>Your class implementing the main operation (stage 30)</td><td><code>Contoso.AWOM.Plugins.EvaluateWorkOrderRisk</code></td></tr>
+</table></div>
+<p>Custom APIs replace the older <b>custom process actions</b> for code-first messages. They are solution components, so they deploy with ALM like everything else.</p>
+
+<h3>Low-code plug-ins (Power Fx in the pipeline)</h3>
+<p>Not every team has a Dev. If your team is strong on Power Fx but light on .NET, there is a middle path. Dataverse <b>low-code plug-ins</b> let you write server-side logic in Power Fx, created through the <b>Dataverse Accelerator</b> app (or the plug-ins area of the maker portal, depending on release):</p>
+<ul>
+  <li><b>Instant</b> plug-ins: callable on demand, like a custom API, with typed inputs and outputs. Called from canvas apps (<code>Environment.&lt;name&gt;</code>), flows (<i>Perform an unbound action</i>) and the Web API.</li>
+  <li><b>Automated</b> plug-ins: run on a table event (create, update, delete) at pre- or post-operation, with <code>NewRecord</code> / <code>OldRecord</code> to read and set values, and <code>Error()</code> to block a save.</li>
+</ul>
+<div class="code" data-title="code/plugin/lowcode-alternative.powerfx (excerpt)"><pre><code>If(
+    !IsBlank(NewRecord.Asset) &amp;&amp;
+    LookUp(Assets, Asset = NewRecord.Asset.Asset).Status = 'Status (Assets)'.Retired,
+    Error({ Kind: ErrorKind.Validation,
+            Message: "Work order cannot be saved: the selected asset is Retired." })
+);
+Set(NewRecord.'Approval Required', Coalesce(NewRecord.'Estimated Cost', 0) &gt; 5000)</code></pre></div>
+<div class="callout trainer"><div class="label">From the trainer · low-code or C#?</div>
+<p>Low-code plug-ins are a good fit for a team without .NET skills and for modest logic. Choose C# when you need full SDK control, complex queries, rich tracing, unit tests in a CI pipeline, very high volumes, or predictable behaviour across releases. Low-code plug-in capabilities, syntax and support status change quickly; check the current Learn page before committing a production design to them.</p></div>
+
+<!-- ===================================================== -->
+<p>We have covered a lot of ground. Before we close, let me give you something I wish someone had given me when I first moved between platforms: a translation table.</p>
+
+<!-- ===================================================== -->
+<h2 id="s11"><span class="num">04.11</span>Bridging from Nintex and Maximo</h2>
+<p>If you have built Nintex workflows or Maximo automation scripts, you are not starting from zero. Most concepts carry over; the names and the failure modes differ. Use these tables when you are explaining AWOM to a colleague who knows the old world, or when you are mapping an existing Contoso process across.</p>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about migrating a Nintex workflow or Maximo automation script to Power Automate or a plug-in, and which concept translated less cleanly than expected.]</p></div>
+<div class="table-wrap"><table>
+<tr><th>You know (Nintex)</th><th>Power Automate equivalent</th><th>Difference to watch</th></tr>
+<tr><td>Start events (item created/modified, conditional start)</td><td>Automated trigger + Select columns + Filter rows + trigger conditions</td><td>Filtering happens before the run starts; put the condition in the trigger, not in a first-step Condition</td></tr>
+<tr><td>Workflow variables</td><td>Variables (top level) and Compose</td><td>Variables cannot be declared inside scopes or loops</td></tr>
+<tr><td>Action sets</td><td>Scopes</td><td>Scopes also drive error handling via run after</td></tr>
+<tr><td>Component workflows / Start workflow</td><td>Child flows (Run a Child Flow)</td><td>Solution-aware, embedded connections</td></tr>
+<tr><td>Workflow constants</td><td>Environment variables (and Key Vault-backed secrets)</td><td>Values differ per environment and are set at deployment</td></tr>
+<tr><td>Assign Flexi Task / Request approval</td><td>Approvals connector (<i>Start and wait for an approval</i>)</td><td>Approvals stored in Dataverse; respond in Outlook, Teams, mobile</td></tr>
+<tr><td>State machine</td><td>Status column + BPF + Do until, or separate flows per state transition</td><td>Prefer event-driven flows per transition over one long-running loop</td></tr>
+<tr><td>Run parallel actions</td><td>Parallel branches; Apply to each concurrency</td><td>Watch shared variables</td></tr>
+<tr><td>Error handling / "Run if"</td><td>Configure run after + Try/Catch/Finally</td><td>A handled failure still needs Terminate (Failed) to be visible</td></tr>
+<tr><td>Log to history list</td><td><code>cu_integrationlog</code> via <code>CHILD | Log Error</code>; run history</td><td>Run history is kept about 28 days; your own log is permanent</td></tr>
+<tr><td>Call web service / Web request</td><td>HTTP action (premium) or a custom connector</td><td>Prefer a custom connector: secured, reusable, governed by DLP (<a href="05-extensibility.html">Module 05</a>)</td></tr>
+</table></div>
+
+<div class="table-wrap"><table>
+<tr><th>You know (Maximo)</th><th>Dataverse / Power Platform equivalent</th></tr>
+<tr><td>Automation script, object launch point, event "Save – Add/Update", <i>before save</i></td><td>Plug-in step, Create/Update, <b>PreOperation</b> (or a low-code automated plug-in)</td></tr>
+<tr><td>Automation script <i>after save</i> / <i>after commit</i></td><td>PostOperation synchronous / PostOperation asynchronous or cloud flow</td></tr>
+<tr><td>Attribute launch point (validate / initialise a field)</td><td>Business rule, or plug-in with filtering attributes on that column</td></tr>
+<tr><td>Conditional expressions</td><td>Trigger conditions; business rule conditions</td></tr>
+<tr><td>Escalations (cron + condition)</td><td>Scheduled cloud flow with a Filter rows query</td></tr>
+<tr><td>Workflow designer (WO approval workflow)</td><td>Cloud flow with Approvals + BPF for user guidance</td></tr>
+<tr><td>Integration Framework (publish channels, enterprise services, JMS queues)</td><td>Service endpoints to Azure Service Bus, custom connectors, Azure Functions</td></tr>
+<tr><td>MAXINTMSGTRK / message reprocessing</td><td><code>cu_integrationlog</code>, Service Bus dead-letter queue, flow resubmit</td></tr>
+</table></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>A Maximo "before save" script and a Dataverse PreOperation plug-in solve the same problem in the same place: inside the save, before it is committed. If you can explain one, you can explain the other.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s12"><span class="num">04.12</span>Self-check</h2>
+<p>Let's check it landed. Try to answer each one before you open the answer, and picture the Contoso scenario as you do.</p>
+<div class="selfcheck">
+<ol>
+  <li><b>A flow triggers on cu_workorder with Filter rows <code>cu_status eq 415200001</code> and no Select columns. What goes wrong, and what is the fix?</b>
+    <details class="answer"><summary>Answer</summary>It fires on every update while the WO is Submitted (for example a description edit), starting duplicate approvals. Add Select columns <code>cu_status</code> so it fires only when status changes and the new value is Submitted.</details></li>
+  <li><b>Your Catch scope logs errors correctly, but no alert ever fires in Application Insights. Why?</b>
+    <details class="answer"><summary>Answer</summary>Because Catch succeeded, the run ends as Succeeded. Add a final Terminate with status Failed when Catch ran, so the run is reported as failed.</details></li>
+  <li><b>Name the three requirements for calling a child flow successfully.</b>
+    <details class="answer"><summary>Answer</summary>Both flows solution-aware in the same environment; the child's connections embedded (not provided by run-only user); the child returns outputs with <i>Respond to a PowerApp or flow</i> (otherwise the parent receives none).</details></li>
+  <li><b>Which retry policy for a non-idempotent POST to Maximo that creates a work order, and how do you make it safe to retry instead?</b>
+    <details class="answer"><summary>Answer</summary>Retry policy None (or handle carefully), because a retry after a timeout might create a duplicate. Better: make it idempotent with an idempotency key (correlation ID), check-before-create on <code>cu_maximowonum</code>, or an upsert by external key; then exponential retry is safe.</details></li>
+  <li><b>Why is setting <code>cu_approvalrequired</code> in a PreOperation plug-in better than in a cloud flow?</b>
+    <details class="answer"><summary>Answer</summary>It is saved in the same write and transaction, for every channel, with no second update, no trigger loop and no delay. A flow runs after commit, needs a second update and can fail independently.</details></li>
+  <li><b>List four plug-in practices that keep a synchronous plug-in fast and safe.</b>
+    <details class="answer"><summary>Answer</summary>Any four of: filtering attributes; images instead of retrieves; explicit column sets; no static/mutable state; use the context's organization service; no external calls in sync steps; finish well within 2 minutes; modify Target in PreOperation instead of extra updates; trace decisions.</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Design every flow for the person who will debug it, and every plug-in for the thousandth concurrent save. Filter early, fail loudly, log with a correlation ID, own with a service identity, and put integrity rules inside the Dataverse transaction where nothing can skip them.</p>
+</div>
+
+<div class="callout tip"><div class="label">Practise it in</div>
+<p><a href="../demos/demo-04-modular-flows-error-handling.html">Demo D4 · Modular flows &amp; error handling</a> builds <code>WO | Approval on Submit</code> with trigger filtering, Try/Catch/Finally, two child flows, a forced failure, a log row and a run URL. <a href="../demos/demo-05-dataverse-plugin.html">Demo D5 · Server-side logic: plug-in</a> builds, registers and debugs <code>WorkOrderValidation</code> and compares it with a low-code plug-in. All files are in <a href="../assets.html#flows">Ready-made assets</a>.</p></div>
+
+<div class="callout plain"><div class="label">Where we go next</div>
+<p>Look at where Contoso is now. Elena gets one approval per submission. Sam gets an alert with a link instead of a mystery. The approval flag is right on every save, because it is set inside the transaction. But Marcus has a new request: before he approves a pump repair, he wants a risk score from the asset analytics team's API, and he wants approved work orders to reach Maximo even when Maximo is down for maintenance. Out-of-the-box connectors cannot do either. In the next module, Dev picks this up: a custom connector for the Contoso Asset Risk API, an Azure Function behind it, a Service Bus queue to Maximo, and a PCF control that shows asset health at a glance.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Power Apps Development Best Practices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 03</div>
+<span class="kicker">Module 03 · Power Apps best practices</span>
+<h1>Power Apps Development Best Practices</h1>
+<p class="lead">I want you to hold one idea through this whole module: a Power App is software. It has structure, naming, reusable parts, error handling, performance budgets and accessibility requirements, exactly like a .NET front end. What follows is the house style I'd use to build the two AWOM apps: the canvas <i>Field Inspector</i> and the model-driven <i>Back Office</i>.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demo: <a href="../demos/demo-03-canvas-components-powerfx.html">D3 · Components, Power Fx &amp; model-driven</a></span>
+  <span class="pill">Code: <a href="../code/powerfx/README.md">code/powerfx</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+</div>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>Your support team inherits every app the business builds. I say that as someone who runs an applications support team: the apps that hurt are never the ones with a missing feature. An app with named formulas, a component library, consistent names and a global error handler can be fixed in minutes by someone who has never seen it. An app with 300 copied formulas, <code>Button1_23</code> and a 40-line <code>OnStart</code> needs its original maker, who has left. Best practice is an operating cost decision.</p>
+</div>
+
+<div class="callout imagine"><div class="label">Picture this · a pump house in the North region</div>
+<p>It is a cold morning and Priya is standing in a pump house basement with one bar of signal. She opens the first prototype of the Field Inspector that a well-meaning colleague put together over a weekend. The spinner turns. And turns. The app is loading every asset Contoso owns into a collection before it shows the first screen. When it finally opens, she finds the pump, records "Major Issue", and taps a small unlabeled icon she thinks means "raise work order". Nothing happens. No message, no error. She writes the reading on her glove and moves on.</p>
+<p>Back at the office, Marcus opens the Back Office and sees a work order form with nine subgrids on the first tab. Elena can't find the approve button. And when Dev opens the canvas app to fix Priya's problem, he finds <code>Screen3</code>, <code>Button1_23</code> and the same colour formula pasted into forty controls.</p></div>
+
+<p>This is exactly the kind of problem this module is about. Nothing in that prototype was "wrong" in the sense of a broken feature. It was slow, silent when it failed, hard to use with gloves on, and impossible for anyone else to maintain. In <a href="02-solution-architecture.html">Module 02</a> we chose the right components and built a solid data model. Now we have to build the apps on top of it in a way that Priya can use and Dev's successor can support.</p>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Structure a canvas app with screens, containers and modern controls so it is responsive, fast to start and easy to navigate in the tree view.</li>
+    <li>Apply a naming convention and build a component library with input, output and event properties, and manage its versioning and update flow.</li>
+    <li>Write reusable Power Fx with named formulas, user-defined functions, <code>With()</code> and <code>Concurrent()</code>, replace heavy <code>OnStart</code> logic with <code>App.StartScreen</code>, and handle errors with <code>IfError</code>, <code>Errors()</code> and <code>App.OnError</code>.</li>
+    <li>Design a model-driven app: navigation, forms, views, business rules with the right scope, business process flows, modern commands in Power Fx and custom pages.</li>
+    <li>Diagnose performance with App Checker and Monitor, and meet accessibility requirements.</li>
+  </ul>
+</div>
+
+<div class="callout trainer"><div class="label">From the trainer · how to read this module</div>
+<p>This page is long on purpose. If you want the core, read sections 03.2, 03.4, 03.5 and 03.8 first, then go straight to <a href="../demos/demo-03-canvas-components-powerfx.html">Demo D3</a> and watch them come to life. Treat the rest as your reference while you build. Your AB-400T00 labs cover the clicks; this page covers the <em>why</em> and gives you a review checklist you can take back to your own team.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">03.1</span>Two apps, two styles</h2>
+<p>Remember the decision tree from Module 02? It gave AWOM one canvas app for Priya and one model-driven app for Marcus and Elena. That was deliberate, and it means this module has two sets of best practices, because the two app types have different design models. In canvas you own every pixel and every formula. In model-driven you configure metadata and the platform renders it.</p>
+<p>If you've built both Nintex Forms and SharePoint list views, you already know the feeling: one gives you total freedom and total responsibility, the other gives you consistency for free and asks you to work within its rules. Here is how that plays out for Contoso.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>AWOM Field Inspector (canvas)</th><th>AWOM Back Office (model-driven)</th></tr>
+<tr><td>Persona</td><td>Priya, field technician, phone, poor signal</td><td>Marcus (planner), Elena (approver), Sam (admin)</td></tr>
+<tr><td>Main risk</td><td>Slow start, delegation, inconsistency between screens, offline conflicts</td><td>Overloaded forms, too many views, logic in the wrong layer</td></tr>
+<tr><td>Main reuse tool</td><td>Component library <i>AWOM UI Kit</i>, App.Formulas</td><td>Shared forms/views, global choices, command library</td></tr>
+<tr><td>Logic lives in</td><td>Power Fx for UX only; rules on the server</td><td>Business rules (entity scope), plug-ins, flows</td></tr>
+<tr><td>Testing</td><td>Test Engine (<code>code/testing/testPlan.fx.yaml</code>), Monitor</td><td>Monitor, solution checker, UAT scripts</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">03.2</span>Canvas app structure</h2>
+
+<p>Let's start where Dev started: with Priya's prototype open in the studio and a tree view that scrolls for days. Before we fix anything clever, we fix the shape of the app.</p>
+
+<h3>Screens with one job each</h3>
+<p>Think of a screen the way you'd think of a method in C#. If you can't describe what it does in one short sentence, it is doing too much. A screen should answer one question or complete one task. The Field Inspector has four: <code>scrHome</code> (find an asset), <code>scrInspection</code> (record a result), <code>scrWorkOrder</code> (raise a WO) and <code>scrSettings</code>. If you need to scroll the tree view to find a control, the screen does too much.</p>
+<ul>
+  <li>Pass context with <code>Navigate(scrInspection, ScreenTransition.Cover, { locAsset: ThisItem })</code> rather than global variables. Context variables (<code>loc…</code>) are scoped to the target screen, so screens stay independent.</li>
+  <li>Never reference a control on another screen (<code>scrHome.galAssets.Selected</code> from <code>scrWorkOrder</code>). It forces both screens to load and couples them. Pass the value instead.</li>
+  <li>Use <b>screen templates</b> and containers so every screen has the same header, body and footer regions.</li>
+</ul>
+
+<h3>Containers and responsive layout</h3>
+<p>Next, layout. The weekend prototype positioned every control with hard-coded X and Y values, so it looked fine on the maker's laptop and broke on Priya's phone. If you have done any web work, you already know the fix: flexbox. Canvas containers are the same idea.</p>
+<p>Turn off <span class="ui">Settings → Display → Scale to fit</span> and lay out each screen with <b>horizontal and vertical containers</b>. Containers behave like CSS flexbox: <code>LayoutDirection</code>, <code>LayoutJustifyContent</code>, <code>LayoutAlignItems</code>, <code>LayoutGap</code>, plus per-child <code>FillPortions</code>, <code>LayoutMinWidth</code> and <code>AlignInContainer</code>. Children no longer need X/Y formulas; the container positions them.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Canvas screen anatomy with containers">
+    <g font-size="12">
+      <!-- phone -->
+      <rect x="20" y="10" width="250" height="340" rx="22" class="s-sunk"/>
+      <rect x="34" y="26" width="222" height="308" rx="10" class="s-bg"/>
+      <rect x="34" y="26" width="222" height="56" rx="10" class="s-brand"/>
+      <text x="48" y="50" class="s-white" font-weight="700">cmpHeaderHome</text><text x="48" y="68" class="s-white" font-size="10.5">AWOM · North Region</text>
+      <rect x="44" y="92" width="202" height="30" rx="6" class="s-soft s-line" stroke-width="1"/><text x="54" y="112" class="s-ink3">txtSearch</text>
+      <rect x="44" y="130" width="202" height="48" rx="6" class="s-brand-soft"/><text x="54" y="150" class="s-ink" font-weight="700">Kirkby Lift Pump LP2</text><text x="54" y="168" class="s-ink2" font-size="10.5">AST-000006 · Out of Service</text>
+      <rect x="44" y="184" width="202" height="48" rx="6" class="s-brand-soft"/><text x="54" y="204" class="s-ink" font-weight="700">Intake Pump P2</text><text x="54" y="222" class="s-ink2" font-size="10.5">AST-000002 · Degraded</text>
+      <rect x="44" y="238" width="202" height="48" rx="6" class="s-brand-soft"/><text x="54" y="258" class="s-ink" font-weight="700">Rising Main RM-04</text><text x="54" y="276" class="s-ink2" font-size="10.5">AST-000007 · Degraded</text>
+      <rect x="34" y="294" width="222" height="40" rx="10" class="s-soft"/><text x="145" y="319" text-anchor="middle" class="s-ink2">cntFooter · nav buttons</text>
+
+      <!-- tree -->
+      <rect x="310" y="10" width="230" height="340" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="326" y="36" class="s-ink" font-weight="800">Tree view</text>
+      <g font-family="JetBrains Mono, monospace" font-size="11.5">
+        <text x="326" y="64" class="s-ink">▾ scrHome</text>
+        <text x="342" y="86" class="s-ink">▾ cntHomeRoot  (vertical)</text>
+        <text x="358" y="108" class="s-brand">  cmpHeaderHome</text>
+        <text x="358" y="130" class="s-ink">▾ cntHomeBody (vertical)</text>
+        <text x="374" y="152" class="s-ink2">  txtSearch</text>
+        <text x="374" y="174" class="s-ink2">▾ galAssets</text>
+        <text x="390" y="196" class="s-ink3">  lblAssetName</text>
+        <text x="390" y="218" class="s-ink3">  lblAssetMeta</text>
+        <text x="390" y="240" class="s-ink3">  lblAssetStatus</text>
+        <text x="390" y="262" class="s-ink3">  btnInspect</text>
+        <text x="358" y="284" class="s-ink">▾ cntFooter (horizontal)</text>
+        <text x="374" y="306" class="s-ink2">  btnHome · btnMyWOs</text>
+      </g>
+
+      <!-- notes -->
+      <text x="570" y="40" class="s-ink" font-weight="800">Rules of thumb</text>
+      <text x="570" y="66" class="s-ink2">• One root container per screen</text>
+      <text x="570" y="88" class="s-ink2">• Header = component, not copies</text>
+      <text x="570" y="110" class="s-ink2">• Body: FillPortions = 1</text>
+      <text x="570" y="132" class="s-ink2">• Gallery: flexible height,</text>
+      <text x="570" y="150" class="s-ink2">  few controls per row</text>
+      <text x="570" y="172" class="s-ink2">• Footer: fixed height</text>
+      <text x="570" y="194" class="s-ink2">• Names tell you the screen</text>
+      <text x="570" y="212" class="s-ink2">  and purpose</text>
+      <text x="570" y="234" class="s-ink2">• No X/Y maths inside</text>
+      <text x="570" y="252" class="s-ink2">  containers</text>
+      <text x="570" y="274" class="s-ink2">• Breakpoints via</text>
+      <text x="570" y="292" class="s-ink2">  App.SizeBreakpoints and</text>
+      <text x="570" y="310" class="s-ink2">  Parent.Size</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.1 · Screen anatomy.</b> A root vertical container holds header (component), body (search + gallery) and footer. The tree view reads like an outline because every name says what and where.</figcaption>
+</figure>
+
+<h3>Modern controls and themes</h3>
+<p>With structure and layout in place, the last piece of the shell is the controls themselves. Modern controls are built on Microsoft's Fluent design system. They render faster, look consistent with Microsoft 365, and are more accessible by default (focus indicators, keyboard support, contrast). Turn them on in <span class="ui">Settings → Updates</span> if your tenant does not show them by default, and apply a <b>modern theme</b> at app level rather than colouring every control. Key differences you will notice:</p>
+<ul>
+  <li>Text input exposes <code>.Value</code> instead of <code>.Text</code>; many properties have new names. Do not mix classic and modern versions of the same control type on one screen.</li>
+  <li>Fewer styling properties per control: the theme carries the style (DRY by design).</li>
+  <li>Check the current list of modern controls and their status (GA or preview) on Learn before standardising on one. In this course's code, the Field Inspector uses classic text inputs to match the Test Engine plan; switch to <code>.Value</code> if you use modern ones.</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">03.3</span>Naming conventions</h2>
+<p>Now, about <code>Button1_23</code>. Here's the thing: names are the API of a canvas app. Test Engine, Monitor, App Checker and the next developer all see control names. Picture a support ticket at 2 a.m. where Monitor tells you the failing formula is on <code>Button1_23</code> on <code>Screen3</code>. Compare that with <code>btnSubmitWorkOrder</code> on <code>scrWorkOrder</code>. One of those you can fix half asleep.</p>
+<p>The AWOM convention (from the case study spec) is short, typed prefixes plus a PascalCase purpose. If your team already has a naming standard for Maximo automation scripts or .NET classes, this is the same discipline applied to controls.</p>
+<div class="table-wrap"><table>
+<tr><th>Object</th><th>Prefix</th><th>Example</th><th>Notes</th></tr>
+<tr><td>Screen</td><td><code>scr</code></td><td><code>scrInspection</code></td><td>Noun for the task, not "Screen2"</td></tr>
+<tr><td>Gallery</td><td><code>gal</code></td><td><code>galAssets</code></td><td>Plural of what it lists</td></tr>
+<tr><td>Button</td><td><code>btn</code></td><td><code>btnSaveInspection</code></td><td>Verb + noun</td></tr>
+<tr><td>Label</td><td><code>lbl</code></td><td><code>lblWoStatus</code></td><td></td></tr>
+<tr><td>Text input</td><td><code>txt</code></td><td><code>txtReading</code></td><td></td></tr>
+<tr><td>Dropdown</td><td><code>drp</code></td><td><code>drpResult</code></td><td></td></tr>
+<tr><td>Combo box</td><td><code>cmb</code></td><td><code>cmbLocation</code></td><td></td></tr>
+<tr><td>Form</td><td><code>frm</code></td><td><code>frmWorkOrder</code></td><td></td></tr>
+<tr><td>Icon</td><td><code>ico</code></td><td><code>icoBack</code></td><td>Always set AccessibleLabel</td></tr>
+<tr><td>Container</td><td><code>cnt</code></td><td><code>cntHomeBody</code></td><td>Include screen name for uniqueness</td></tr>
+<tr><td>Component (definition and instance)</td><td><code>cmp</code></td><td><code>cmpHeader</code>, instance <code>cmpHeaderInspection</code></td><td>Instance = component + screen</td></tr>
+<tr><td>Global variable</td><td><code>gbl</code></td><td><code>gblLastWorkOrder</code></td><td>Set with <code>Set()</code>; keep few</td></tr>
+<tr><td>Context variable</td><td><code>loc</code></td><td><code>locAsset</code></td><td><code>UpdateContext()</code> or <code>Navigate(…, {…})</code></td></tr>
+<tr><td>Collection</td><td><code>col</code></td><td><code>colLocations</code></td><td>Small, local data only</td></tr>
+<tr><td>Named formula</td><td><code>nf</code></td><td><code>nfTheme</code></td><td>Course convention</td></tr>
+<tr><td>User-defined function</td><td><code>fx</code></td><td><code>fxPriorityColour</code></td><td>Course convention</td></tr>
+<tr><td>Cloud flow</td><td><code>&lt;AREA&gt; | &lt;Verb Noun&gt;</code></td><td><code>WO | Approval on Submit</code></td><td>Actions renamed; scopes Try / Catch / Finally (Module 04)</td></tr>
+</table></div>
+<div class="callout tip"><div class="label">Tip · rename as you insert</div>
+<p>Renaming later is risky: formulas update automatically inside the app, but external references (Test Engine plans, documentation, custom page parameters) do not. Rename every control the moment you add it. App Checker does not enforce names; a peer review checklist does.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">03.4</span>Component libraries</h2>
+<p>Good names make the app readable. The next problem in Dev's inheritance is that colour formula pasted into forty controls, and a header rebuilt slightly differently on every screen. That is DRY from Module 01, broken at the UI level, and the fix is components.</p>
+<p>A <b>component</b> is a reusable piece of canvas UI with its own properties. A <b>component library</b> is a special canvas app that only holds components, so many apps can import them and receive updates. Think of a component library the way you think of a reusable Nintex workflow action or a shared .NET class library: build it once, version it, and let every consumer benefit from the fix. Contoso's library is <i>AWOM UI Kit</i> with <code>cmpHeader</code>, <code>cmpStatusChip</code> and <code>cmpConfirmDialog</code>, and the Field Inspector and the Back Office custom pages both use it.</p>
+
+<h3>Custom property kinds</h3>
+<p>A component talks to its host app only through its properties, so designing them well is designing an interface. There are five kinds. Read the "Direction" column first; it tells you who is in charge.</p>
+<div class="table-wrap"><table>
+<tr><th>Kind</th><th>Direction</th><th>Use for</th><th>AWOM example</th></tr>
+<tr><td><b>Input</b> (data)</td><td>App → component</td><td>Configuration and data the component displays</td><td><code>cmpHeader.Title</code>, <code>.ShowBack</code>, <code>.Theme</code> (record)</td></tr>
+<tr><td><b>Output</b> (data)</td><td>Component → app</td><td>Values the host app reads</td><td><code>cmpStatusChip.ChipColour</code>, <code>cmpHeader.ContentTop</code></td></tr>
+<tr><td><b>Event</b> (behaviour)</td><td>Component raises, app handles</td><td>"Something happened": the host decides what to do</td><td><code>cmpHeader.OnBack</code> → app sets it to <code>Back()</code></td></tr>
+<tr><td><b>Function</b> (output with parameters)</td><td>App calls component logic</td><td>Pure calculations exposed by the component</td><td><code>cmpStatusChip.ColourFor("Fail")</code> (optional)</td></tr>
+<tr><td><b>Action</b> (behaviour with side effects)</td><td>App calls, component acts</td><td>Imperative operations inside the component (preview in some versions)</td><td>Reset a dialog</td></tr>
+</table></div>
+<p>Event, function and action properties may require <span class="ui">Settings → Updates → Enhanced component properties</span> depending on your studio version. Check before you design around them.</p>
+
+<div class="callout definition"><div class="label">Definition · Access app scope</div>
+<p>A component setting that lets the component read the host app's global variables, collections, data sources and controls. Keep it <b>off</b> for library components. A component that reaches into its host is tightly coupled and breaks when imported into another app. Pass everything through input properties; return everything through output or event properties. That is loose coupling (Module 01) at control level.</p></div>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerapps.com · AWOM UI Kit (component library) · Components › cmpHeader</span></div>
+  <svg viewBox="0 0 820 340" role="img" aria-label="Mockup of the component library editor">
+    <rect x="0" y="0" width="820" height="340" class="s-bg"/>
+    <rect x="0" y="0" width="180" height="340" class="s-soft"/>
+    <g font-size="12">
+      <text x="14" y="26" class="s-ink3" font-weight="700">Screens | Components</text>
+      <rect x="10" y="40" width="160" height="26" rx="4" class="s-brand-soft"/><text x="20" y="58" class="s-brand" font-weight="700">cmpHeader</text>
+      <text x="20" y="86" class="s-ink2">cmpStatusChip</text>
+      <text x="20" y="110" class="s-ink2">cmpConfirmDialog</text>
+      <text x="14" y="146" class="s-ink3" font-weight="700">cmpHeader</text>
+      <text x="26" y="168" class="s-ink2" font-family="JetBrains Mono, monospace" font-size="11">▾ cntHeader</text>
+      <text x="40" y="188" class="s-ink2" font-family="JetBrains Mono, monospace" font-size="11">icoBack</text>
+      <text x="40" y="208" class="s-ink2" font-family="JetBrains Mono, monospace" font-size="11">lblTitle</text>
+      <text x="40" y="228" class="s-ink2" font-family="JetBrains Mono, monospace" font-size="11">lblSubtitle</text>
+      <text x="40" y="248" class="s-ink2" font-family="JetBrains Mono, monospace" font-size="11">lblOffline</text>
+    </g>
+    <!-- canvas -->
+    <rect x="200" y="30" width="380" height="290" rx="6" class="s-sunk"/>
+    <rect x="220" y="60" width="340" height="72" rx="6" class="s-brand"/>
+    <text x="244" y="102" class="s-white" font-size="20">‹</text>
+    <text x="268" y="92" class="s-white" font-size="15" font-weight="700">Inspect · Intake Pump P2</text>
+    <text x="268" y="114" class="s-white" font-size="11.5">AST-000002 · Northgate Water Treatment Works</text>
+    <rect x="220" y="132" width="340" height="26" class="s-amber"/>
+    <text x="232" y="150" class="s-white" font-size="11">Offline · changes are saved on this device and sync later</text>
+    <rect x="220" y="190" width="96" height="28" rx="14" class="s-red-soft"/><text x="268" y="209" text-anchor="middle" class="s-red" font-size="12" font-weight="700">Degraded</text>
+    <rect x="326" y="190" width="96" height="28" rx="14" class="s-teal-soft"/><text x="374" y="209" text-anchor="middle" class="s-teal" font-size="12" font-weight="700">Approved</text>
+    <rect x="432" y="190" width="96" height="28" rx="14" class="s-blue-soft"/><text x="480" y="209" text-anchor="middle" class="s-blue" font-size="12" font-weight="700">Submitted</text>
+    <text x="220" y="250" class="s-ink3" font-size="11">cmpStatusChip previews (Kind = WO / Asset / Result)</text>
+    <!-- props panel -->
+    <rect x="600" y="0" width="220" height="340" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="12">
+      <text x="614" y="26" class="s-ink" font-weight="800">Custom properties</text>
+      <text x="614" y="54" class="s-ink">Title</text><text x="800" y="54" text-anchor="end" class="s-ink3" font-size="10.5">Input · Text</text>
+      <text x="614" y="78" class="s-ink">Subtitle</text><text x="800" y="78" text-anchor="end" class="s-ink3" font-size="10.5">Input · Text</text>
+      <text x="614" y="102" class="s-ink">ShowBack</text><text x="800" y="102" text-anchor="end" class="s-ink3" font-size="10.5">Input · Boolean</text>
+      <text x="614" y="126" class="s-ink">IsOnline</text><text x="800" y="126" text-anchor="end" class="s-ink3" font-size="10.5">Input · Boolean</text>
+      <text x="614" y="150" class="s-ink">Theme</text><text x="800" y="150" text-anchor="end" class="s-ink3" font-size="10.5">Input · Record</text>
+      <text x="614" y="174" class="s-brand" font-weight="700">OnBack</text><text x="800" y="174" text-anchor="end" class="s-brand" font-size="10.5">Event</text>
+      <text x="614" y="198" class="s-teal" font-weight="700">ContentTop</text><text x="800" y="198" text-anchor="end" class="s-teal" font-size="10.5">Output · Number</text>
+      <rect x="614" y="214" width="186" height="28" rx="4" class="s-bg s-line" stroke-width="1"/><text x="624" y="233" class="s-ink">+ New custom property</text>
+      <text x="614" y="268" class="s-ink2">Access app scope</text>
+      <rect x="760" y="256" width="36" height="18" rx="9" class="s-line s-sunk" stroke-width="1"/><circle cx="769" cy="265" r="7" class="s-ink3"/>
+      <text x="614" y="292" class="s-ink3" font-size="11">Off: component is self-contained</text>
+    </g>
+  </svg>
+  <figcaption>Mockup · the <i>AWOM UI Kit</i> library open on <code>cmpHeader</code>. Inputs configure it, <code>OnBack</code> lets the host decide what "back" means, and the output <code>ContentTop</code> tells the screen where its body starts. Access app scope is off.</figcaption>
+</figure>
+
+<h3>Versioning and the update flow</h3>
+<p>Once a library has consumers, it has the same problem every shared library has: how do changes reach them safely? If you've ever pushed a change to a shared SharePoint web part and broken five sites at once, you'll appreciate how Power Apps handles this.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 200" role="img" aria-label="Component library update flow">
+    <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="40" width="150" height="80" rx="10" class="s-brand-soft"/><text x="85" y="70" text-anchor="middle" class="s-brand" font-weight="800">1 · Edit library</text><text x="85" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">change cmpStatusChip</text><text x="85" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">in Dev</text>
+      <line x1="160" y1="80" x2="190" y2="80" class="s-ink-st" stroke-width="2" marker-end="url(#b1)"/>
+      <rect x="194" y="40" width="150" height="80" rx="10" class="s-teal-soft"/><text x="269" y="70" text-anchor="middle" class="s-teal" font-weight="800">2 · Publish</text><text x="269" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">new library version</text><text x="269" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">(save + publish)</text>
+      <line x1="344" y1="80" x2="374" y2="80" class="s-ink-st" stroke-width="2" marker-end="url(#b1)"/>
+      <rect x="378" y="40" width="150" height="80" rx="10" class="s-amber-soft"/><text x="453" y="70" text-anchor="middle" class="s-amber" font-weight="800">3 · Review update</text><text x="453" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">open consuming app:</text><text x="453" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">"Updates available"</text>
+      <line x1="528" y1="80" x2="558" y2="80" class="s-ink-st" stroke-width="2" marker-end="url(#b1)"/>
+      <rect x="562" y="40" width="120" height="80" rx="10" class="s-blue-soft"/><text x="622" y="70" text-anchor="middle" class="s-blue" font-weight="800">4 · Update</text><text x="622" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">test, publish</text><text x="622" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">the app</text>
+      <line x1="682" y1="80" x2="712" y2="80" class="s-ink-st" stroke-width="2" marker-end="url(#b1)"/>
+      <rect x="716" y="40" width="94" height="80" rx="10" class="s-sunk"/><text x="763" y="70" text-anchor="middle" class="s-ink" font-weight="800">5 · ALM</text><text x="763" y="90" text-anchor="middle" class="s-ink2" font-size="11.5">library + app</text><text x="763" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">in solution</text>
+      <text x="410" y="160" text-anchor="middle" class="s-ink2">Apps keep a copy of the component until a maker accepts the update. Nothing changes in production apps silently.</text>
+      <text x="410" y="182" text-anchor="middle" class="s-ink3" font-size="11.5">Breaking change (renamed property)? Add a new property, deprecate the old one, remove it two releases later.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.2 · Component library update flow.</b> Updates are pulled, not pushed. That protects apps from surprise changes, but it also means an old app can run an old component version until someone opens and republishes it.</figcaption>
+</figure>
+<ul>
+  <li><b>Keep the library in the solution</b> (<code>ContosoAWOM_Apps</code>). Consuming apps take a dependency on it; deploy them together.</li>
+  <li><b>Treat properties as a public API.</b> Adding an input with a sensible default is safe. Renaming or deleting a property breaks every host formula that set it.</li>
+  <li><b>Document each component</b> inside the library (a screen with examples) and in the repo README.</li>
+  <li><b>Keep components small.</b> A component per visual concept. Data access stays in the host (passed in as tables or records), so the component works in any app.</li>
+  <li><b>Galleries:</b> for hundreds of rows, a plain label driven by a UDF (<code>fxWOStatusColour</code>) is lighter than a component instance per row. Use components on detail screens, headers and dialogs.</li>
+</ul>
+
+<div class="callout trap"><div class="label">Common trap · copying instead of importing</div>
+<p>Copy-pasting a component from one app to another creates an <em>app-local</em> component with no link to the library. The next theme change has to be made in every copy. Always insert through <span class="ui">Insert → Get more components</span> so the app tracks the library.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">03.5</span>Reusable Power Fx</h2>
+<p>Components fixed the copy-pasted UI. Now let's fix the copy-pasted <i>logic</i>, and the spinner that kept Priya waiting in the pump house. Both problems trace back to the same habit: treating <code>App.OnStart</code> as a dumping ground for everything the app might need. If you've ever debugged a Maximo automation script that does twelve unrelated things on one launch point, you know where this ends.</p>
+
+<h3>Named formulas (App.Formulas)</h3>
+<p>Here is the idea. Instead of telling the app <i>when</i> to calculate something, you tell it <i>what</i> the value is, and let the platform work out when. Named formulas are declarations: <code>nfTheme = {…};</code>. They are evaluated lazily when first used, recalculated when their dependencies change, and cannot be overwritten with <code>Set()</code>. They replace most of what people put in <code>App.OnStart</code>.</p>
+<div class="code" data-title="code/powerfx/App.Formulas.fx (excerpt)"><pre><code>nfTheme = {
+    Primary:   ColorValue("#5B2A86"),
+    OnPrimary: Color.White,
+    Ok:        ColorValue("#0F7B6C"),
+    Warning:   ColorValue("#B54708"),
+    Danger:    ColorValue("#B42318"),
+    // … same fields as the component Theme property
+};
+
+nfMe        = LookUp(Users, 'Primary Email' = User().Email);
+nfIsOnline  = Connection.Connected;
+
+// Display-only hint. The plug-in enforces the rule on the server.
+nfApprovalThreshold = Coalesce(
+    Value(LookUp('Environment Variable Values',
+        'Environment Variable Definition'.'Schema Name' = "cu_ApprovalThreshold").Value),
+    Value(LookUp('Environment Variable Definitions',
+        'Schema Name' = "cu_ApprovalThreshold").'Default Value'),
+    5000);</code></pre></div>
+<dl class="read-like">
+  <dt>nfTheme</dt><dd>One home for colours. Components receive it through their <code>Theme</code> input, so the whole UI changes from one place.</dd>
+  <dt>nfMe</dt><dd>Looked up once, on first use, then cached. No <code>Set(gblUser, …)</code> in <code>OnStart</code> delaying the first screen.</dd>
+  <dt>nfIsOnline</dt><dd>A signal, recalculated as connectivity changes. The header shows the offline banner from it.</dd>
+  <dt>nfApprovalThreshold</dt><dd>Reads the environment variable's current value, falls back to its default, then to 5000. Used for a UX hint only; the server decides.</dd>
+</dl>
+
+<h3>User-defined functions</h3>
+<p>Named formulas give you reusable <i>values</i>. When you need reusable <i>logic</i> with parameters, you want a function. Requirement R-07 says "raise a WO for Major Issue or Fail", and in the prototype that rule was written out in three different places, slightly differently each time. UDFs are named, typed, reusable formulas with parameters, defined in <code>App.Formulas</code>. Pure UDFs (no side effects) are the norm. Behaviour UDFs (with <code>{ … }</code> and side effects such as <code>Patch</code>) may still require a preview setting in your version; check before relying on them.</p>
+<div class="code" data-title="code/powerfx/App.Formulas.fx (excerpt)"><pre><code>fxResultNeedsWO(result: Text): Boolean = result = "Major Issue" || result = "Fail";
+
+fxDaysSince(d: Date): Number = If(IsBlank(d), -1, DateDiff(d, Today(), TimeUnit.Days));
+
+fxLastInspectedText(d: Date): Text =
+    With({ days: fxDaysSince(d) },
+        If(days &lt; 0, "Never inspected",
+           days = 0, "Inspected today",
+           days = 1, "Inspected yesterday",
+           "Inspected " &amp; days &amp; " days ago"));</code></pre></div>
+<dl class="read-like">
+  <dt>fxResultNeedsWO(result: Text): Boolean</dt><dd>Rule R-07 ("raise a WO for Major Issue or Fail") in one place. <code>btnRaiseWorkOrder.Visible</code> calls it; so could a gallery icon.</dd>
+  <dt>With({ days: … }, …)</dt><dd><code>With</code> names a sub-expression once so it is evaluated once and read twice. It is the Power Fx equivalent of a local variable in a function body.</dd>
+</dl>
+
+<h3>OnStart vs StartScreen vs named formulas</h3>
+<p>So where does that leave <code>OnStart</code>? Mostly empty, and that's the point. Let me show you where each thing the prototype did in <code>OnStart</code> goes instead. The deep link is a good example: Contoso wants a QR code on each pump that opens the Field Inspector straight on that asset's inspection screen. That is a declarative question ("which screen first?"), so it belongs in <code>App.StartScreen</code>, not in a <code>Navigate</code> call buried in start-up code.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 230" role="img" aria-label="Heavy OnStart compared with named formulas and StartScreen">
+    <g font-size="12">
+      <text x="10" y="24" class="s-red" font-weight="800" font-size="13">BEFORE · heavy OnStart (blocks first screen)</text>
+      <rect x="10" y="34" width="120" height="34" rx="6" class="s-red-soft"/><text x="70" y="56" text-anchor="middle" class="s-red">load user</text>
+      <rect x="134" y="34" width="150" height="34" rx="6" class="s-red-soft"/><text x="209" y="56" text-anchor="middle" class="s-red">ClearCollect 2,000 assets</text>
+      <rect x="288" y="34" width="120" height="34" rx="6" class="s-red-soft"/><text x="348" y="56" text-anchor="middle" class="s-red">set theme vars</text>
+      <rect x="412" y="34" width="120" height="34" rx="6" class="s-red-soft"/><text x="472" y="56" text-anchor="middle" class="s-red">read config</text>
+      <rect x="536" y="34" width="150" height="34" rx="6" class="s-red-soft"/><text x="611" y="56" text-anchor="middle" class="s-red">Navigate(deep link)</text>
+      <rect x="690" y="34" width="120" height="34" rx="6" class="s-sunk"/><text x="750" y="56" text-anchor="middle" class="s-ink">first screen</text>
+      <text x="10" y="90" class="s-ink2">Sequential, all-or-nothing. Time to first screen grows with every line added.</text>
+
+      <text x="10" y="134" class="s-teal" font-weight="800" font-size="13">AFTER · StartScreen + named formulas + lazy loads</text>
+      <rect x="10" y="144" width="140" height="34" rx="6" class="s-teal-soft"/><text x="80" y="166" text-anchor="middle" class="s-teal">StartScreen formula</text>
+      <rect x="154" y="144" width="120" height="34" rx="6" class="s-sunk"/><text x="214" y="166" text-anchor="middle" class="s-ink">first screen</text>
+      <rect x="278" y="144" width="250" height="34" rx="6" class="s-teal-soft"/><text x="403" y="166" text-anchor="middle" class="s-teal">gallery queries Dataverse (delegated)</text>
+      <rect x="532" y="144" width="278" height="34" rx="6" class="s-soft s-line" stroke-width="1"/><text x="671" y="166" text-anchor="middle" class="s-ink2">nfMe, nfTheme evaluated when first used</text>
+      <text x="10" y="200" class="s-ink2">Declarative: the platform decides what to load and when. Only data a screen needs is fetched, when it needs it.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.3 · Moving logic out of OnStart.</b> <code>App.StartScreen</code> handles deep links declaratively; named formulas replace "set once" variables; galleries read Dataverse directly instead of from big collections.</figcaption>
+</figure>
+<div class="code" data-title="code/powerfx/App.Properties.fx · App.StartScreen"><pre><code>If(
+    !IsBlank(Param("assetid")),
+    scrInspection,
+    scrHome
+)</code></pre></div>
+
+<h3>Concurrent() and collections vs direct data</h3>
+<p>Some data genuinely should be loaded up front. The question is how much, and how. Here is the Field Inspector's home screen loading only what it needs, in parallel.</p>
+<div class="code" data-title="code/powerfx/FieldInspector.screens.fx · scrHome.OnVisible"><pre><code>Concurrent(
+    ClearCollect(colLocations, Locations),
+    ClearCollect(
+        colMyDraftWOs,
+        Filter('Work Orders',
+            'WO Status' = 'WO Status (Work Orders)'.Draft,
+            'Created By'.User = nfMe.User)
+    )
+)</code></pre></div>
+<dl class="read-like">
+  <dt>Concurrent(a, b)</dt><dd>Runs independent loads in parallel. Total time ≈ the slowest, not the sum. The arguments must not depend on each other, and their order of completion is not guaranteed.</dd>
+  <dt>colLocations</dt><dd>Eight rows of reference data: a perfect collection. Cached, used by dropdowns, available offline.</dd>
+  <dt>colMyDraftWOs</dt><dd>A small, user-specific working set. The asset list (60,000 rows) is <em>not</em> collected; <code>galAssets</code> queries Dataverse directly with delegable filters.</dd>
+</dl>
+
+<p>That leads to a question I'm asked in almost every class: "When should I use a collection?" Here's the rule of thumb I use.</p>
+<div class="table-wrap"><table>
+<tr><th>Use a collection when</th><th>Query the data source directly when</th></tr>
+<tr><td>Small reference lists (≤ a few hundred rows)</td><td>Large tables, anything that grows</td></tr>
+<tr><td>Multi-step editing before one save (a "basket")</td><td>Users need current data (others edit it too)</td></tr>
+<tr><td>Offline with non-Dataverse sources (<code>SaveData</code>/<code>LoadData</code>)</td><td>Dataverse with a mobile offline profile (platform syncs for you)</td></tr>
+<tr><td>Combining sources for display</td><td>Filtering, sorting, searching: delegate to the server</td></tr>
+</table></div>
+<div class="callout trap"><div class="label">Common trap · ClearCollect as a delegation workaround</div>
+<p><code>ClearCollect(colAssets, Assets)</code> retrieves at most the data row limit (500 by default, 2,000 maximum) and silently drops the rest. The app appears to work in Dev with 25 seed assets and fails in Prod with 60,000. Delegation and its limits are covered in <a href="06-scale-performance.html">Module 06</a> and <a href="../demos/demo-09-delegation-limits.html">Demo D9</a>.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">03.6</span>Error handling</h2>
+<p>Now the moment that bothers me most in the opening scene: Priya tapped the icon, and <i>nothing happened</i>. No message, no error. Silent failure is the worst kind, for the user and for support. You have probably seen the same thing with an email approval chain: the email never arrived, nobody knew, and the request sat there for a week.</p>
+<p>In Power Apps, formula-level error management is on by default. Errors are values that flow through formulas, and you handle them at three levels: the <b>formula</b> (<code>IfError</code>, <code>IsError</code>), the <b>data source</b> (<code>Errors()</code>), and the <b>app</b> (<code>App.OnError</code>).</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 220" role="img" aria-label="Three layers of error handling">
+    <defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="20" width="240" height="160" rx="12" class="s-teal-soft"/>
+      <text x="26" y="48" class="s-teal" font-weight="800" font-size="14">1 · Formula</text>
+      <text x="26" y="74" class="s-ink2">IfError(Patch(…), fallback, ok)</text>
+      <text x="26" y="96" class="s-ink2">Error({Kind: Validation, …})</text>
+      <text x="26" y="118" class="s-ink2">IsError / IsBlankOrError</text>
+      <text x="26" y="150" class="s-ink" font-weight="700">Expected errors: tell the</text>
+      <text x="26" y="168" class="s-ink" font-weight="700">user what to do</text>
+
+      <line x1="250" y1="100" x2="286" y2="100" class="s-ink-st" stroke-width="2" marker-end="url(#b2)"/>
+      <rect x="290" y="20" width="240" height="160" rx="12" class="s-amber-soft"/>
+      <text x="306" y="48" class="s-amber" font-weight="800" font-size="14">2 · Data source</text>
+      <text x="306" y="74" class="s-ink2">Errors('Work Orders')</text>
+      <text x="306" y="96" class="s-ink2">Column, Message, Error</text>
+      <text x="306" y="118" class="s-ink2">forms: OnFailure + frm.Error</text>
+      <text x="306" y="150" class="s-ink" font-weight="700">Server said no (plug-in,</text>
+      <text x="306" y="168" class="s-ink" font-weight="700">security, validation)</text>
+
+      <line x1="530" y1="100" x2="566" y2="100" class="s-ink-st" stroke-width="2" marker-end="url(#b2)"/>
+      <rect x="570" y="20" width="240" height="160" rx="12" class="s-red-soft"/>
+      <text x="586" y="48" class="s-red" font-weight="800" font-size="14">3 · App.OnError</text>
+      <text x="586" y="74" class="s-ink2">Trace(FirstError…) → Monitor,</text>
+      <text x="586" y="96" class="s-ink2">Application Insights</text>
+      <text x="586" y="118" class="s-ink2">Notify(friendly message)</text>
+      <text x="586" y="150" class="s-ink" font-weight="700">Unexpected errors: log,</text>
+      <text x="586" y="168" class="s-ink" font-weight="700">never swallow</text>
+    </g>
+    <text x="410" y="208" text-anchor="middle" class="s-ink3" font-size="12">An error not handled at level 1 is still visible at level 2, and reaches level 3 if nothing handles it.</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.4 · Three layers of error handling.</b> Handle expected errors close to the action; let the app-level handler catch and log the rest.</figcaption>
+</figure>
+
+<p>Let me show you what Priya's "raise work order" button should have looked like. Notice that it handles two very different failures, a title that is too short and a plug-in on the server rejecting the work order because the asset is Retired, with the same fallback. Priya gets a clear message either way.</p>
+
+<div class="code" data-title="code/powerfx/FieldInspector.screens.fx · btnSubmitWorkOrder.OnSelect"><pre><code>Set(
+    gblLastWorkOrder,
+    IfError(
+        If(
+            Len(Trim(txtWoTitle.Text)) &lt; 5,
+            Error({ Kind: ErrorKind.Validation, Message: "Give the work order a title of at least 5 characters." }),
+            Patch('Work Orders', Defaults('Work Orders'), {
+                Title:       Trim(txtWoTitle.Text),
+                Asset:       locAsset,
+                Priority:    drpPriority.Selected.Value,
+                'WO Status': 'WO Status (Work Orders)'.Submitted,
+                'Due Date':  dteDue.SelectedDate
+            })
+        ),
+        Notify(FirstError.Message, NotificationType.Error);
+        Blank()
+    )
+);
+If(!IsBlank(gblLastWorkOrder),
+   Notify("Work order " &amp; gblLastWorkOrder.'WO Number' &amp; " submitted", NotificationType.Success))</code></pre></div>
+<dl class="read-like">
+  <dt>Error({ Kind: ErrorKind.Validation, … })</dt><dd>Client validation raises a typed error, so the same fallback handles "title too short" and "the plug-in rejected the row".</dd>
+  <dt>IfError(value, fallback)</dt><dd>If the Patch fails (network, security, a plug-in throwing <code>InvalidPluginExecutionException</code> because the asset is Retired), the fallback shows the server's message and returns <code>Blank()</code>.</dd>
+  <dt>Set(gblLastWorkOrder, …)</dt><dd>Holds the saved record (with its autonumber <code>WO Number</code>) or blank. The next line branches on it.</dd>
+  <dt>No cost, no approval flag</dt><dd>Technicians cannot see <code>cu_estimatedcost</code> (column security) and the plug-in sets <code>cu_approvalrequired</code>. The app does not duplicate server rules.</dd>
+</dl>
+
+<p>That handles the errors you expect. For the ones you don't, you want a safety net at app level that logs the problem and gives the user a reference number they can quote to support. As someone who has read a lot of support tickets that say only "the app didn't work", I can tell you that reference number is worth its weight in gold.</p>
+<div class="code" data-title="code/powerfx/App.Properties.fx · App.OnError"><pre><code>Trace(
+    $"Unhandled error in {FirstError.Source}: {FirstError.Message}",
+    TraceSeverity.Error,
+    { Source: FirstError.Source, Observed: FirstError.Observed, Message: FirstError.Message,
+      SessionId: gblSessionId, Screen: App.ActiveScreen.Name }
+);
+Notify("Something went wrong and has been logged. Reference: " &amp; Left(gblSessionId, 8),
+       NotificationType.Error)</code></pre></div>
+<p>Connect the app to Application Insights (<span class="ui">App → Settings → Instrumentation</span>, connection string) so <code>Trace()</code> events land next to the Azure Function's telemetry. The session ID in the message lets support find the trace. All eight patterns, including logging to <code>cu_integrationlog</code> and counting failures in a <code>ForAll</code>, are in <a href="../code/powerfx/ErrorHandling.fx">code/powerfx/ErrorHandling.fx</a>.</p>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">03.7</span>Offline</h2>
+<p>Back to the pump house basement with one bar of signal. Priya's requirement from Module 02 was clear: the app must work where the network doesn't. The tempting answer is to build your own cache with <code>SaveData</code> and <code>LoadData</code>. Please don't, at least not for Dataverse. For Dataverse, use the platform's <b>offline-first</b> capability rather than hand-built <code>SaveData</code>/<code>LoadData</code> caches. Here is how Dev sets it up for Contoso.</p>
+<ol>
+  <li>In the canvas app, <span class="ui">Settings → General → Can be used offline</span> (wording varies by version). The studio can generate an offline profile from the tables the app uses, or you select a <b>mobile offline profile</b> configured for the environment.</li>
+  <li>Scope the profile tightly: Priya's region's assets and locations, her own inspections and draft WOs from the last 30 days. Every extra row slows the first sync.</li>
+  <li>Patches made offline are queued on the device and synchronised by the Power Apps mobile player when connectivity returns. Server-side logic (plug-in, flows) runs at sync time, so a WO rejected by the plug-in shows as a sync error, not at tap time. Design for that: show sync status, and keep technicians editing only their own Draft rows to avoid conflicts.</li>
+  <li>Use <code>Connection.Connected</code> (via <code>nfIsOnline</code>) to hide features that need the network, such as the live risk score from the <i>Contoso Asset Risk API</i> custom connector.</li>
+  <li>Check the current offline limitations on Learn (supported functions, data types such as file/image columns, and delegation behaviour against the local store).</li>
+</ol>
+<div class="callout tip"><div class="label">Tip · if you know Maximo Anywhere</div>
+<p>The model is the same: a scoped work list downloaded to the device, local transactions, and a sync that may be rejected by server rules. The same design questions apply: how much data, who wins conflicts, and how users see failed syncs.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">03.8</span>Model-driven apps</h2>
+
+<p>Priya's app is now fast, readable, honest about errors and usable offline. Let's walk back to the office, where Marcus was scrolling past nine subgrids and Elena couldn't find the approve button. The model-driven app needs just as much care, but the care looks different: less about formulas, more about deciding what goes where.</p>
+
+<h3>App designer and navigation</h3>
+<p>Start with navigation, because it is the first thing Marcus and Elena see. A pattern I see again and again is a sitemap that lists every table alphabetically, like a database browser. Users don't think in tables; they think in tasks: "my work", "my approvals". Build in the modern app designer (<span class="ui">Solutions → ContosoAWOM → New → App → Model-driven app</span>). Add <b>pages</b>: Dataverse table pages (forms + views), dashboards, custom pages, URL and web resource pages. The <b>navigation</b> (the sitemap) groups pages into areas and groups. Design navigation around tasks, not tables.</p>
+<div class="table-wrap"><table>
+<tr><th>Area / group</th><th>Pages</th><th>Persona</th></tr>
+<tr><td>Work · <i>My work</i></td><td>Dashboard "Planner overview", Work Orders (view: Active Work Orders), Inspections needing action</td><td>Marcus</td></tr>
+<tr><td>Work · <i>Approvals</i></td><td>Work Orders (view: Awaiting My Approval), custom page "Approval panel"</td><td>Elena</td></tr>
+<tr><td>Assets</td><td>Assets, Locations</td><td>Marcus, Elena</td></tr>
+<tr><td>Admin</td><td>Integration Logs, environment variable values (link)</td><td>Sam</td></tr>
+</table></div>
+<p>Grant access to the app through security roles (<span class="ui">app … → Share</span> assigns roles). Pages whose tables a role cannot read are hidden automatically.</p>
+
+<h3>Forms</h3>
+<p>Next, the form Marcus was struggling with. If you've worked in Maximo's application designer, you already know the lesson: the first tab is precious real estate, and every related table you drop on it costs load time. Model-driven apps give you four form types, each with a job.</p>
+<div class="table-wrap"><table>
+<tr><th>Form type</th><th>Purpose</th><th>AWOM</th></tr>
+<tr><td><b>Main</b></td><td>Full record editing; tabs, sections, subgrids, timeline</td><td>Work Order main form (one per role if needed: Planner, Approver)</td></tr>
+<tr><td><b>Quick create</b></td><td>Short form opened from "+ New" or a subgrid without leaving context</td><td>Quick create Inspection from the asset form</td></tr>
+<tr><td><b>Quick view</b></td><td>Read-only panel of a related record placed on another form</td><td>Asset details (status, criticality, health) on the Work Order form</td></tr>
+<tr><td><b>Card</b></td><td>Compact layout for lists, mobile views and some controls</td><td>Work order card for the mobile grid</td></tr>
+</table></div>
+
+<h4>Form design guidance</h4>
+<ul>
+  <li><b>First tab, first section</b> holds what 80% of users need 80% of the time: title, asset, priority, status, due date. Approvers should decide without scrolling.</li>
+  <li>Group with <b>tabs</b> (Summary, Details, Related, Integration) and <b>sections</b> with clear labels. Fewer, wider sections beat many tiny ones.</li>
+  <li><b>Subgrids are expensive</b>: each loads its own query. Keep at most one or two on the first tab; put the rest on later tabs (they load when the tab opens) or rely on the <i>Related</i> menu.</li>
+  <li>Use a <b>quick view form</b> to show parent data (asset health) instead of copying columns into the child table.</li>
+  <li>Make Maximo-owned fields read-only on the form and secure them on the server (Module 02.5).</li>
+  <li>Use role-based forms or form-level security sparingly; every extra form is extra maintenance.</li>
+  <li>Replace a basic control with a PCF control where it adds value: <code>Contoso.HealthGauge</code> on <code>cu_healthscore</code> (<a href="../demos/demo-07-pcf-control.html">Demo D7</a>).</li>
+</ul>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>AWOM Back Office · Work Order · WO-000001 · Replace mechanical seal on Intake Pump P2</span></div>
+  <svg viewBox="0 0 820 400" role="img" aria-label="Mockup of the model-driven work order form">
+    <rect x="0" y="0" width="820" height="400" class="s-bg"/>
+    <rect x="0" y="0" width="150" height="400" class="s-soft"/>
+    <g font-size="12">
+      <text x="14" y="26" class="s-ink3" font-weight="700">My work</text>
+      <text x="22" y="48" class="s-ink2">Overview</text>
+      <rect x="10" y="58" width="132" height="24" rx="4" class="s-brand-soft"/><text x="22" y="75" class="s-brand" font-weight="700">Work Orders</text>
+      <text x="22" y="100" class="s-ink2">Inspections</text>
+      <text x="14" y="130" class="s-ink3" font-weight="700">Approvals</text>
+      <text x="22" y="152" class="s-ink2">Awaiting me</text>
+      <text x="14" y="182" class="s-ink3" font-weight="700">Assets</text>
+      <text x="22" y="204" class="s-ink2">Assets</text><text x="22" y="226" class="s-ink2">Locations</text>
+    </g>
+    <!-- command bar -->
+    <rect x="150" y="0" width="670" height="36" class="s-sunk"/>
+    <g font-size="12">
+      <text x="166" y="23" class="s-ink">← </text><text x="186" y="23" class="s-ink">Save</text><text x="236" y="23" class="s-ink">Save &amp; close</text><text x="326" y="23" class="s-ink">+ New</text>
+      <rect x="378" y="7" width="128" height="22" rx="4" class="s-teal-soft"/><text x="442" y="23" text-anchor="middle" class="s-teal" font-weight="700">Mark completed</text>
+      <text x="520" y="23" class="s-ink2">Deactivate · Refresh · Process ▾</text>
+    </g>
+    <!-- header -->
+    <g font-size="12">
+      <text x="166" y="62" class="s-ink" font-weight="800" font-size="16">Replace mechanical seal on Intake Pump P2</text>
+      <text x="166" y="80" class="s-ink3">Work Order · WO-000001</text>
+      <text x="560" y="62" class="s-ink3">Priority</text><text x="560" y="80" class="s-amber" font-weight="700">High</text>
+      <text x="640" y="62" class="s-ink3">WO Status</text><text x="640" y="80" class="s-blue" font-weight="700">Submitted</text>
+      <text x="730" y="62" class="s-ink3">Owner</text><text x="730" y="80" class="s-ink">North team</text>
+    </g>
+    <!-- BPF -->
+    <rect x="166" y="92" width="640" height="28" rx="14" class="s-soft"/>
+    <circle cx="200" cy="106" r="8" class="s-teal"/><text x="214" y="110" class="s-teal" font-size="11.5" font-weight="700">Request</text>
+    <circle cx="340" cy="106" r="8" class="s-brand"/><text x="354" y="110" class="s-brand" font-size="11.5" font-weight="700">Approve (active)</text>
+    <circle cx="500" cy="106" r="8" class="s-ink3"/><text x="514" y="110" class="s-ink3" font-size="11.5">Schedule</text>
+    <circle cx="640" cy="106" r="8" class="s-ink3"/><text x="654" y="110" class="s-ink3" font-size="11.5">Close</text>
+    <!-- tabs -->
+    <g font-size="12">
+      <text x="166" y="146" class="s-brand" font-weight="700">Summary</text><line x1="166" y1="152" x2="226" y2="152" class="s-brand-st" stroke-width="2"/>
+      <text x="246" y="146" class="s-ink2">Details</text><text x="306" y="146" class="s-ink2">Integration</text><text x="386" y="146" class="s-ink2">Related ▾</text>
+    </g>
+    <!-- section left -->
+    <rect x="166" y="162" width="330" height="226" rx="6" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="12">
+      <text x="180" y="184" class="s-ink" font-weight="700">General</text>
+      <text x="180" y="208" class="s-ink3">Title</text><text x="300" y="208" class="s-ink">Replace mechanical seal …</text>
+      <text x="180" y="232" class="s-ink3">Asset</text><text x="300" y="232" class="s-blue">Raw Water Intake Pump P2</text>
+      <text x="180" y="256" class="s-ink3">Priority</text><text x="300" y="256" class="s-ink">High</text>
+      <text x="180" y="280" class="s-ink3">Due Date</text><text x="300" y="280" class="s-ink">18/12/2026</text>
+      <text x="180" y="304" class="s-ink3">Estimated Cost</text><text x="300" y="304" class="s-ink">$7,800.00</text><text x="380" y="304" class="s-red" font-size="10.5">(column secured)</text>
+      <text x="180" y="328" class="s-ink3">Approval Required</text><text x="300" y="328" class="s-ink">Yes (set by plug-in)</text>
+      <text x="180" y="352" class="s-ink3">Maximo WO Number</text><text x="300" y="352" class="s-ink3">— read-only</text>
+    </g>
+    <!-- quick view right -->
+    <rect x="510" y="162" width="296" height="110" rx="6" class="s-blue-soft"/>
+    <g font-size="12">
+      <text x="524" y="184" class="s-blue" font-weight="700">Asset (quick view)</text>
+      <text x="524" y="208" class="s-ink3">Asset Status</text><text x="640" y="208" class="s-amber" font-weight="700">Degraded</text>
+      <text x="524" y="230" class="s-ink3">Criticality</text><text x="640" y="230" class="s-ink">5 - Critical</text>
+      <text x="524" y="252" class="s-ink3">Health Score</text>
+      <rect x="640" y="242" width="150" height="12" rx="6" class="s-sunk"/><rect x="640" y="242" width="72" height="12" rx="6" class="s-amber"/><text x="790" y="266" text-anchor="end" class="s-ink3" font-size="10.5">48 · HealthGauge PCF</text>
+    </g>
+    <rect x="510" y="282" width="296" height="106" rx="6" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="12">
+      <text x="524" y="304" class="s-ink" font-weight="700">Recent inspections (subgrid)</text>
+      <text x="524" y="328" class="s-ink2">INS-20261124-100102 · Major Issue</text>
+      <text x="524" y="350" class="s-ink2">INS-20260908-100102 · Minor Issue</text>
+      <text x="524" y="374" class="s-ink3" font-size="11">via Asset; one subgrid on first tab</text>
+    </g>
+  </svg>
+  <figcaption>Mockup · the Work Order main form in <i>AWOM Back Office</i>: header fields, the approval BPF, a Summary tab with one section and one subgrid, a quick view of the asset with the HealthGauge PCF, and a modern command (<i>Mark completed</i>) in the command bar.</figcaption>
+</figure>
+
+<h3>Views</h3>
+<p>Forms show one record. Views are how Marcus finds the record in the first place, and for a planner who triages a couple of hundred work orders a day, views <i>are</i> the app.</p>
+<ul>
+  <li><b>System views</b> per table: Quick Find (defines which columns are searched), Advanced Find, Associated, Lookup. Set the Quick Find columns deliberately (WO Number, Title, Maximo WO Number); every extra find column costs query time.</li>
+  <li><b>Public views</b> for each persona's task: <i>Active Work Orders</i>, <i>Awaiting My Approval</i>, <i>Overdue Work Orders</i>, <i>Emergency WOs (all regions)</i>. Name views by what they show, not who uses them.</li>
+  <li>Users can create personal views; do not try to pre-build every combination.</li>
+  <li>Filtering is a view's job, not a command's (see <code>BackOffice.commands.fx</code>).</li>
+</ul>
+
+<h3>Business rules and their scope</h3>
+<p>Now we get to logic in the model-driven app, and this is where I see the most confusion. Business rules are no-code logic configured on a table. Their <b>scope</b> decides where they run, and that is the most-tested business-rule fact in PL-400.</p>
+<p>Think of it like the difference between client-side validation in a Nintex form and a rule enforced by the list itself. The form rule is helpful, but anything that saves data without opening the form walks straight past it. At Contoso, flows, the canvas app and the Maximo sync all save work orders without opening the Back Office form. So for any rule that must <i>always</i> hold, scope matters.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 250" role="img" aria-label="Business rule scope">
+    <g font-size="12.5">
+      <rect x="10" y="10" width="800" height="230" rx="12" class="s-teal-soft"/>
+      <text x="26" y="36" class="s-teal" font-weight="800" font-size="14">Scope = Entity (Table): runs on the server for every save + on all forms</text>
+      <text x="26" y="58" class="s-ink2">Server applies: set field value · clear value · set default value · show error message (blocks save)</text>
+      <rect x="26" y="74" width="770" height="154" rx="10" class="s-brand-soft"/>
+      <text x="42" y="100" class="s-brand" font-weight="800" font-size="14">Scope = All Forms: client only, on every main and quick create form</text>
+      <text x="42" y="122" class="s-ink2">Also: show/hide (set visibility) · lock/unlock · set business required · recommendation</text>
+      <rect x="42" y="138" width="740" height="78" rx="8" class="s-bg s-line" stroke-width="1"/>
+      <text x="58" y="164" class="s-ink" font-weight="800" font-size="14">Scope = specific form (e.g. Work Order: Planner)</text>
+      <text x="58" y="186" class="s-ink2">Client only, on that one form. Not applied by APIs, imports, flows, the canvas app or Maximo sync.</text>
+      <text x="58" y="206" class="s-ink3" font-size="11.5">UI-only actions (visibility, lock, required, recommendation) never run on the server, whatever the scope.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.5 · Business rule scope.</b> Only Entity scope enforces anything server-side, and only for value, default and error actions. If the rule must hold for the canvas app, APIs and Maximo sync, choose Entity scope or a plug-in.</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<tr><th>Rule</th><th>Mechanism</th><th>Why</th></tr>
+<tr><td>Completed WOs must have <i>Completed On</i></td><td>Business rule, <b>Entity</b> scope, "Show error message"</td><td>Simple, server-side, no code (built in Demo D3)</td></tr>
+<tr><td>Hide <i>Maximo WO Number</i> until Approved</td><td>Business rule, All Forms, set visibility</td><td>UI concern only</td></tr>
+<tr><td>Approval required when cost &gt; threshold</td><td>Plug-in reading <code>cu_ApprovalThreshold</code></td><td>Business rules cannot read environment variables; a hard-coded 5000 breaks DRY and loose coupling</td></tr>
+<tr><td>Block WO on Retired asset</td><td>Plug-in (PreOperation)</td><td>Needs a related-row lookup and a clear error for every channel</td></tr>
+</table></div>
+
+<h3>Business process flows</h3>
+<p>Business rules check individual values. Sometimes users need guidance through a whole process, step by step. That is what a business process flow is for. A BPF guides users through stages (Request → Approve → Schedule → Close) with required steps per stage. Each BPF is backed by its own table that stores the instance (active stage, duration), which you can report on and secure with roles. Limits worth knowing (verify on Learn): a BPF can span a handful of tables (up to five), with up to 30 stages and up to 30 steps per stage. Keep BPFs for <em>guidance</em>; the authoritative status is <code>cu_status</code>, and server logic enforces transitions. A BPF stage change can trigger a flow or classic workflow if you need automation at a stage gate.</p>
+
+<h3>Command bar: modern commanding with Power Fx</h3>
+<p>Now for Elena's missing button, and Marcus's wish to submit many work orders at once. Both are command bar problems. The good news for anyone coming from canvas apps: modern commands are written in the same Power Fx you already know, so there is no JavaScript to learn for the common cases.</p>
+<p>The command designer (<span class="ui">app designer → page … → Edit command bar</span>) adds buttons to the main grid, main form, subgrid or associated view. Each command has <b>Visible</b> and <b>OnSelect</b> formulas in Power Fx (or runs a JavaScript function for advanced cases). Power Fx commands are stored in a command component library created for the app; add the tables you use as data sources inside the designer.</p>
+<div class="code" data-title="code/powerfx/BackOffice.commands.fx · Main grid · Submit for approval"><pre><code>// Visible
+!IsEmpty(Self.Selected.AllItems) &amp;&amp;
+IsEmpty(Filter(Self.Selected.AllItems, 'WO Status' &lt;&gt; 'WO Status (Work Orders)'.Draft))
+
+// OnSelect
+ForAll(
+    Self.Selected.AllItems,
+    Patch('Work Orders', ThisRecord, { 'WO Status': 'WO Status (Work Orders)'.Submitted })
+);
+Notify(CountRows(Self.Selected.AllItems) &amp; " work order(s) submitted for approval",
+       NotificationType.Success)</code></pre></div>
+<dl class="read-like">
+  <dt>Self.Selected.AllItems</dt><dd>The selected grid rows. On a form, use <code>Self.Selected.Item</code>.</dd>
+  <dt>Visible formula</dt><dd>UX only. Visibility formulas run often, so keep them cheap (no lookups to other tables if you can avoid it). Security is still enforced by Dataverse roles.</dd>
+  <dt>Patch → server</dt><dd>Each status change fires the plug-in (D5) and the <i>WO | Approval on Submit</i> flow (D4) on the server. The command just changes data; it does not re-implement the process.</dd>
+</dl>
+
+<h3>Custom pages</h3>
+<p>Remember the tip in Module 02: when 90% of a back-office need is form-over-data and 10% needs bespoke UX, build a model-driven app and add one custom page. Elena's approval experience is that 10%. A <b>custom page</b> is a single-screen canvas page hosted inside a model-driven app, with access to connectors and full Power Fx. Use it for the 10% of back-office UX that forms cannot express: the Elena "Approval panel" showing a WO, its asset health, the live risk score from the custom connector and Approve/Reject buttons on one screen.</p>
+<ul>
+  <li>Add with <span class="ui">app designer → + New page → Custom page</span>. Custom pages are solution components; add them to the app's navigation or open them from a command.</li>
+  <li>Open from a command with <code>Navigate(CustomPageName)</code>, or from JavaScript with <code>Xrm.Navigation.navigateTo({ pageType: "custom", name: "&lt;logical name&gt;", entityName: "cu_workorder", recordId: id }, { target: 2, position: 2, width: { value: 40, unit: "%" } })</code> to show it as a side dialog. Read the record ID with <code>Param("recordId")</code>.</li>
+  <li>Custom pages can use the <i>AWOM UI Kit</i> components, so the field and back-office experiences share a look.</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">03.9</span>Performance</h2>
+
+<p>Both apps are built. Now let's come back to that spinner in the pump house, because performance deserves its own conversation. The single most useful habit I can give you here is this: <b>measure before you fix</b>. Every experienced support engineer knows the trap of "optimising" the part that wasn't slow. Power Apps gives you the instruments to avoid it.</p>
+
+<h3>Measure first: App Checker and Monitor</h3>
+<ul>
+  <li><b>App Checker</b> (the stethoscope icon in studio) lists formula errors, runtime warnings, delegation warnings, performance rules and accessibility issues. Zero delegation warnings and zero accessibility errors is the AWOM bar before a solution leaves Dev.</li>
+  <li><b>Monitor</b> (<span class="ui">Advanced tools → Monitor</span>, or "Live monitor" for a published app session) shows every network call with its duration, size and result, plus your <code>Trace()</code> events. Use it to find the slow call, not to guess. Monitor also works for model-driven apps (append <code>&amp;monitor=true</code> to the URL or start it from the app's details).</li>
+  <li><b>Solution checker</b> covers Power Fx-adjacent issues across the solution (Module 08, <a href="../demos/demo-12-security-dlp-checker.html">Demo D12</a>).</li>
+</ul>
+
+<h3>Data loading patterns</h3>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 220" role="img" aria-label="Data loading patterns compared">
+    <g font-size="12.5">
+      <rect x="10" y="10" width="255" height="200" rx="12" class="s-red-soft"/>
+      <text x="26" y="38" class="s-red" font-weight="800" font-size="14">Avoid</text>
+      <text x="26" y="64" class="s-ink2">ClearCollect whole tables at start</text>
+      <text x="26" y="86" class="s-ink2">LookUp inside gallery rows</text>
+      <text x="26" y="108" class="s-ink2">  (N+1 queries)</text>
+      <text x="26" y="130" class="s-ink2">Sequential independent loads</text>
+      <text x="26" y="152" class="s-ink2">Cross-screen control refs</text>
+      <text x="26" y="174" class="s-ink2">Large embedded media</text>
+
+      <rect x="282" y="10" width="255" height="200" rx="12" class="s-teal-soft"/>
+      <text x="298" y="38" class="s-teal" font-weight="800" font-size="14">Prefer</text>
+      <text x="298" y="64" class="s-ink2">Delegable Filter/Sort/Search</text>
+      <text x="298" y="86" class="s-ink2">Lookup columns (ThisItem.Location</text>
+      <text x="298" y="108" class="s-ink2">  .Name) instead of LookUp()</text>
+      <text x="298" y="130" class="s-ink2">Concurrent() for independent loads</text>
+      <text x="298" y="152" class="s-ink2">Context passed via Navigate</text>
+      <text x="298" y="174" class="s-ink2">SVG icons, compressed images</text>
+
+      <rect x="554" y="10" width="256" height="200" rx="12" class="s-blue-soft"/>
+      <text x="570" y="38" class="s-blue" font-weight="800" font-size="14">Cache deliberately</text>
+      <text x="570" y="64" class="s-ink2">Named formulas: computed once,</text>
+      <text x="570" y="86" class="s-ink2">  recalculated on change</text>
+      <text x="570" y="108" class="s-ink2">Small reference collections</text>
+      <text x="570" y="130" class="s-ink2">Offline profile for field data</text>
+      <text x="570" y="152" class="s-ink2">Refresh() only after writes</text>
+      <text x="570" y="174" class="s-ink2">  others may make</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 3.6 · Data loading patterns.</b> The fastest query is the one you never send; the next fastest is one the server filters for you.</figcaption>
+</figure>
+
+<p>Once Monitor has pointed you at the problem, this table is the shortcut I keep beside me. Each row is a symptom you will hear from users, in their words, with the usual cause and fix.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>App takes 10+ s to show first screen</td><td>Heavy <code>OnStart</code>, many collections</td><td>Named formulas, <code>StartScreen</code>, lazy loads, <code>Concurrent</code></td></tr>
+<tr><td>Gallery scrolls slowly</td><td>Many controls per row, <code>LookUp</code> per row, nested galleries</td><td>Fewer controls, use lookup columns, flatten</td></tr>
+<tr><td>Results "missing" in Prod</td><td>Non-delegable formula hit the row limit</td><td>Rewrite delegably; see Module 06</td></tr>
+<tr><td>Large app file, slow load on mobile</td><td>Embedded images and videos</td><td>SVG icons, images from Dataverse image columns (thumbnails), compress</td></tr>
+<tr><td>Screen opens slowly</td><td>Formulas referencing controls on other screens</td><td>Pass context; keep screens independent</td></tr>
+<tr><td>Form in model-driven app loads slowly</td><td>Many subgrids, quick views and web resources on first tab</td><td>Move to later tabs; remove unused; check Monitor</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s10"><span class="num">03.10</span>UX and accessibility</h2>
+<p>One last look at the opening scene. Priya tapped a small, unlabeled icon wearing gloves. That is an accessibility problem, and it shows why accessibility is not only about screen readers. It is about everyone using the app in real conditions: gloves, bright sunlight, a cracked screen, a hurry.</p>
+<p>Contoso's NFR is WCAG 2.1 AA (Module 01 SDD). Model-driven apps are largely accessible out of the box; canvas apps are accessible only if you build them that way. Here is the checklist I'd use in a peer review of the Field Inspector.</p>
+<div class="table-wrap"><table>
+<tr><th>Practice</th><th>How in canvas</th><th>Check with</th></tr>
+<tr><td>Every interactive control has a name</td><td><code>AccessibleLabel</code> on icons, images, buttons with only icons (<code>"Inspect " &amp; ThisItem.Name</code>)</td><td>App Checker → Accessibility</td></tr>
+<tr><td>Logical keyboard order</td><td>Containers and visual order; <code>TabIndex</code> 0 (in order) or -1 (skip). Avoid values above 0</td><td>Tab through the app</td></tr>
+<tr><td>Headings and structure</td><td>Label <code>Role</code> = Heading1/2 for titles (in <code>cmpHeader</code>)</td><td>Screen reader (Narrator, VoiceOver, TalkBack)</td></tr>
+<tr><td>Colour is never the only signal</td><td>Status chips show text, not just colour; <code>AccessibleLabel</code> includes the status</td><td>Review</td></tr>
+<tr><td>Contrast ≥ 4.5:1 for text</td><td>Theme colours chosen once in <code>nfTheme</code></td><td>Contrast checker</td></tr>
+<tr><td>Announce dynamic changes</td><td><code>Live</code> property (Polite) on the offline banner and status messages</td><td>Screen reader</td></tr>
+<tr><td>Visible focus</td><td>Modern controls do it; for classic set <code>FocusedBorderThickness</code></td><td>Keyboard</td></tr>
+<tr><td>Touch targets</td><td>At least ~44 × 44 px for field use with gloves</td><td>Device test</td></tr>
+</table></div>
+<div class="callout trap"><div class="label">Common trap · accessible "for the demo"</div>
+<p>Accessibility added at the end costs three times as much. Put <code>AccessibleLabel</code>, <code>Role</code> and focus behaviour into the <i>AWOM UI Kit</i> components once, and every screen that uses them inherits it. That is reusability paying for compliance.</p></div>
+
+<details class="tryit">
+  <summary>Try it now · review this formula</summary>
+  <div class="q">This is the kind of <code>App.OnStart</code> Dev found in the weekend prototype of the Field Inspector. List every best-practice issue and the fix.</div>
+<div class="code" data-title="App.OnStart (as found)"><pre><code>Set(varUser, LookUp(Users, 'Primary Email' = User().Email));
+ClearCollect(Assets1, Assets);
+ClearCollect(WOs, 'Work Orders');
+Set(Red, RGBA(180,35,24,1)); Set(Green, RGBA(15,123,108,1));
+If(Param("assetid") &lt;&gt; "", Navigate(Screen3));
+Set(threshold, 5000)</code></pre></div>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>User lookup, colours and threshold as variables in OnStart → named formulas <code>nfMe</code>, <code>nfTheme</code>, <code>nfApprovalThreshold</code> (DRY, faster start).</li>
+    <li><code>ClearCollect</code> of whole Assets and Work Orders tables → silent truncation at the data row limit and slow start. Query Dataverse directly with delegable filters.</li>
+    <li>Sequential independent loads → if any load is genuinely needed, wrap in <code>Concurrent()</code>.</li>
+    <li><code>Navigate</code> in OnStart for a deep link → <code>App.StartScreen</code>.</li>
+    <li>Hard-coded 5000 → environment variable <code>cu_ApprovalThreshold</code>, and the rule belongs on the server.</li>
+    <li>Names (<code>varUser</code>, <code>Assets1</code>, <code>Screen3</code>, <code>Red</code>) → convention: <code>gbl</code>/<code>col</code>/<code>scr</code>/<code>nf</code>.</li>
+  </ol></details>
+</details>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Expect: business rule scope (Entity runs server-side), which form type shows parent data read-only (quick view), when to use a component library vs app-local component, delegation limits (500 default / 2,000 max), <code>Concurrent</code> for parallel loads, <code>IfError</code>/<code>App.OnError</code>, and modern commanding with Power Fx (<code>Self.Selected.Item</code>).</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s11"><span class="num">03.11</span>Self-check</h2>
+<div class="selfcheck">
+<ol>
+  <li><b>Why should <code>cmpHeader</code> raise an <code>OnBack</code> event instead of calling <code>Back()</code> itself?</b>
+    <details class="answer"><summary>Answer</summary>The host decides what "back" means (go back, confirm unsaved changes, navigate home). The component stays reusable and loosely coupled; with Access app scope off it cannot know the host's screens anyway.</details></li>
+  <li><b>What is the difference between a named formula and a global variable set in OnStart?</b>
+    <details class="answer"><summary>Answer</summary>A named formula is declarative: evaluated on first use, recalculated when dependencies change, cannot be overwritten. A variable is imperative: set once (blocking start) and stale until someone sets it again.</details></li>
+  <li><b>A business rule "if Completed and Completed On is empty, show error" is scoped to the Planner form. A flow sets WO Status to Completed. What happens?</b>
+    <details class="answer"><summary>Answer</summary>Nothing blocks it. Form-scoped rules only run on that form. Change the scope to Entity so the server applies the error on every save.</details></li>
+  <li><b>Name three ways to make a slow canvas app start faster.</b>
+    <details class="answer"><summary>Answer</summary>Any three: move OnStart logic to named formulas; use App.StartScreen; avoid ClearCollect of large tables; Concurrent for independent loads; fewer controls on the first screen; compressed/SVG media; avoid cross-screen references.</details></li>
+  <li><b>When would you use a custom page in AWOM Back Office?</b>
+    <details class="answer"><summary>Answer</summary>When a back-office task needs canvas-style UX or connectors that forms cannot provide, e.g. the approval panel combining WO, asset health and the live risk score from the custom connector.</details></li>
+  <li><b>Where do you look first when a published app is slow for one user?</b>
+    <details class="answer"><summary>Answer</summary>Live Monitor on that user's session: network calls, durations, errors and traces show the slow call and its formula.</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Write Power Fx the way you write production code: declarative where possible, defined once, named so a stranger can read it, failing loudly and politely. Then let the server enforce the rules, and let the app make doing the right thing easy.</p>
+</div>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div>
+<p>[Optional: add a real example from your own projects about inheriting an app or form that nobody could maintain, and what naming, components or error handling would have saved.]</p></div>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-03-canvas-components-powerfx.html">Demo D3 · Components, Power Fx &amp; model-driven</a> builds the <i>AWOM UI Kit</i>, wires it into the Field Inspector with App.Formulas and IfError, then adds an Entity-scoped business rule and a Power Fx command to the Back Office. Code: <a href="../code/powerfx/README.md">code/powerfx</a>.</p></div>
+
+<h3>What happens next</h3>
+<p>Let's check in on everyone. Priya's Field Inspector opens quickly, works in the basement and tells her clearly when something fails. Marcus has views built around his day and a form he can read at a glance. Elena has an approval panel. And Dev can hand the apps to the support team without a long walkthrough.</p>
+<p>But look closely at what happens when Marcus clicks <i>Submit for approval</i>. The command only changes <code>cu_status</code> to Submitted. Something on the server has to notice, check the cost against the threshold, ask Elena for a decision and wait for her answer, possibly for days. That is not an app's job. In <a href="04-automate-dataverse-best-practices.html">Module 04 · Power Automate &amp; Dataverse</a>, Dev builds the <i>WO | Approval on Submit</i> flow and its child flows, and I'll show you how to make automation as maintainable as the apps we just built.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

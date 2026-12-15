@@ -1,0 +1,73 @@
+# LEGACY - Power Apps Test Engine test plan for the AWOM Field Inspector canvas app.
+# Microsoft deprecated Test Engine in April 2026 (see "Important changes (deprecations) coming in
+# Power Platform" on Microsoft Learn); its docs and GitHub repo are no longer maintained. New tests
+# should use the Power Platform Playwright samples: see playwright/awom.spec.ts in this folder.
+# This plan is kept for teams that already run Test Engine and for comparison in Module 08.
+# Run (if you still have a Test Engine-capable PAC version):
+#   pac test run --test-plan-file testPlan.fx.yaml --tenant <tenant-id> --environment-id <environment-id>
+# Control names follow the AWOM naming convention (scr/gal/btn/lbl/drp/txt).
+
+testSuite:
+  testSuiteName: AWOM Field Inspector - smoke and R-07 regression
+  testSuiteDescription: Verifies a technician can open an asset, record a failed inspection and raise a work order (R-07).
+  persona: Technician
+  # Logical (schema) name of the canvas app in the solution, e.g. cu_awomfieldinspector_1a2b3. Copy it from
+  # Solutions > ContosoAWOM > Apps > AWOM Field Inspector > ... > Details (Name column).
+  appLogicalName: cu_awomfieldinspector_REPLACE
+
+  onTestCaseStart: |
+    = Navigate(scrHome);
+
+  testCases:
+    - testCaseName: TC01 Home screen loads assets
+      testCaseDescription: The asset gallery shows at least one asset for the signed-in technician's region.
+      testSteps: |
+        = Assert(scrHome.Visible = true, "Home screen should be visible");
+          Assert(CountRows(galAssets.AllItems) > 0, "Technician should see at least one asset in their region");
+
+    - testCaseName: TC02 Search filters the asset gallery
+      testCaseDescription: Typing an asset number filters the gallery to that asset.
+      testSteps: |
+        = SetProperty(txtSearch.Text, "AST-000001");
+          Wait(galAssets, "Visible", true);
+          Assert(CountRows(galAssets.AllItems) = 1, "Search by asset number should return exactly one asset");
+
+    - testCaseName: TC03 Failed inspection raises a work order (R-07)
+      testCaseDescription: Recording a Fail result shows the Raise Work Order button and creates a draft work order.
+      testSteps: |
+        = Select(galAssets, 1, btnInspect);
+          Assert(scrInspection.Visible = true, "Inspection screen should open");
+          SetProperty(drpResult.Selected, {Value: "Fail"});
+          SetProperty(txtReading.Text, "12.5");
+          SetProperty(txtNotes.Text, "Test Engine: bearing noise, seal leaking");
+          Assert(btnRaiseWorkOrder.Visible = true, "Raise WO must be visible when result is Fail");
+          Select(btnSaveInspection);
+          Select(btnRaiseWorkOrder);
+          Assert(scrWorkOrder.Visible = true, "Work order screen should open");
+          SetProperty(txtWoTitle.Text, "Replace pump seal (Test Engine)");
+          Select(btnSubmitWorkOrder);
+          Assert(lblWoStatus.Text = "Submitted", "New work order should be Submitted");
+
+    - testCaseName: TC04 Technician cannot see estimated cost
+      testCaseDescription: Column security (AWOM Cost Visibility) hides cu_estimatedcost from field technicians.
+      testSteps: |
+        = Select(galAssets, 1, btnInspect);
+          Select(btnRaiseWorkOrder);
+          Assert(lblEstimatedCost.Text = "", "Estimated cost must be empty for technicians (column security)");
+
+testSettings:
+  locale: "en-US"
+  recordVideo: true
+  headless: false
+  timeout: 120000
+  browserConfigurations:
+    - browser: Chromium
+
+environmentVariables:
+  users:
+    - personaName: Technician
+      # Name of the OS environment variable that holds the test user's UPN, for example:
+      #   PowerShell: $env:user1Email = "priya@contoso.onmicrosoft.com"
+      # Authentication uses the sign-in method configured for your Test Engine version (for example
+      # a stored browser state); never put passwords in this file or in source control.
+      emailKey: user1Email

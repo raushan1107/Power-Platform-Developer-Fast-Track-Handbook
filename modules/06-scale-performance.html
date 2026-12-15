@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 · Designing for Scale, Performance, and Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 06</div>
+<span class="kicker">Module 06 · Scale, performance and monitoring</span>
+<h1>Designing for Scale, Performance, and Monitoring</h1>
+<p class="lead">Here's something I have learned the hard way, and you probably have too: a solution that works for ten testers on Friday can fall over for three thousand staff on Monday. The good news is that the causes are almost always predictable: non-delegable queries, chatty apps, unbounded loops, ignored limits and nobody watching the telemetry. In this module I'll show you how to design them out up front, and how to see them early when they slip in anyway.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demo: <a href="../demos/demo-09-delegation-limits.html">D9 · Delegation &amp; limits</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+  <span class="pill">Assets: <a href="../code/performance/README.md">code/performance</a></span>
+</div>
+
+<div class="callout imagine"><div class="label">The story so far · Monday, 07:20, go-live week</div>
+<p>It is the first Monday after AWOM goes live across all four regions. Priya is standing next to a pump station in the North region with her phone in one hand and a coffee in the other. She opens <i>AWOM Field Inspector</i>, types the asset number painted on the pump into the search box, and gets nothing. The pump is definitely there. She can see it.</p>
+<p>At the depot, Marcus opens his "overdue work orders" screen and counts exactly 500 rows. Last week in UAT it showed 37, which felt right. This week, 500 feels suspiciously round. Meanwhile Sam is looking at the overnight run of the Maximo reconciliation: it finished three hours late, and run history is full of retried actions with "429 Too Many Requests". Nobody received an error. Nothing is technically "broken". And yet Elena's phone is already ringing.</p>
+<p>This is exactly the kind of problem this module is about. Every one of those symptoms was designed in months earlier, and every one of them could have been designed out. Let me show you how.</p></div>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>Notice what Priya, Marcus and Sam had in common: none of them saw an error. That is the nasty thing about performance on Power Platform. A non-delegable filter returns the "first 500 rows" with no error at all. A flow that blows through its request entitlement slows down rather than failing. A table that grows by two million rows a year quietly fills the tenant's database capacity until nobody can create a new environment. By the time users complain, the design is in production. So I want you to treat scale as a design-time decision, with numbers written into the SDD, and to switch monitoring on from the very first deployment.</p>
+</div>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Explain delegation, predict which Power Fx formulas delegate for Dataverse, SharePoint and SQL Server, and rewrite non-delegable formulas into delegable ones.</li>
+    <li>Design queries that scale in apps, flows and code: column selection, server-side filters, paging, views, FetchXML/OData, bulk operations and elastic tables.</li>
+    <li>Describe the three layers of limits (licence entitlements, service protection, connector throttling), the exact Dataverse service protection limits, and how a client must react to HTTP 429 with <code>Retry-After</code>.</li>
+    <li>Read the Power Platform admin center capacity page, explain database, file and log capacity, and plan retention with bulk delete and long-term data retention.</li>
+    <li>Build a monitoring design: Monitor, Application Insights for canvas apps, Dataverse and flows, plug-in trace log, flow run history, CoE Starter Kit and Azure Monitor.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">06.1</span>Scale is a non-functional requirement, so write it down</h2>
+<p>Let's rewind to before go-live, because that is where this gets fixed. In Module 01 I said that non-functional requirements (NFRs) drive most architecture choices. Scale and performance are the clearest example. If you have ever sat through a Maximo upgrade sizing exercise, you know the drill: row counts, concurrent users, peak windows, retention. Power Platform deserves exactly the same conversation, and it rarely gets it because the first prototype "just works".</p>
+<p>So before Dev designs a single screen, I want the SDD to answer these questions for Contoso AWOM. Marcus and Sam supply most of the numbers; you supply the design consequences:</p>
+
+<div class="table-wrap"><table>
+<tr><th>Question</th><th>Contoso AWOM answer (example)</th><th>Design consequence</th></tr>
+<tr><td>How many rows per table, now and in 5 years?</td><td>~180,000 assets, ~250,000 work orders/year, ~600,000 inspections/year</td><td>Every gallery and flow query must delegate; plan retention for inspections</td></tr>
+<tr><td>Peak concurrent users?</td><td>~900 technicians between 07:00 and 09:00</td><td>App start must be lean; no "load everything in OnStart"</td></tr>
+<tr><td>Peak transaction rate?</td><td>Morning sync of offline inspections; nightly Maximo reconciliation (~40,000 upserts)</td><td>Bulk APIs (<code>UpsertMultiple</code>), service principal with retry, spread load</td></tr>
+<tr><td>Latency target?</td><td>Inspection screen interactive in &lt; 3 s on 4G; WO in Maximo &lt; 15 min</td><td>Column selection, cached reference data, async integration</td></tr>
+<tr><td>Data growth and retention?</td><td>Inspection photos ~400 KB each; keep 7 years for regulation</td><td>File capacity forecast; long-term retention policy for old inspections</td></tr>
+<tr><td>Who runs automations?</td><td>Flows owned by a service principal; integrations via app registration</td><td>Non-licensed user request pool; Power Automate Process licence for heavy flows</td></tr>
+</table></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>Every Power Platform performance problem comes from one of four things: <b>moving too much data</b> to the client, <b>making too many calls</b>, <b>hitting a platform limit</b>, or <b>not seeing it happen</b>. Go back to Monday morning: Priya and Marcus hit the first, Sam hit the second and third, and everybody suffered from the fourth. The rest of this module walks through those four in order: delegation and query design (06.2, 06.3), limits (06.4), capacity (06.5) and monitoring (06.6).</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>If you come from Maximo, think of delegation as the difference between a <code>WHERE</code> clause in the Maximo MBO query and pulling the whole <code>WORKORDER</code> table into a Java list and filtering it in memory. Nobody would ship the second. Power Fx makes the second one very easy to write by accident, and the only warning is a small blue underline.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">06.2</span>Delegation: let the data source do the work</h2>
+<p>Let's start with Priya's empty search box, because it is the most common performance bug I see in canvas apps, and the most invisible. The idea is simple: when you ask for data, who does the filtering, the server or the phone? If the server does it, only the matching rows travel. If the phone does it, the phone first has to download rows, and it will only ever download a limited number of them.</p>
+<p>You have lived this before. Think of a SharePoint list view that hits the 5,000-item threshold, or an Oracle Fusion report that someone "optimised" by exporting everything to Excel and filtering there. Same mistake, different tool. Power Apps simply makes it very easy to make by accident.</p>
+
+<div class="callout definition"><div class="label">Definition</div>
+<p><b>Delegation</b> is when Power Apps translates a Power Fx query (<code>Filter</code>, <code>Sort</code>, <code>LookUp</code>, <code>Search</code> and so on) into the data source's own query language (OData for Dataverse, REST/CAML for SharePoint, T-SQL for SQL Server) and lets the server evaluate it. Only the matching rows come back, page by page. When a formula cannot be translated, it is <b>non-delegable</b>: the app downloads at most the <b>data row limit</b> (default 500, maximum 2,000) rows and evaluates the formula locally on that partial set.</p></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 400" role="img" aria-label="Delegated versus non-delegated query">
+    <defs><marker id="a6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <!-- delegated -->
+    <text x="20" y="28" class="s-teal" font-size="13" font-weight="800">DELEGATED</text>
+    <text x="120" y="28" class="s-ink2" font-size="12.5">Filter('Work Orders', Status = 'Status (Work Orders)'.Submitted)</text>
+    <rect x="20" y="44" width="170" height="120" rx="12" class="s-brand-soft"/>
+    <text x="105" y="74" text-anchor="middle" class="s-brand" font-size="13" font-weight="700">Canvas app</text>
+    <text x="105" y="96" text-anchor="middle" class="s-ink2" font-size="11.5">gallery shows page 1</text>
+    <text x="105" y="114" text-anchor="middle" class="s-ink2" font-size="11.5">scroll → next page</text>
+    <text x="105" y="140" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">correct result</text>
+    <path d="M195 80 L420 80" class="s-teal-st" stroke-width="2.2" marker-end="url(#a6a)"/>
+    <text x="305" y="70" text-anchor="middle" class="s-ink2" font-size="11">OData $filter=cu_status eq 415200001</text>
+    <path d="M420 130 L195 130" class="s-teal-st" stroke-width="2.2" marker-end="url(#a6a)"/>
+    <text x="305" y="150" text-anchor="middle" class="s-ink2" font-size="11">only matching rows, paged (e.g. 100 at a time)</text>
+    <rect x="425" y="44" width="200" height="120" rx="12" class="s-teal-soft"/>
+    <text x="525" y="74" text-anchor="middle" class="s-teal" font-size="13" font-weight="700">Dataverse</text>
+    <text x="525" y="96" text-anchor="middle" class="s-ink2" font-size="11.5">evaluates WHERE on</text>
+    <text x="525" y="114" text-anchor="middle" class="s-ink2" font-size="11.5">all 250,000 rows</text>
+    <text x="525" y="132" text-anchor="middle" class="s-ink2" font-size="11.5">using indexes</text>
+    <rect x="645" y="44" width="155" height="120" rx="12" class="s-soft s-line" stroke-width="1"/>
+    <text x="722" y="76" text-anchor="middle" class="s-ink" font-size="12" font-weight="700">Network</text>
+    <text x="722" y="98" text-anchor="middle" class="s-ink2" font-size="11.5">small payload</text>
+    <text x="722" y="116" text-anchor="middle" class="s-ink2" font-size="11.5">scales to millions</text>
+    <!-- non delegated -->
+    <text x="20" y="214" class="s-red" font-size="13" font-weight="800">NOT DELEGATED</text>
+    <text x="150" y="214" class="s-ink2" font-size="12.5">Filter('Work Orders', Len(Title) &gt; 40)</text>
+    <rect x="20" y="230" width="170" height="150" rx="12" class="s-brand-soft"/>
+    <text x="105" y="258" text-anchor="middle" class="s-brand" font-size="13" font-weight="700">Canvas app</text>
+    <text x="105" y="280" text-anchor="middle" class="s-ink2" font-size="11.5">evaluates Len() locally</text>
+    <text x="105" y="298" text-anchor="middle" class="s-ink2" font-size="11.5">on first 500 rows only</text>
+    <text x="105" y="326" text-anchor="middle" class="s-red" font-size="11.5" font-weight="700">silently incomplete</text>
+    <text x="105" y="344" text-anchor="middle" class="s-red" font-size="11.5" font-weight="700">no runtime error</text>
+    <path d="M195 266 L420 266" class="s-red-st" stroke-width="2.2" marker-end="url(#a6a)"/>
+    <text x="305" y="256" text-anchor="middle" class="s-ink2" font-size="11">"give me the first 500 rows"</text>
+    <path d="M420 320 L195 320" class="s-red-st" stroke-width="2.2" marker-end="url(#a6a)"/>
+    <text x="305" y="340" text-anchor="middle" class="s-ink2" font-size="11">rows 1–500 (data row limit)</text>
+    <rect x="425" y="230" width="200" height="150" rx="12" class="s-teal-soft"/>
+    <text x="525" y="258" text-anchor="middle" class="s-teal" font-size="13" font-weight="700">Dataverse</text>
+    <text x="525" y="280" text-anchor="middle" class="s-ink2" font-size="11.5">returns top 500</text>
+    <text x="525" y="298" text-anchor="middle" class="s-ink2" font-size="11.5">249,500 rows never</text>
+    <text x="525" y="316" text-anchor="middle" class="s-ink2" font-size="11.5">considered</text>
+    <rect x="645" y="230" width="155" height="150" rx="12" class="s-red-soft"/>
+    <text x="722" y="262" text-anchor="middle" class="s-red" font-size="12" font-weight="700">Studio warns</text>
+    <text x="722" y="284" text-anchor="middle" class="s-ink2" font-size="11.5">yellow triangle +</text>
+    <text x="722" y="302" text-anchor="middle" class="s-ink2" font-size="11.5">blue underline,</text>
+    <text x="722" y="320" text-anchor="middle" class="s-ink2" font-size="11.5">at design time only</text>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.1 · Delegated vs non-delegated query.</b> In the delegated case the predicate travels to the server and the app pages through the full result. In the non-delegated case the app asks for the first N rows (the data row limit) and filters those locally. With 250,000 work orders, the user sees "results" drawn from 0.2% of the table, and nothing tells them so at run time.</figcaption>
+</figure>
+
+<h3>The data row limit</h3>
+<p>That number in the definition, the data row limit, is why Marcus saw exactly 500 rows. It is the ceiling on what a non-delegable query can ever see. The setting lives in <span class="ui">Settings</span> → <span class="ui">General</span> → <span class="ui">Data row limit</span> in Power Apps Studio. The default is <b>500</b> and the maximum is <b>2,000</b>. It applies to <em>every</em> non-delegable query and to functions that copy data into the app, such as <code>ClearCollect(col, 'Work Orders')</code>.</p>
+<ul>
+  <li><b>Raising it to 2,000 is not a fix.</b> It moves the cliff from 500 to 2,000 rows and makes the app slower for everyone, because each non-delegable query now downloads up to four times more data.</li>
+  <li><b>Lowering it to 1 or 5 is a test technique.</b> Set it to a small number in a test copy of the app. Any gallery that suddenly shows fewer rows than expected is fed by a non-delegable query. Demo D9 does exactly this.</li>
+  <li>The limit is per query, not per app. A screen with five non-delegable queries can download 5 × 2,000 rows.</li>
+</ul>
+
+<h3>How Studio tells you</h3>
+<p>The platform does warn you. It just whispers. When a formula is not delegable, Power Apps Studio shows a <b>yellow warning triangle</b> on the control, a <b>blue wavy underline</b> under the non-delegable part of the formula, and a <b>Delegation warning</b> entry in the <span class="ui">App checker</span> (stethoscope icon) under <i>Performance</i>/<i>Formulas</i>. The text reads roughly: <i>"Delegation warning. The highlighted part of this formula might not work correctly on large data sets."</i></p>
+<div class="callout trap"><div class="label">Common trap</div>
+<p>A pattern I see again and again: teams treat delegation warnings like compiler warnings and ship anyway, because "the test data only has 80 rows and it works". It always works with small data. That is precisely how AWOM passed UAT. Add a rule to your definition of done: <b>zero delegation warnings on any data source that can exceed the data row limit</b>, checked by App checker and by the solution checker in your pipeline (Module 07).</p></div>
+
+<h3>What delegates, per data source</h3>
+<p>Here is the part that catches people who move between data sources. Delegation support is defined <b>per connector</b>, so the same formula can be perfectly fine on Dataverse and silently broken on SharePoint. Dataverse has the richest support, SQL Server is close behind, SharePoint is narrower and Excel is not delegable at all. The table summarises the commonly used operations at the time of writing. The authoritative, per-connector lists are on Learn under "Understand delegation in a canvas app" and each connector's delegation page; they change, so check before you rely on an edge case.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Operation in a predicate or query</th><th>Dataverse</th><th>SharePoint list</th><th>SQL Server table</th></tr>
+<tr><td><code>Filter</code>, <code>LookUp</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>Sort</code>, <code>SortByColumns</code> on a column</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>=</code>, <code>&lt;&gt;</code> on text, number, choice</td><td>Yes</td><td>Yes (choice/lookup: compare <code>.Value</code> / <code>.Id</code>)</td><td>Yes</td></tr>
+<tr><td><code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code> on numbers and dates</td><td>Yes</td><td>Yes for numbers and dates (watch time zones); <b>ID</b> column supports <code>=</code> only</td><td>Yes</td></tr>
+<tr><td><code>And</code> / <code>&amp;&amp;</code>, <code>Or</code> / <code>||</code>, <code>Not</code></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><code>StartsWith(column, text)</code></td><td>Yes</td><td>Yes (text columns)</td><td>Yes</td></tr>
+<tr><td><code>Search(table, text, columns…)</code></td><td>Yes</td><td><b>No</b></td><td>Yes</td></tr>
+<tr><td><code>"text" in column</code> (substring)</td><td>Yes</td><td><b>No</b></td><td>Yes</td></tr>
+<tr><td><code>column in colLocal</code> (membership in a local collection)</td><td>Limited; check the warning</td><td><b>No</b></td><td><b>No</b></td></tr>
+<tr><td>Functions applied to a column: <code>Len</code>, <code>Left</code>, <code>Mid</code>, <code>Lower</code>, <code>Trim</code>, <code>Text</code>, <code>Year</code>…</td><td><b>No</b></td><td><b>No</b></td><td><b>No</b></td></tr>
+<tr><td><code>Sum</code>, <code>Average</code>, <code>Min</code>, <code>Max</code></td><td>Yes (numeric columns; aggregate limits apply)</td><td><b>No</b></td><td>Yes</td></tr>
+<tr><td><code>CountRows</code>, <code>CountIf</code></td><td>Yes (very large tables may return a cached count)</td><td><b>No</b></td><td>Check your connector version</td></tr>
+<tr><td><code>FirstN</code>, <code>Last</code>, <code>LastN</code>, <code>GroupBy</code>, <code>Ungroup</code></td><td><b>No</b></td><td><b>No</b></td><td><b>No</b></td></tr>
+<tr><td><code>AddColumns</code>, <code>ShowColumns</code>, <code>DropColumns</code>, <code>RenameColumns</code></td><td colspan="3">Partial everywhere: the inner query can delegate, but the <em>output</em> is limited to the data row limit</td></tr>
+</table></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Expect a scenario where a canvas app "only shows some records" or "search does not find a record that exists". The answer is almost always delegation: a non-delegable function (<code>Search</code> on SharePoint, <code>Len</code>, <code>in</code> on SharePoint) or a source that does not delegate at all (Excel). The best fix is a delegable formula or a better data source (Dataverse), not raising the data row limit.</p></div>
+
+<h3>Delegation patterns that work</h3>
+<p>So how does Dev fix Priya's search and Marcus's list? The rules are simple once you see them. Everything that depends on the <b>row</b> must be expressible in the server's query language. Everything that does <b>not</b> depend on the row is evaluated once, locally, and sent to the server as a constant. That second rule is your main tool. Let me walk you through the six patterns I reach for most often, all from the AWOM apps.</p>
+
+<h4>Pattern 1 · Filter server-side, never in a collection</h4>
+<div class="code" data-title="Power Fx · gallery Items (galMyWorkOrders)"><pre><code>// BAD: copies at most 2,000 rows, then filters locally
+ClearCollect(colWO, 'Work Orders');
+Filter(colWO, Owner.'Primary Email' = User().Email)
+
+// GOOD: delegable predicate; app pages through every match
+Filter(
+    'Work Orders',
+    Owner.'Primary Email' = User().Email,          // lookup traversal: delegable on Dataverse
+    Status &lt;&gt; 'Status (Work Orders)'.Completed,
+    Status &lt;&gt; 'Status (Work Orders)'.Cancelled
+)</code></pre></div>
+
+<h4>Pattern 2 · Pre-compute row-independent values (and use <code>With</code> for readability)</h4>
+<div class="code" data-title="Power Fx · delegable date window"><pre><code>// DateAdd(Today(), -30) does not depend on the row, so it is computed once
+// locally and sent as a literal. The comparison on the column is delegable.
+With(
+    { windowStart: DateAdd(Today(), -30, TimeUnit.Days) },
+    Filter(
+        Inspections,
+        'Inspection Date' &gt;= windowStart,
+        Result = 'Result (Inspections)'.Fail || Result = 'Result (Inspections)'.'Major Issue'
+    )
+)</code></pre></div>
+<dl class="read-like">
+  <dt>With({ windowStart: … }, …)</dt><dd><code>With</code> does not make anything delegable. It names a value once so the formula is easier to read and the value is computed once. The key point is that <code>windowStart</code> is a constant from the server's point of view.</dd>
+  <dt>'Inspection Date' &gt;= windowStart</dt><dd>Column on the left, constant on the right: this becomes <code>$filter=cu_inspectiondate ge 2026-11-14</code>.</dd>
+  <dt>Result = … || Result = …</dt><dd>Choice comparisons combined with <code>Or</code> are delegable to Dataverse.</dd>
+</dl>
+
+<h4>Pattern 3 · Search vs StartsWith vs Filter</h4>
+<div class="tabs">
+<div class="tab-panel" data-tab="Dataverse">
+<div class="code" data-title="Power Fx · Dataverse search box"><pre><code>// Search is delegable to Dataverse (contains-style match on the listed columns)
+Search(Assets, txtSearch.Text, Name, 'Asset Number')
+
+// StartsWith uses the index better on large tables; prefer it for "type-ahead"
+Filter(Assets, StartsWith('Asset Number', txtSearch.Text) || StartsWith(Name, txtSearch.Text))</code></pre></div>
+</div>
+<div class="tab-panel" data-tab="SharePoint">
+<div class="code" data-title="Power Fx · SharePoint search box"><pre><code>// NOT delegable on SharePoint: only the first 500 (or 2,000) items are searched
+Search(AssetsList, txtSearch.Text, Title, AssetNumber)
+
+// Delegable on SharePoint: StartsWith on a text column (index the column in the list!)
+Filter(AssetsList, StartsWith(Title, txtSearch.Text))</code></pre></div>
+<p>For SharePoint lists over 5,000 items, also add a <b>column index</b> in list settings on every column you filter or sort on. Otherwise SharePoint's own list view threshold can block the query even though Power Apps delegated it.</p>
+</div>
+<div class="tab-panel" data-tab="SQL Server">
+<div class="code" data-title="Power Fx · SQL Server search box"><pre><code>// Delegable to SQL Server: translated to LIKE predicates
+Search('[dbo].[MaximoAssets]', txtSearch.Text, assetnum, description)
+// Prefer a view with the joins already done: Power Apps cannot delegate joins
+Filter('[dbo].[vwOpenWorkOrders]', siteid = drpSite.Selected.Value)</code></pre></div>
+</div>
+</div>
+
+<h4>Pattern 4 · Avoid <code>in</code> against a local collection</h4>
+<div class="code" data-title="Power Fx · replace membership test with a relationship"><pre><code>// RISKY: membership against a local collection does not delegate on most sources
+Filter('Work Orders', Asset.'Asset Number' in colMyAssets.'Asset Number')
+
+// BETTER: navigate the one-to-many relationship from the parent record
+galAssets.Selected.'Work Orders'        // Asset (1) → Work Orders (N), server-side
+
+// BETTER for "assets at my location": filter on the lookup, not on a list of IDs
+Filter('Work Orders', Asset.Location.Location = drpLocation.Selected.Location)</code></pre></div>
+
+<h4>Pattern 5 · Let Dataverse do the heavy lifting with views and server-side columns</h4>
+<ul>
+  <li><b>Views as filters:</b> in Dataverse, <code>Filter('Work Orders', 'Work Orders (Views)'.'Active Work Orders')</code> delegates the whole view definition (including complex conditions you cannot express delegably in Power Fx).</li>
+  <li><b>Formula and calculated columns:</b> if you need <code>Len(Title) &gt; 40</code> or "days overdue", define a Dataverse formula column (Power Fx) or calculated column and filter on that column. The calculation moves to the server and the comparison delegates.</li>
+  <li><b>Rollup columns</b> for counts and sums you would otherwise compute with <code>CountRows(Filter(…))</code> per gallery row.</li>
+</ul>
+
+<h4>Pattern 6 · Collections are for small, stable data and offline</h4>
+<p>Collections are useful for reference data (regions, asset types) and for offline profiles. They are dangerous as a cache of transactional tables:</p>
+<ul>
+  <li><code>ClearCollect(col, Table)</code> silently stops at the data row limit. There is no warning on that line in many cases.</li>
+  <li>Large collections cost memory on low-end phones and slow down every screen that references them.</li>
+  <li>A collection is stale the moment another user changes the data. Galleries bound directly to Dataverse refresh with <code>Refresh()</code> and paging.</li>
+  <li>If you truly need more than 2,000 rows locally (rare), redesign: use the Dataverse <b>offline profile</b> for mobile, or page by a delegable key range. Do not loop with <code>ForAll</code> over IDs.</li>
+</ul>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Delegation decision flow">
+    <defs><marker id="a6b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="20" y="20" width="230" height="60" rx="10" class="s-brand-soft"/>
+      <text x="135" y="46" text-anchor="middle" class="s-brand" font-weight="700">Can the table exceed</text>
+      <text x="135" y="64" text-anchor="middle" class="s-brand" font-weight="700">the data row limit?</text>
+      <path d="M250 50 L310 50" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="280" y="42" text-anchor="middle" class="s-ink3" font-size="11">no</text>
+      <rect x="312" y="26" width="200" height="48" rx="10" class="s-sunk"/>
+      <text x="412" y="55" text-anchor="middle" class="s-ink">Fine. Cache in a collection</text>
+      <path d="M135 80 L135 112" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="150" y="100" class="s-ink3" font-size="11">yes</text>
+
+      <rect x="20" y="114" width="230" height="60" rx="10" class="s-brand-soft"/>
+      <text x="135" y="140" text-anchor="middle" class="s-brand" font-weight="700">Delegation warning</text>
+      <text x="135" y="158" text-anchor="middle" class="s-brand" font-weight="700">in Studio?</text>
+      <path d="M250 144 L310 144" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="280" y="136" text-anchor="middle" class="s-ink3" font-size="11">no</text>
+      <rect x="312" y="120" width="200" height="48" rx="10" class="s-teal-soft"/>
+      <text x="412" y="149" text-anchor="middle" class="s-teal" font-weight="700">Ship it (and test at limit 5)</text>
+      <path d="M135 174 L135 206" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="150" y="194" class="s-ink3" font-size="11">yes</text>
+
+      <rect x="20" y="208" width="230" height="60" rx="10" class="s-brand-soft"/>
+      <text x="135" y="234" text-anchor="middle" class="s-brand" font-weight="700">Is the non-delegable part</text>
+      <text x="135" y="252" text-anchor="middle" class="s-brand" font-weight="700">row-independent?</text>
+      <path d="M250 238 L310 238" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="280" y="230" text-anchor="middle" class="s-ink3" font-size="11">yes</text>
+      <rect x="312" y="214" width="200" height="48" rx="10" class="s-teal-soft"/>
+      <text x="412" y="236" text-anchor="middle" class="s-teal" font-weight="700">Hoist it into With()</text>
+      <text x="412" y="252" text-anchor="middle" class="s-ink2" font-size="11">or a variable / named formula</text>
+      <path d="M135 268 L135 296" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <text x="150" y="286" class="s-ink3" font-size="11">no</text>
+
+      <rect x="20" y="298" width="230" height="52" rx="10" class="s-amber-soft"/>
+      <text x="135" y="321" text-anchor="middle" class="s-amber" font-weight="700">Move the logic to the server</text>
+      <text x="135" y="338" text-anchor="middle" class="s-ink2" font-size="11">or change the source</text>
+
+      <path d="M250 324 L560 324" class="s-ink-st" stroke-width="2" marker-end="url(#a6b)"/>
+      <rect x="562" y="20" width="238" height="330" rx="12" class="s-soft s-line" stroke-width="1"/>
+      <text x="580" y="48" class="s-ink" font-weight="800">Server-side options</text>
+      <text x="580" y="78" class="s-ink2">• Dataverse formula column</text>
+      <text x="580" y="100" class="s-ink2">   (e.g. title length, days overdue)</text>
+      <text x="580" y="128" class="s-ink2">• Dataverse view used in Filter()</text>
+      <text x="580" y="156" class="s-ink2">• Rollup column for counts/sums</text>
+      <text x="580" y="184" class="s-ink2">• Relationship navigation</text>
+      <text x="580" y="206" class="s-ink2">   (Parent.'Children')</text>
+      <text x="580" y="234" class="s-ink2">• SQL view / stored procedure</text>
+      <text x="580" y="262" class="s-ink2">• Custom API / Function returning</text>
+      <text x="580" y="284" class="s-ink2">   a pre-filtered page</text>
+      <text x="580" y="312" class="s-ink2">• Move SharePoint list to Dataverse</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.2 · Delegation decision flow.</b> This is the flow I walk through in my head every time I see a blue underline. The fix is almost never "raise the data row limit". It is either to hoist row-independent work out of the predicate or to give the server a column or view it can filter on directly.</figcaption>
+</figure>
+
+<details class="tryit">
+  <summary>Try it now · delegable or not?</summary>
+  <div class="q">Put yourself in Dev's seat during code review. Contoso's data source is in brackets. Which formulas delegate, and how would you fix the ones that do not?</div>
+  <ol>
+    <li><code>Filter(Assets, 'Health Score' &lt; 40 &amp;&amp; Criticality = 'Criticality (Assets)'.'5 Critical')</code> [Dataverse]</li>
+    <li><code>Search(SiteContactsList, txtFind.Text, Title)</code> [SharePoint, 12,000 items]</li>
+    <li><code>Filter('Work Orders', Year('Due Date') = 2026)</code> [Dataverse]</li>
+    <li><code>Filter(Inspections, 'Inspection Date' &gt;= DateAdd(Today(), -7))</code> [Dataverse]</li>
+    <li><code>CountRows(Filter(MaintenanceLog, Status = "Open"))</code> [SharePoint]</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>Delegable. Numeric comparison and choice equality, combined with And.</li>
+    <li>Not delegable on SharePoint. Use <code>Filter(SiteContactsList, StartsWith(Title, txtFind.Text))</code> and index the Title column, or move the list to Dataverse.</li>
+    <li>Not delegable: <code>Year()</code> is applied to the column. Rewrite as a range: <code>'Due Date' &gt;= Date(2026,1,1) &amp;&amp; 'Due Date' &lt; Date(2027,1,1)</code>.</li>
+    <li>Delegable. <code>DateAdd(Today(), -7)</code> is row-independent.</li>
+    <li>Not delegable on SharePoint: <code>CountRows</code> counts only the downloaded rows. Keep a count in a summary list maintained by a flow, or move to Dataverse where <code>CountRows</code> delegates.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">06.3</span>Designing queries that scale</h2>
+<p>So Priya can find her pump again. But Monday showed us a second kind of problem: even when the server does the filtering, the app can still ask for far too much, too often. Delegation decides <em>where</em> filtering happens. Query design decides <em>how much</em> work the server does and <em>how much data</em> crosses the wire.</p>
+<p>If you have tuned SQL behind a .NET Core Web API, none of this will surprise you. The good news is that the same four rules apply everywhere in AWOM: canvas apps, flows, plug-ins and the Maximo integration code.</p>
+<ol>
+  <li><b>Select only the columns you need.</b> Wide rows cost bandwidth, memory and server time (especially lookups and formatted values).</li>
+  <li><b>Filter on the server</b> with indexed, sargable conditions (column compared to a constant).</li>
+  <li><b>Bound the result</b> with a page size or <code>$top</code>, and page explicitly when you truly need everything.</li>
+  <li><b>Batch writes</b> instead of row-by-row calls.</li>
+</ol>
+
+<h3>Dataverse indexing: what you control and what you do not</h3>
+<p>This one surprises DBAs. Dataverse runs on Azure SQL with automatic index management, and you cannot create indexes directly. Microsoft tunes them based on the workload, and some indexes are created by design: primary keys, lookups (foreign keys), <b>alternate keys</b> (which are unique indexes, like <code>cu_maximoassetid</code>) and the <b>Find columns of the Quick Find view</b>. What you <em>can</em> control:</p>
+<ul>
+  <li><b>Alternate keys</b> on columns you look up by external ID. They make <code>Upsert</code> fast and safe for the Maximo sync.</li>
+  <li><b>Quick Find view find columns</b>: keep the list short and meaningful (asset number, name). Every find column adds cost to every quick-find search.</li>
+  <li><b>Sargable filters:</b> <code>begins-with</code> can use an index; <code>contains</code> / leading wildcards (<code>like '%pump%'</code>) cannot. For true full-text search across tables, use <b>Dataverse search</b> (relevance search), which has its own index.</li>
+  <li><b>Avoid filters on unindexed computed values</b> in high-volume queries. Calculated columns are computed at read time; formula columns too. Filter on a stored column where you can.</li>
+</ul>
+
+<h3>Canvas apps: Explicit column selection and ShowColumns</h3>
+<p>Now back to Priya's phone on a 4G connection in a pump station. Every column you fetch costs her battery and patience. The platform helps you here: canvas apps have <b>Explicit column selection</b> (ECS) on by default for Dataverse. The app analyses your formulas and requests only the columns it sees referenced (<code>$select</code>). That is a large win, with one classic pitfall.</p>
+<div class="callout trap"><div class="label">Common trap · ECS and records passed between screens</div>
+<p>You <code>Set(gblSelectedWO, galWO.Selected)</code> on screen 1 and show <code>gblSelectedWO.'Estimated Cost'</code> on screen 2. If the gallery query never referenced <code>'Estimated Cost'</code>, the column was never retrieved and the label is blank. Fix: re-read the record on the detail screen with <code>LookUp('Work Orders', 'Work Order' = gblSelectedWO.'Work Order')</code>, or bind the form to the gallery selection directly. Do not turn off ECS.</p></div>
+<p>When you <em>do</em> pull rows into a collection (reference data, offline), shape them first so you do not cache every column:</p>
+<div class="code" data-title="Power Fx · App.Formulas / OnStart"><pre><code>// Named formula: evaluated lazily, small, shaped (only what the dropdown needs)
+nfLocations = ShowColumns(
+    Filter(Locations, Region = gblMyRegion),     // gblMyRegion: a choice value set once from the user's team
+    Location, Name, Region
+);
+
+// Load independent reference data in parallel at app start
+Concurrent(
+    ClearCollect(colAssetTypes, Choices('Asset Type (Assets)')),
+    Set(gblThreshold, Value(LookUp('Environment Variable Values',
+        'Environment Variable Definition'.'Schema Name' = "cu_ApprovalThreshold").Value))
+)</code></pre></div>
+<dl class="read-like">
+  <dt>ShowColumns(Filter(…), …)</dt><dd>The <code>Filter</code> delegates; <code>ShowColumns</code> keeps the result narrow. The output is still capped by the data row limit, which is fine for a location list.</dd>
+  <dt>Concurrent(…)</dt><dd>Runs independent loads in parallel. App start becomes as slow as the slowest call, not the sum of all calls.</dd>
+  <dt>Environment Variable Values</dt><dd>Reading an env var from a canvas app this way works, but for most apps a named formula that reads it once (or a Dataverse formula column) keeps it DRY. Module 07 covers env vars in depth.</dd>
+</dl>
+
+<h4>Other canvas app habits that scale</h4>
+<ul>
+  <li><b>No per-row lookups in gallery templates.</b> <code>LookUp(Assets, Asset = ThisItem.Asset.Asset).Name</code> inside a template fires one request per visible row (the "N+1" problem). Use relationship navigation, <code>ThisItem.Asset.Name</code>, which Dataverse expands in the same query.</li>
+  <li><b>Lean <code>App.OnStart</code>.</b> Prefer <b>named formulas</b> (lazy) and <code>App.StartScreen</code>, and keep the "Delayed load" and "Explicit column selection" settings on. <a href="03-power-apps-best-practices.html">Module 03</a> covers app start in detail.</li>
+  <li><b>Search boxes:</b> set <code>DelayOutput = true</code> on the text input so you query once the user pauses, not on every keystroke.</li>
+  <li><b>Images:</b> bind <code>cu_photo</code> thumbnails in galleries, full images only on the detail screen.</li>
+  <li><b>Fewer controls per screen</b> and containers instead of hundreds of absolutely positioned controls.</li>
+</ul>
+
+<h3>Web API, FetchXML and the SDK</h3>
+<p>Now Dev's world. Pro-code callers (Azure Functions, plug-ins, custom connectors, the Maximo sync from Module 05) follow exactly the same rules, but nothing does it for you: you control every parameter explicitly. If you have written an Oracle Fusion REST integration that pulled every field because nobody set <code>fields=</code>, you already know why the first line below matters.</p>
+<div class="tabs">
+<div class="tab-panel" data-tab="Web API (OData)">
+<div class="code" data-title="HTTP · open submitted high-cost work orders"><pre><code>GET {{org}}/api/data/v9.2/cu_workorders?$select=cu_wonumber,cu_title,cu_priority,cu_estimatedcost,cu_duedate&amp;$filter=cu_status eq 415200001 and cu_estimatedcost gt 5000&amp;$orderby=cu_duedate asc&amp;$expand=cu_assetid($select=cu_assetnumber,cu_name)
+Accept: application/json
+OData-MaxVersion: 4.0
+OData-Version: 4.0
+Prefer: odata.maxpagesize=500, odata.include-annotations="OData.Community.Display.V1.FormattedValue"</code></pre></div>
+<dl class="read-like">
+  <dt>$select</dt><dd>Never omit it. Without <code>$select</code> you get every column, including all lookups and system columns.</dd>
+  <dt>cu_status eq 415200001</dt><dd>Choice columns are filtered by integer value. With the <code>cu</code> publisher's choice prefix 41,520, values start at 415,200,000 (here Draft = 415200000, Submitted = 415200001).</dd>
+  <dt>$expand=cu_assetid($select=…)</dt><dd>Gets the parent asset in the same round-trip, narrowed to two columns.</dd>
+  <dt>Prefer: odata.maxpagesize=500</dt><dd>Page size (max 5,000). Follow <code>@odata.nextLink</code> for further pages; do not use <code>$skip</code> (not supported for paging in Dataverse).</dd>
+</dl>
+</div>
+<div class="tab-panel" data-tab="FetchXML">
+<div class="code" data-title="FetchXML · same query with paging"><pre><code>&lt;fetch version="1.0" count="500" page="1" no-lock="false"&gt;
+  &lt;entity name="cu_workorder"&gt;
+    &lt;attribute name="cu_wonumber" /&gt;
+    &lt;attribute name="cu_title" /&gt;
+    &lt;attribute name="cu_priority" /&gt;
+    &lt;attribute name="cu_estimatedcost" /&gt;
+    &lt;attribute name="cu_duedate" /&gt;
+    &lt;order attribute="cu_duedate" /&gt;
+    &lt;filter type="and"&gt;
+      &lt;condition attribute="cu_status" operator="eq" value="415200001" /&gt;
+      &lt;condition attribute="cu_estimatedcost" operator="gt" value="5000" /&gt;
+    &lt;/filter&gt;
+    &lt;link-entity name="cu_asset" from="cu_assetid" to="cu_assetid" alias="a" link-type="inner"&gt;
+      &lt;attribute name="cu_assetnumber" /&gt;
+      &lt;filter&gt;&lt;condition attribute="cu_healthscore" operator="lt" value="40" /&gt;&lt;/filter&gt;
+    &lt;/link-entity&gt;
+  &lt;/entity&gt;
+&lt;/fetch&gt;</code></pre></div>
+<p>FetchXML is the better choice when you need joins with filters on the related table, aggregates (<code>aggregate="true"</code>) or the same query in a flow's <i>Fetch Xml Query</i> parameter. Page with <code>page</code> plus the <code>paging-cookie</code> returned by the previous page. Aggregate queries are capped (50,000 rows considered by default), so for large counts consider rollup columns or Synapse/Fabric Link.</p>
+</div>
+<div class="tab-panel" data-tab="SDK (C#) bulk">
+<div class="code" data-title="C# · UpsertMultiple for the nightly Maximo sync"><pre><code>using Microsoft.PowerPlatform.Dataverse.Client;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
+
+var targets = new EntityCollection { EntityName = "cu_asset" };
+foreach (var m in maximoAssets)                       // batch of e.g. 500 rows
+{
+    var e = new Entity("cu_asset", "cu_maximoassetid", m.AssetNum);   // alternate key
+    e["cu_name"] = m.Description;
+    e["cu_healthscore"] = m.HealthScore;
+    targets.Entities.Add(e);
+}
+var response = (UpsertMultipleResponse)serviceClient.Execute(
+    new UpsertMultipleRequest { Targets = targets });</code></pre></div>
+<p><code>CreateMultiple</code>, <code>UpdateMultiple</code> and <code>UpsertMultiple</code> send one request for many rows and run plug-ins once per batch when the plug-in is registered on the <i>Multiple</i> message. They give far higher throughput than <code>ExecuteMultiple</code> and use far fewer requests against the service protection limits. <code>ServiceClient</code> also retries 429 responses for you (see 06.4).</p>
+</div>
+</div>
+
+<h3>Cloud flows: List rows done right</h3>
+<p>Flows are where Sam's Monday problem began. In my experience the Dataverse <b>List rows</b> action is where most flow performance problems start, because the defaults are generous and the maker never opens "Show all". Think of it as the flow equivalent of a Nintex "Query list" action with no CAML filter. Every parameter matters:</p>
+<div class="table-wrap"><table>
+<tr><th>Parameter</th><th>What to set</th><th>Why</th></tr>
+<tr><td><b>Select columns</b></td><td><code>cu_wonumber,cu_title,cu_duedate</code></td><td>Same as <code>$select</code>. Without it, every column comes back and the action output (and run history) balloons.</td></tr>
+<tr><td><b>Filter rows</b></td><td><code>cu_status eq 415200004 and cu_duedate lt @{utcNow()}</code></td><td>Server-side filter. Never List all rows and then use a Condition inside Apply to each.</td></tr>
+<tr><td><b>Sort By</b></td><td><code>cu_duedate asc</code></td><td>Deterministic order for processing and paging.</td></tr>
+<tr><td><b>Expand Query</b></td><td><code>cu_assetid($select=cu_assetnumber)</code></td><td>Parent data in the same call, instead of a Get row by ID per item.</td></tr>
+<tr><td><b>Row count</b></td><td><code>1</code> when checking existence; small numbers for "top N"</td><td>Equivalent of <code>$top</code>.</td></tr>
+<tr><td><b>Fetch Xml Query</b></td><td>When you need joins, aggregates or a saved view's logic</td><td>Overrides the OData parameters.</td></tr>
+<tr><td><b>Settings → Pagination</b></td><td>On, with a threshold that matches the expected maximum</td><td>Default page is 5,000 rows. Pagination fetches more pages up to your threshold (the maximum threshold depends on the licence's performance profile).</td></tr>
+</table></div>
+<ul>
+  <li><b>Trigger filtering:</b> on <i>When a row is added, modified or deleted</i>, set <b>Select columns</b> (<code>cu_status</code>) and <b>Filter rows</b> (<code>cu_status eq 415200001</code>) so the flow does not even start for irrelevant updates. This is how <i>WO | Approval on Submit</i> avoids running on every edit. Trigger conditions are a second guard.</li>
+  <li><b>Avoid Apply to each for set-based work.</b> Use <i>Select</i>, <i>Filter array</i> and <i>Join</i> data operations (zero connector calls), or push the set operation into a Dataverse bulk API or custom API.</li>
+  <li><b>Concurrency:</b> Apply to each runs sequentially by default (concurrency 1). Raise it (up to 50) only when the iterations are independent and the target system can take it; otherwise you will meet connector throttling or service protection limits faster.</li>
+  <li><b>Batch Dataverse writes</b> with the <i>Perform a changeset request</i> action (transactional) or by calling an unbound custom action that uses <code>UpdateMultiple</code>.</li>
+</ul>
+
+<h3>Elastic tables for high-volume, simple data</h3>
+<p>One last tool before we leave query design. Sometimes the problem is not the query but the shape of the data itself: millions of small, simple rows arriving all the time. For that, Dataverse <b>elastic tables</b> are backed by Azure Cosmos DB instead of Azure SQL. They scale horizontally for very high write volumes and support time-to-live (TTL) for automatic expiry. Use them for append-heavy data with simple access patterns: IoT readings, telemetry, event logs, high-volume integration staging.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Standard table</th><th>Elastic table</th></tr>
+<tr><td>Storage engine</td><td>Azure SQL (relational)</td><td>Azure Cosmos DB (partitioned)</td></tr>
+<tr><td>Sweet spot</td><td>Business records with relationships, rich security, business logic</td><td>Tens of millions of rows, bursts of writes, simple key-based reads</td></tr>
+<tr><td>Transactions across tables</td><td>Yes</td><td>No multi-table transactions; row-level operations</td></tr>
+<tr><td>Relationships / features</td><td>Full (N:N, cascades, business rules, BPFs, charts, rollups)</td><td>Limited (many-to-many, business rules, BPFs and several other features are not supported; check the current list)</td></tr>
+<tr><td>Expiry</td><td>Bulk delete jobs, retention policies</td><td><b>Time to live</b> per row (<code>ttlinseconds</code>)</td></tr>
+<tr><td>Partitioning</td><td>n/a</td><td><code>partitionid</code>: choose a key that spreads load and matches your reads</td></tr>
+</table></div>
+<div class="callout imagine"><div class="label">Imagine this</div>
+<p>Contoso decides to ingest smart-meter readings every 15 minutes for 40,000 meters: about 3.8 million rows a day. A standard table would burn database capacity and contend with the work-order workload. An elastic table with <code>partitionid</code> = meter and a 90-day TTL keeps the hot data cheap to write, while a daily aggregate per asset lands in <code>cu_asset.cu_healthscore</code>. The integration log (<code>cu_integrationlog</code>) stays a standard table in AWOM because it is modest in volume and is joined to work orders in support views; record that trade-off in an ADR.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">06.4</span>Limits: entitlements, service protection and throttling</h2>
+<p>Now let's go back to Sam's overnight sync and all those 429s. Picture a support ticket at 2 a.m.: "integration slow, some records missing". If you have run an Oracle Fusion or Maximo integration in production, you have probably met throttling before, usually without anyone telling you the rules. Power Platform does publish its rules, which is a gift. The catch is that there are three separate layers of limits, they are often confused, and they behave differently when you hit them.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 330" role="img" aria-label="Three layers of limits">
+    <g font-size="12.5">
+      <rect x="20" y="20" width="780" height="90" rx="12" class="s-brand-soft"/>
+      <text x="40" y="48" class="s-brand" font-weight="800" font-size="14">1 · Licence entitlement: Power Platform requests per 24 hours</text>
+      <text x="40" y="72" class="s-ink2">Per user (or per flow / per non-licensed pool). Counts every API call an app, flow or user makes.</text>
+      <text x="40" y="92" class="s-ink2">Effect when exceeded: reported in admin center; possible throttling/slow-down and purchase of add-ons or pay-as-you-go.</text>
+
+      <rect x="20" y="122" width="780" height="90" rx="12" class="s-amber-soft"/>
+      <text x="40" y="150" class="s-amber" font-weight="800" font-size="14">2 · Dataverse service protection limits (per user, per web server, 5-min sliding window)</text>
+      <text x="40" y="174" class="s-ink2">6,000 requests · 20 minutes (1,200 s) combined execution time · 52 concurrent requests.</text>
+      <text x="40" y="194" class="s-ink2">Effect when exceeded: immediate HTTP 429 (Web API) / fault (SDK) with Retry-After. Client must back off.</text>
+
+      <rect x="20" y="224" width="780" height="90" rx="12" class="s-blue-soft"/>
+      <text x="40" y="252" class="s-blue" font-weight="800" font-size="14">3 · Connector throttling limits (per connection, per connector)</text>
+      <text x="40" y="276" class="s-ink2">Defined on each connector's reference page, e.g. calls per connection per 60 s. Plus flow engine limits.</text>
+      <text x="40" y="296" class="s-ink2">Effect when exceeded: 429 from the connector; flow's retry policy backs off; app call fails.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.3 · Three layers of limits.</b> Entitlements are a commercial fair-use allocation measured over a day. Service protection is a technical safety valve measured over five minutes. Connector throttling is set by each connector (Microsoft or third-party) per connection.</figcaption>
+</figure>
+
+<h3>Layer 1 · Power Platform request limits (entitlements)</h3>
+<p>Think of this layer as a daily mobile data plan: you can use it however you like, but it is a commercial allowance, and heavy users get noticed. Every licence comes with an allocation of <b>Power Platform requests</b> per 24 hours. A "request" is essentially any API call: a Dataverse CRUD operation from an app, a connector call, and, for Power Automate, <b>every action in a flow run</b>, including built-in ones like <i>Compose</i>, <i>Condition</i> and variable actions. The allocation depends on the licence:</p>
+<div class="table-wrap"><table>
+<tr><th>Licence type</th><th>Requests per 24 h (at time of writing; verify on Learn)</th></tr>
+<tr><td>Power Apps Premium (per user), Power Automate Premium (per user), Dynamics 365 Enterprise apps</td><td>Large allocation (40,000 at time of writing)</td></tr>
+<tr><td>Power Apps per app, Microsoft 365 / Office 365 seeded use, Dynamics 365 Team Members</td><td>Smaller allocation (6,000 at time of writing)</td></tr>
+<tr><td>Power Automate Process (per flow / per bot)</td><td>Highest per-flow allocation (250,000 at time of writing), assigned to the flow, not the user</td></tr>
+<tr><td><b>Non-licensed users</b>: application users (service principals), system/integration users, anonymous Power Pages users</td><td>Tenant-level pool that grows with the number of licences in the tenant; consumption reported per environment</td></tr>
+</table></div>
+<ul>
+  <li><b>Flows count against the flow owner</b> (or the Process licence of the flow). A flow owned by Priya consumes Priya's allocation. This is one reason Contoso's production flows are owned by a service principal and heavy flows get a Process licence.</li>
+  <li><b>Add-on capacity:</b> the Power Platform requests add-on raises the allocation for users or flows.</li>
+  <li><b>Pay-as-you-go:</b> an environment linked to an Azure subscription through a <b>billing policy</b> can be billed per use (per app/per user, per flow run, and Dataverse capacity overage) through Azure meters. Check Learn for which overages are metered today; this area changes.</li>
+  <li><b>Visibility:</b> Power Platform admin center → <span class="ui">Licensing</span> / <span class="ui">Capacity</span> and the Power Platform requests reports show high-usage users and flows. Use them to right-size licences before Microsoft's enforcement does it for you.</li>
+</ul>
+<div class="callout tip"><div class="label">Tip · design to save requests</div>
+<p>Because every flow action counts, a loop over 5,000 rows with 6 actions inside is 30,000+ requests. A <i>Select</i> plus one bulk call is a handful. Request efficiency is also cost efficiency.</p></div>
+
+<h3>Layer 2 · Dataverse service protection limits</h3>
+<p>This is the layer Sam actually hit. If entitlements are a data plan, service protection is the circuit breaker in the fuse box: purely technical, measured in minutes, and it trips to protect everyone else on the same circuit. Service protection limits stop one client from degrading the service for everyone. They are evaluated <b>per user</b> (including application users) <b>per web server</b> over a <b>5-minute sliding window</b>:</p>
+<div class="table-wrap"><table>
+<tr><th>Measure</th><th>Limit</th><th>Error code (SDK fault / Web API)</th><th>Typical cause</th></tr>
+<tr><td>Number of requests</td><td><b>6,000</b> per 5 minutes</td><td><code>-2147015902</code> (0x80072322)</td><td>Tight loops of single-row calls, chatty integrations</td></tr>
+<tr><td>Combined execution time</td><td><b>20 minutes</b> (1,200,000 ms) per 5 minutes</td><td><code>-2147015903</code> (0x80072321)</td><td>Expensive requests: big queries, heavy synchronous plug-ins, bulk ops on wide tables</td></tr>
+<tr><td>Concurrent requests</td><td><b>52</b> at the same time</td><td><code>-2147015898</code> (0x80072326)</td><td>Over-parallelised clients (high DOP, Apply to each concurrency 50 × several flows)</td></tr>
+</table></div>
+<p>When a limit is hit, the Web API returns <b>HTTP 429 Too Many Requests</b> with a <code>Retry-After</code> header (seconds). The SDK throws an <code>OrganizationServiceFault</code> with one of the codes above and a <code>Retry-After</code> <code>TimeSpan</code> in <code>ErrorDetails</code>. Limits are applied per web server, so a client that gets 429 should not "spray" requests across new connections hoping for another server. It should wait.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 340" role="img" aria-label="429 retry sequence">
+    <defs><marker id="a6c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <rect x="40" y="14" width="200" height="38" rx="8" class="s-blue-soft"/><text x="140" y="38" text-anchor="middle" class="s-blue" font-weight="700">Client (Function / flow / SDK)</text>
+      <rect x="560" y="14" width="200" height="38" rx="8" class="s-teal-soft"/><text x="660" y="38" text-anchor="middle" class="s-teal" font-weight="700">Dataverse web server</text>
+      <line x1="140" y1="52" x2="140" y2="330" class="s-line" stroke-width="2" stroke-dasharray="4 4"/>
+      <line x1="660" y1="52" x2="660" y2="330" class="s-line" stroke-width="2" stroke-dasharray="4 4"/>
+
+      <path d="M140 80 L655 80" class="s-ink-st" stroke-width="1.8" marker-end="url(#a6c)"/>
+      <text x="400" y="72" text-anchor="middle" class="s-ink2">request #6,001 in the 5-minute window</text>
+      <path d="M660 112 L145 112" class="s-red-st" stroke-width="1.8" marker-end="url(#a6c)"/>
+      <text x="400" y="104" text-anchor="middle" class="s-red" font-weight="700">429 Too Many Requests · Retry-After: 37</text>
+
+      <rect x="60" y="130" width="160" height="58" rx="8" class="s-amber-soft"/>
+      <text x="140" y="154" text-anchor="middle" class="s-amber" font-weight="700">wait 37 s</text>
+      <text x="140" y="172" text-anchor="middle" class="s-ink2" font-size="11">pause ALL calls, not just this one</text>
+
+      <path d="M140 210 L655 210" class="s-ink-st" stroke-width="1.8" marker-end="url(#a6c)"/>
+      <text x="400" y="202" text-anchor="middle" class="s-ink2">retry same request (idempotent / upsert)</text>
+      <path d="M660 242 L145 242" class="s-teal-st" stroke-width="1.8" marker-end="url(#a6c)"/>
+      <text x="400" y="234" text-anchor="middle" class="s-teal" font-weight="700">200 / 204 OK</text>
+
+      <rect x="250" y="262" width="300" height="58" rx="8" class="s-soft s-line" stroke-width="1"/>
+      <text x="400" y="286" text-anchor="middle" class="s-ink" font-weight="700">Then reduce pressure</text>
+      <text x="400" y="304" text-anchor="middle" class="s-ink2" font-size="11">lower parallelism · batch with *Multiple · spread over time</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.4 · Correct reaction to service protection errors.</b> Honour <code>Retry-After</code> exactly, retry idempotent operations, and adapt your degree of parallelism. Microsoft's guidance is that the optimal throughput comes from keeping parallelism just below the point where 429s start.</figcaption>
+</figure>
+
+<p>The question I always get next is: "Do I have to write that retry logic myself?" Sometimes yes, sometimes no. Here is who handles it for you:</p>
+<ul>
+  <li><b>Power Automate Dataverse connector and canvas apps:</b> retry automatically. In flows the action's <b>retry policy</b> (default: exponential, 4 retries) applies; you see the 429s as retried attempts in run history.</li>
+  <li><b><code>ServiceClient</code></b> (<code>Microsoft.PowerPlatform.Dataverse.Client</code>): retries service protection faults automatically (configurable <code>MaxRetryCount</code> and <code>RetryPauseTime</code>).</li>
+  <li><b>Raw <code>HttpClient</code> against the Web API</b> (Azure Functions, custom code): <em>you</em> must handle it. Use a delegating handler like <a href="../code/performance/ServiceProtectionRetryHandler.cs">code/performance/ServiceProtectionRetryHandler.cs</a>, or Polly with a policy that reads <code>Retry-After</code>.</li>
+  <li><b>Plug-ins:</b> requests made inside a plug-in through <code>IOrganizationService</code> run in the server pipeline and are not subject to these limits in the same way, but the plug-in's own execution time counts toward the caller's combined execution time. Heavy synchronous plug-ins make <em>callers</em> hit the 20-minute limit sooner.</li>
+</ul>
+
+<div class="code" data-title="code/performance/ServiceProtectionRetryHandler.cs (core loop)"><pre><code>protected override async Task&lt;HttpResponseMessage&gt; SendAsync(HttpRequestMessage request, CancellationToken ct)
+{
+    var buffered = await BufferAsync(request).ConfigureAwait(false);
+    for (var attempt = 0; ; attempt++)
+    {
+        using var attemptRequest = Clone(request, buffered);
+        var response = await base.SendAsync(attemptRequest, ct).ConfigureAwait(false);
+        if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt &gt;= _maxRetries)
+            return response;
+
+        var delay = GetRetryAfter(response) ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+        response.Dispose();
+        await Task.Delay(delay, ct).ConfigureAwait(false);     // honour the server's instruction
+    }
+}</code></pre></div>
+
+<h3>Layer 3 · Connector throttling and flow engine limits</h3>
+<p>The third layer lives outside Dataverse altogether. Every connector has its own throttling limits, documented on its reference page (Learn → <i>Connectors reference</i> → connector → <i>Throttling limits</i>). They are typically expressed as "calls per connection per 60 seconds". Office 365 Outlook and SharePoint, for example, have limits in the hundreds per minute per connection at the time of writing. A flow that loops with concurrency 50 over a single connection will hit them. Options: lower concurrency, spread work across time, use bulk endpoints, or (carefully, and within the connector's terms) spread load across connections.</p>
+
+<p>The flow engine has its own limits. The most relevant for design (at time of writing; verify in Learn "Limits of automated, scheduled and instant flows"):</p>
+<div class="table-wrap"><table>
+<tr><th>Limit</th><th>Value</th><th>Design implication</th></tr>
+<tr><td>Run duration</td><td><b>30 days</b></td><td>Includes waiting for approvals. Approvals pending longer than 30 days time out; design escalation and re-submission.</td></tr>
+<tr><td>Outbound synchronous request timeout</td><td><b>120 seconds</b></td><td>An HTTP/custom-connector action waiting longer than 2 minutes fails. Long jobs must use the asynchronous pattern (202 Accepted + <code>Location</code> polling) or a queue.</td></tr>
+<tr><td>Child flow response</td><td>Parent waits synchronously for <i>Respond to a Power App or flow</i></td><td>Put the Respond action as early as the logic allows; do long work after it or asynchronously.</td></tr>
+<tr><td>Apply to each</td><td>Concurrency default 1, max 50; item limit depends on performance profile (5,000 low; 100,000 otherwise)</td><td>Split big sets or push set work to the server.</td></tr>
+<tr><td>Do until</td><td>Default 60 iterations / 1 hour; max 5,000 iterations</td><td>Always set explicit count and timeout.</td></tr>
+<tr><td>Actions per workflow definition</td><td>500</td><td>A sign the flow should be split into child flows.</td></tr>
+<tr><td>Run history retention</td><td>28 days</td><td>Export telemetry (App Insights / <code>cu_integrationlog</code>) if you need longer evidence.</td></tr>
+<tr><td>Performance profile</td><td>Low / Medium / High by licence</td><td>Determines throughput and some limits. Process licence gives the highest profile.</td></tr>
+</table></div>
+
+<h3>Plug-in and Custom API limits</h3>
+<p>And finally Dev's plug-ins from Module 05. If you have written Maximo automation scripts, you already know the rule: code that runs inside the transaction must be quick, because everyone else is waiting for it. Dataverse enforces that rule for you:</p>
+<ul>
+  <li><b>2-minute execution timeout</b> for plug-ins and custom API main operations in the sandbox, synchronous or asynchronous. Exceeding it throws and rolls back a synchronous transaction.</li>
+  <li><b>Depth</b>: the pipeline stops recursive loops at depth 8 by default (<code>MaxDepth</code>). Use <code>context.Depth</code> guards and filtering attributes rather than relying on it.</li>
+  <li><b>No long external calls in synchronous plug-ins.</b> The <code>WorkOrderValidation</code> plug-in reads only Dataverse data and an env var; the Maximo call happens asynchronously through Service Bus (Module 05, Demo D8).</li>
+</ul>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Memorise the three service protection numbers (6,000 requests, 20 minutes execution time, 52 concurrent, per user per 5-minute window), that they return 429 with <code>Retry-After</code>, and the 2-minute plug-in timeout. Expect "an integration intermittently fails with 429" (answer: honour Retry-After, reduce parallelism, use bulk APIs or multiple application users only where justified) and "a synchronous plug-in calls an external API that takes 3 minutes" (answer: move to async with Service Bus/Function).</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">06.5</span>Capacity management</h2>
+<p>So the apps are fast and the integration is polite. Six months later, a different kind of email lands in Sam's inbox: "Your tenant is approaching its storage capacity." Nobody wrote a bad query. The data simply grew, exactly as the NFR table in 06.1 said it would, and nobody planned for it. Anyone who has watched a Maximo or SharePoint content database creep towards its limit knows this conversation.</p>
+<p>Here is how the model works. Dataverse storage is sold and tracked as three separate capacity types at <b>tenant level</b>, then consumed by each environment. Understanding the split matters because the cheapest fix differs by type.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 360" role="img" aria-label="Dataverse capacity model">
+    <defs><marker id="a6d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <text x="20" y="26" class="s-ink3" font-weight="700" letter-spacing="1.5">ENTITLEMENT (TENANT POOL)</text>
+      <rect x="20" y="36" width="250" height="110" rx="12" class="s-soft s-line" stroke-width="1"/>
+      <text x="40" y="62" class="s-ink" font-weight="700">Default per tenant</text>
+      <text x="40" y="84" class="s-ink2">+ accrual per licence</text>
+      <text x="40" y="106" class="s-ink2">+ capacity add-ons</text>
+      <text x="40" y="128" class="s-ink2">(or pay-as-you-go overage)</text>
+      <path d="M272 90 L318 90" class="s-ink-st" stroke-width="2" marker-end="url(#a6d)"/>
+
+      <rect x="320" y="36" width="150" height="110" rx="12" class="s-brand-soft"/>
+      <text x="395" y="66" text-anchor="middle" class="s-brand" font-weight="800">Database</text>
+      <text x="395" y="88" text-anchor="middle" class="s-ink2" font-size="11.5">table rows, indexes,</text>
+      <text x="395" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">metadata, system jobs</text>
+      <text x="395" y="128" text-anchor="middle" class="s-ink3" font-size="11">most expensive per GB</text>
+
+      <rect x="485" y="36" width="150" height="110" rx="12" class="s-teal-soft"/>
+      <text x="560" y="66" text-anchor="middle" class="s-teal" font-weight="800">File</text>
+      <text x="560" y="88" text-anchor="middle" class="s-ink2" font-size="11.5">attachments, notes,</text>
+      <text x="560" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">file &amp; image columns</text>
+      <text x="560" y="128" text-anchor="middle" class="s-ink3" font-size="11">(cu_photo lives here)</text>
+
+      <rect x="650" y="36" width="150" height="110" rx="12" class="s-amber-soft"/>
+      <text x="725" y="66" text-anchor="middle" class="s-amber" font-weight="800">Log</text>
+      <text x="725" y="88" text-anchor="middle" class="s-ink2" font-size="11.5">audit logs,</text>
+      <text x="725" y="106" text-anchor="middle" class="s-ink2" font-size="11.5">plug-in trace logs</text>
+      <text x="725" y="128" text-anchor="middle" class="s-ink3" font-size="11">grows with auditing</text>
+
+      <text x="20" y="186" class="s-ink3" font-weight="700" letter-spacing="1.5">CONSUMPTION (PER ENVIRONMENT)</text>
+      <rect x="20" y="196" width="180" height="56" rx="10" class="s-sunk"/><text x="110" y="220" text-anchor="middle" class="s-ink" font-weight="700">Contoso-AWOM-Dev</text><text x="110" y="238" text-anchor="middle" class="s-ink2" font-size="11">small</text>
+      <rect x="215" y="196" width="180" height="56" rx="10" class="s-sunk"/><text x="305" y="220" text-anchor="middle" class="s-ink" font-weight="700">Contoso-AWOM-Test</text><text x="305" y="238" text-anchor="middle" class="s-ink2" font-size="11">copies of prod = big</text>
+      <rect x="410" y="196" width="180" height="56" rx="10" class="s-brand"/><text x="500" y="220" text-anchor="middle" fill="#fff" font-weight="700">Contoso-AWOM-Prod</text><text x="500" y="238" text-anchor="middle" fill="#fff" font-size="11">largest consumer</text>
+      <rect x="605" y="196" width="195" height="56" rx="10" class="s-sunk"/><text x="702" y="220" text-anchor="middle" class="s-ink" font-weight="700">Contoso-Pipelines-Host</text><text x="702" y="238" text-anchor="middle" class="s-ink2" font-size="11">stores solution artefacts</text>
+
+      <rect x="20" y="276" width="780" height="70" rx="12" class="s-red-soft"/>
+      <text x="40" y="302" class="s-red" font-weight="800">When the tenant is over capacity</text>
+      <text x="40" y="324" class="s-ink2">Apps keep running, but admins cannot create, copy or restore environments, and users get warnings. Fix with retention, clean-up, add-ons or PAYG.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.5 · The capacity model.</b> Entitlement is pooled at tenant level per type (database, file, log). Every environment with Dataverse consumes from the pool. Creating a new production or sandbox environment typically requires at least 1 GB of free database capacity.</figcaption>
+</figure>
+
+<h3>Reading the capacity page</h3>
+<p>Go to the Power Platform admin center → <span class="ui">Licensing</span> → <span class="ui">Capacity</span> (older tenants and documentation show <span class="ui">Resources</span> → <span class="ui">Capacity</span>). The page has several tabs:</p>
+<ul>
+  <li><b>Summary:</b> per capacity type, the entitlement (with its sources: organisation default, user licences, add-ons) and the usage. Over-use shows in red.</li>
+  <li><b>Dataverse:</b> per environment usage of database, file and log. Select an environment for the details page, which lists the <b>top tables by size</b> for each type. This is where you find that <code>cu_inspection</code> photos or <code>AuditBase</code> are the culprits.</li>
+  <li><b>Microsoft Teams / Add-ons / Trial:</b> capacity in Dataverse for Teams environments, allocation of add-on capacity (for example, assigning Power Platform request or Dataverse add-ons to specific environments) and trial usage.</li>
+</ul>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>admin.powerplatform.microsoft.com · Licensing › Capacity › Dataverse › Contoso-AWOM-Prod</span></div>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Capacity page mockup">
+    <rect x="0" y="0" width="820" height="330" class="s-bg"/>
+    <rect x="0" y="0" width="170" height="330" class="s-soft"/>
+    <g font-size="12" class="s-ink2">
+      <text x="18" y="34">Home</text><text x="18" y="60">Environments</text><text x="18" y="86">Analytics</text><text x="18" y="112">Monitor</text>
+      <rect x="10" y="124" width="150" height="26" rx="6" class="s-brand-soft"/><text x="18" y="142" class="s-brand" font-weight="700">Licensing › Capacity</text>
+      <text x="18" y="172">Policies</text><text x="18" y="198">Security</text>
+    </g>
+    <text x="194" y="32" class="s-ink" font-size="16" font-weight="800">Contoso-AWOM-Prod · storage details</text>
+    <g font-size="12">
+      <rect x="194" y="48" width="196" height="70" rx="8" class="s-brand-soft"/><text x="208" y="72" class="s-brand" font-weight="700">Database</text><text x="208" y="100" class="s-ink" font-size="20" font-weight="800">18.4 GB</text>
+      <rect x="404" y="48" width="196" height="70" rx="8" class="s-teal-soft"/><text x="418" y="72" class="s-teal" font-weight="700">File</text><text x="418" y="100" class="s-ink" font-size="20" font-weight="800">142.7 GB</text>
+      <rect x="614" y="48" width="190" height="70" rx="8" class="s-amber-soft"/><text x="628" y="72" class="s-amber" font-weight="700">Log</text><text x="628" y="100" class="s-ink" font-size="20" font-weight="800">9.1 GB</text>
+      <text x="194" y="146" class="s-ink" font-weight="700">Top tables · Database</text>
+      <text x="510" y="146" class="s-ink" font-weight="700">Top tables · File</text>
+      <g class="s-ink2">
+        <text x="194" y="172">cu_inspection</text><rect x="320" y="162" width="150" height="12" rx="3" class="s-brand"/><text x="476" y="172" font-size="11">6.2</text>
+        <text x="194" y="196">cu_workorder</text><rect x="320" y="186" width="98" height="12" rx="3" class="s-brand"/><text x="424" y="196" font-size="11">4.0</text>
+        <text x="194" y="220">ActivityPointer</text><rect x="320" y="210" width="54" height="12" rx="3" class="s-brand"/><text x="380" y="220" font-size="11">2.2</text>
+        <text x="194" y="244">AsyncOperation</text><rect x="320" y="234" width="44" height="12" rx="3" class="s-brand"/><text x="370" y="244" font-size="11">1.8</text>
+        <text x="194" y="268">cu_asset</text><rect x="320" y="258" width="30" height="12" rx="3" class="s-brand"/><text x="356" y="268" font-size="11">1.2</text>
+
+        <text x="510" y="172">cu_inspection (cu_photo)</text><rect x="672" y="162" width="120" height="12" rx="3" class="s-teal"/>
+        <text x="510" y="196">Attachment</text><rect x="672" y="186" width="28" height="12" rx="3" class="s-teal"/>
+        <text x="510" y="220">AnnotationBase</text><rect x="672" y="210" width="12" height="12" rx="3" class="s-teal"/>
+      </g>
+      <rect x="194" y="290" width="610" height="28" rx="6" class="s-red-soft"/>
+      <text x="206" y="309" class="s-red" font-weight="700">Tenant file capacity at 91% · AsyncOperation 1.8 GB suggests system job clean-up is overdue</text>
+    </g>
+  </svg>
+  <figcaption>Mock-up of the environment storage details page. Two signals jump out: inspection photos dominate file capacity, and completed system jobs (<code>AsyncOperation</code>) are taking database space that a bulk delete job would reclaim.</figcaption>
+</figure>
+
+<h3>Levers to control capacity</h3>
+<p>Once Sam knows <em>what</em> is growing, the question becomes which lever to pull. Here are the ones I use, with what Contoso decided for each:</p>
+<div class="table-wrap"><table>
+<tr><th>Lever</th><th>Where</th><th>What it does</th><th>Contoso use</th></tr>
+<tr><td><b>Bulk delete jobs</b></td><td>Environment → <span class="ui">Settings</span> → <span class="ui">Data management</span> → <span class="ui">Bulk deletion</span></td><td>Scheduled, recurring deletion by query. Also used for system jobs, completed workflows, old imports.</td><td>Monthly delete of completed <code>AsyncOperation</code> rows older than 30 days; <code>cu_integrationlog</code> Info rows older than 90 days</td></tr>
+<tr><td><b>Audit retention</b></td><td>PPAC → environment → <span class="ui">Settings</span> → <span class="ui">Audit and logs</span> → <span class="ui">Audit settings</span></td><td>Sets how long audit logs are kept; scope auditing to tables and columns that need it</td><td>Audit <code>cu_estimatedcost</code> and <code>cu_status</code> only; retain per regulation</td></tr>
+<tr><td><b>Plug-in trace log</b></td><td>System settings → Customization</td><td>Set to <i>Exception</i> in production, <i>All</i> only while debugging; trace rows are cleaned up automatically after a short period</td><td>Exception in Prod, All in Dev</td></tr>
+<tr><td><b>Long-term data retention</b></td><td>Table → <span class="ui">Retention policies</span> (Managed Environments)</td><td>Moves inactive rows matching a policy to Dataverse long-term retention (read-only, cheaper storage, queryable for compliance)</td><td>Inspections older than 3 years moved to long-term retention, kept 7 years</td></tr>
+<tr><td><b>File and image columns / external storage</b></td><td>Column design</td><td>Store binaries in file capacity rather than database; for very large media consider SharePoint/Azure Blob with a link</td><td><code>cu_photo</code> image column with a sensible max size; originals in Blob only if required</td></tr>
+<tr><td><b>Synapse Link / Fabric Link</b></td><td>make.powerapps.com → <span class="ui">Azure Synapse Link</span> / <span class="ui">Link to Microsoft Fabric</span></td><td>Analytics on a copy in the lake; heavy reporting does not run against Dataverse</td><td>Asset Health report reads from Fabric</td></tr>
+<tr><td><b>Environment hygiene</b></td><td>PPAC → Environments</td><td>Delete stale sandboxes, avoid full copies where a minimal copy works</td><td>Test refreshed with "Everything except data" plus seed data</td></tr>
+<tr><td><b>Add-ons / PAYG</b></td><td>PPAC → Licensing → Capacity → Add-ons; billing policies</td><td>Buy more database/file/log capacity, or meter overage</td><td>Budgeted file add-on for photos</td></tr>
+</table></div>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Copying Prod to Test with "Everything" every sprint. Each copy doubles database and file consumption, and the copy carries real personal data into a less-protected environment. Use a minimal copy (customisations and schemas only) with seed data, or anonymise after copying.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">06.6</span>Monitoring and observability</h2>
+<p>Remember the fourth cause from 06.1: <b>not seeing it happen</b>. On that Monday, the first person to notice anything was Priya, standing next to a pump. That is the wrong order. You cannot tune what you cannot see, and your users should never be your monitoring system.</p>
+<p>If you manage an applications support team, as I do, you already know what good looks like: when the ticket arrives, you want to open one place and see what happened to that transaction, end to end. A production-grade Power Platform solution gives you exactly that: telemetry from every tier flowing to places where someone actually looks, with alerts on the few signals that matter.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 400" role="img" aria-label="Telemetry map">
+    <defs><marker id="a6e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <text x="20" y="24" class="s-ink3" font-weight="700" letter-spacing="1.5">SOURCES</text>
+      <rect x="20" y="34" width="220" height="50" rx="10" class="s-brand-soft"/><text x="130" y="56" text-anchor="middle" class="s-brand" font-weight="700">AWOM Field Inspector</text><text x="130" y="73" text-anchor="middle" class="s-ink2" font-size="11">Trace(), errors, sessions</text>
+      <rect x="20" y="94" width="220" height="50" rx="10" class="s-brand-soft"/><text x="130" y="116" text-anchor="middle" class="s-brand" font-weight="700">AWOM Back Office (MDA)</text><text x="130" y="133" text-anchor="middle" class="s-ink2" font-size="11">page loads, form timings</text>
+      <rect x="20" y="154" width="220" height="50" rx="10" class="s-teal-soft"/><text x="130" y="176" text-anchor="middle" class="s-teal" font-weight="700">Dataverse</text><text x="130" y="193" text-anchor="middle" class="s-ink2" font-size="11">API calls, plug-ins (ILogger)</text>
+      <rect x="20" y="214" width="220" height="50" rx="10" class="s-teal-soft"/><text x="130" y="236" text-anchor="middle" class="s-teal" font-weight="700">Cloud flows</text><text x="130" y="253" text-anchor="middle" class="s-ink2" font-size="11">runs, triggers, actions</text>
+      <rect x="20" y="274" width="220" height="50" rx="10" class="s-blue-soft"/><text x="130" y="296" text-anchor="middle" class="s-blue" font-weight="700">func-contoso-awom-dev</text><text x="130" y="313" text-anchor="middle" class="s-ink2" font-size="11">requests, dependencies</text>
+      <rect x="20" y="334" width="220" height="50" rx="10" class="s-blue-soft"/><text x="130" y="356" text-anchor="middle" class="s-blue" font-weight="700">sb-contoso-awom-dev</text><text x="130" y="373" text-anchor="middle" class="s-ink2" font-size="11">queue depth, dead letters</text>
+
+      <path d="M242 59 L392 150" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M242 119 L392 170" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M242 179 L392 190" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M242 239 L392 210" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M242 299 L392 230" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M242 359 L392 300" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+
+      <text x="395" y="24" class="s-ink3" font-weight="700" letter-spacing="1.5">COLLECT</text>
+      <rect x="395" y="130" width="190" height="120" rx="12" class="s-amber-soft"/>
+      <text x="490" y="160" text-anchor="middle" class="s-amber" font-weight="800">Application Insights</text>
+      <text x="490" y="182" text-anchor="middle" class="s-ink2" font-size="11">one workspace per env tier</text>
+      <text x="490" y="200" text-anchor="middle" class="s-ink2" font-size="11">correlated by operation_Id</text>
+      <text x="490" y="218" text-anchor="middle" class="s-ink2" font-size="11">KQL · workbooks · alerts</text>
+      <rect x="395" y="280" width="190" height="50" rx="10" class="s-amber-soft"/><text x="490" y="302" text-anchor="middle" class="s-amber" font-weight="700">Azure Monitor metrics</text><text x="490" y="319" text-anchor="middle" class="s-ink2" font-size="11">alert rules → action groups</text>
+      <rect x="395" y="44" width="190" height="66" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="490" y="68" text-anchor="middle" class="s-ink" font-weight="700">Platform-native</text>
+      <text x="490" y="86" text-anchor="middle" class="s-ink2" font-size="11">PPAC analytics · Monitor</text>
+      <text x="490" y="101" text-anchor="middle" class="s-ink2" font-size="11">run history · trace log</text>
+
+      <path d="M587 190 L640 190" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M587 305 L640 260" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+      <path d="M587 77 L640 120" class="s-ink-st" stroke-width="1.6" marker-end="url(#a6e)"/>
+
+      <text x="642" y="24" class="s-ink3" font-weight="700" letter-spacing="1.5">ACT</text>
+      <rect x="642" y="100" width="158" height="60" rx="10" class="s-sunk"/><text x="721" y="126" text-anchor="middle" class="s-ink" font-weight="700">CoE / admins</text><text x="721" y="144" text-anchor="middle" class="s-ink2" font-size="11">capacity, adoption</text>
+      <rect x="642" y="170" width="158" height="60" rx="10" class="s-sunk"/><text x="721" y="196" text-anchor="middle" class="s-ink" font-weight="700">App-support team</text><text x="721" y="214" text-anchor="middle" class="s-ink2" font-size="11">dashboards, triage</text>
+      <rect x="642" y="240" width="158" height="60" rx="10" class="s-red-soft"/><text x="721" y="266" text-anchor="middle" class="s-red" font-weight="700">Alerts</text><text x="721" y="284" text-anchor="middle" class="s-ink2" font-size="11">Teams / email / ITSM</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 6.6 · AWOM telemetry map.</b> Platform-native tools answer "is the platform healthy and how is it used". Application Insights answers "what happened to this transaction, end to end", because canvas app, Dataverse, flow and Function telemetry can share one workspace and correlation IDs.</figcaption>
+</figure>
+
+<h3>Power Platform admin center: analytics and Monitor</h3>
+<ul>
+  <li><b>Analytics</b> (PPAC → <span class="ui">Analytics</span>): reports for Dataverse (active users, API calls, plug-in and API statistics, storage), Power Apps (usage, performance, errors per app) and Power Automate (runs, errors, usage). Useful for trends and capacity planning; not real time.</li>
+  <li><b>Monitor</b> (PPAC → <span class="ui">Monitor</span>): operational health metrics for apps and flows, such as <i>app open success rate</i>, <i>time to first screen</i> and <i>flow run success rate</i>, with recommendations, for Managed Environments at the time of writing. This is the quick "which app is hurting" view for the app-support lead.</li>
+  <li><b>Power Platform requests reports</b>: high-usage users and flows (see 06.4).</li>
+  <li><b>Service health</b> and Message center: platform incidents (via Microsoft 365 admin center).</li>
+</ul>
+
+<h3>Monitor tool (apps)</h3>
+<p>If you only take one tool away from this module, make it this one. Think of it as the browser's F12 network tab, built for Power Apps. <b>Monitor</b> is the live, per-session trace of everything an app does: each data call (<code>getRows</code>, <code>createRow</code>, <code>patchRow</code>), its duration, response size, status and the formula that triggered it. It is the single most useful tool for canvas app performance.</p>
+<ul>
+  <li><b>Canvas, while authoring:</b> Power Apps Studio → <span class="ui">Advanced tools</span> (left rail) → <span class="ui">Open live monitor</span>.</li>
+  <li><b>Canvas, published app:</b> make.powerapps.com → <span class="ui">Apps</span> → <span class="ui">…</span> → <span class="ui">Details</span> → <span class="ui">Live monitor</span> (or from the app's <span class="ui">Monitor</span> command). You can invite a user to a monitored session to troubleshoot <em>their</em> device.</li>
+  <li><b>Model-driven:</b> append <code>&amp;monitor=true</code> to the app URL, then use the Monitor command in the command bar. Shows form load breakdown (<i>FullLoad</i>), plug-in and network timings.</li>
+</ul>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerapps.com · Monitor · AWOM Field Inspector</span></div>
+  <svg viewBox="0 0 820 260" role="img" aria-label="Monitor tool mockup">
+    <rect x="0" y="0" width="820" height="260" class="s-bg"/>
+    <rect x="0" y="0" width="820" height="34" class="s-soft"/>
+    <g font-size="11.5">
+      <text x="14" y="22" class="s-ink" font-weight="700">Time</text><text x="100" y="22" class="s-ink" font-weight="700">Category</text><text x="190" y="22" class="s-ink" font-weight="700">Operation</text><text x="300" y="22" class="s-ink" font-weight="700">Result</text><text x="370" y="22" class="s-ink" font-weight="700">Duration</text><text x="450" y="22" class="s-ink" font-weight="700">Size</text><text x="520" y="22" class="s-ink" font-weight="700">Control / formula</text>
+      <g class="s-ink2">
+        <text x="14" y="56">07:42:01.112</text><text x="100" y="56">Network</text><text x="190" y="56">getRows</text><text x="300" y="56" class="s-teal">Success</text><text x="370" y="56">212 ms</text><text x="450" y="56">14 KB</text><text x="520" y="56">galMyWorkOrders.Items (Work Orders)</text>
+        <rect x="0" y="66" width="820" height="26" class="s-red-soft"/>
+        <text x="14" y="84">07:42:01.430</text><text x="100" y="84">Network</text><text x="190" y="84">getRows</text><text x="300" y="84" class="s-teal">Success</text><text x="370" y="84">1,940 ms</text><text x="450" y="84" class="s-red">2.1 MB</text><text x="520" y="84" class="s-red">App.OnStart · ClearCollect(colAssets, Assets)</text>
+        <text x="14" y="112">07:42:03.501</text><text x="100" y="112">Network</text><text x="190" y="112">getRows</text><text x="300" y="112" class="s-teal">Success</text><text x="370" y="112">88 ms</text><text x="450" y="112">1 KB</text><text x="520" y="112">lblAsset.Text · LookUp(Assets, …)  × 24</text>
+        <text x="14" y="140">07:42:03.522</text><text x="100" y="140">Network</text><text x="190" y="140">getRows</text><text x="300" y="140" class="s-teal">Success</text><text x="370" y="140">91 ms</text><text x="450" y="140">1 KB</text><text x="520" y="140">lblAsset.Text · LookUp(Assets, …)</text>
+        <text x="14" y="168">07:42:05.003</text><text x="100" y="168">Function</text><text x="190" y="168">Delegation</text><text x="300" y="168" class="s-amber">Warning</text><text x="370" y="168">—</text><text x="450" y="168">—</text><text x="520" y="168">Filter(colAssets, …) evaluated on 500 rows</text>
+        <text x="14" y="196">07:42:09.876</text><text x="100" y="196">Network</text><text x="190" y="196">createRow</text><text x="300" y="196" class="s-teal">Success</text><text x="370" y="196">340 ms</text><text x="450" y="196">2 KB</text><text x="520" y="196">btnSubmit.OnSelect · Patch(Inspections, …)</text>
+      </g>
+      <rect x="0" y="216" width="820" height="44" class="s-soft"/>
+      <text x="14" y="242" class="s-ink" font-weight="700">Details:</text><text x="80" y="242" class="s-ink2">request URL · response headers · formula · "Data row limit reached (500)"</text>
+    </g>
+  </svg>
+  <figcaption>Mock-up of Monitor during app start. The highlighted row is the classic smell: a large collection loaded in <code>OnStart</code>. The repeated <code>LookUp</code> rows from a label inside a gallery are the N+1 pattern from 06.3.</figcaption>
+</figure>
+
+<h3>Application Insights integration</h3>
+<p>Monitor is wonderful for one session, right now. But when Elena asks "how often does this happen, and since when?", you need history. Application Insights (an Azure Monitor feature) is the long-term, queryable home for telemetry, and the good news is that each AWOM tier can send to it:</p>
+<div class="table-wrap"><table>
+<tr><th>Source</th><th>How to connect</th><th>What you get</th></tr>
+<tr><td><b>Canvas apps</b></td><td>Studio → select the <b>App</b> object → property <i>Application Insights</i> connection string (older apps: instrumentation key). Republish. Optional: <i>Settings → Updates → Pass errors to Azure Application Insights</i> and <i>Enable correlation tracing</i> where available.</td><td>Sessions, screen views, unhandled errors, and custom events from <code>Trace()</code> with your own dimensions</td></tr>
+<tr><td><b>Dataverse</b> (incl. model-driven apps, plug-ins)</td><td>PPAC → <span class="ui">Analytics</span> → <span class="ui">Data export</span> → <span class="ui">App Insights</span> → new data export to an App Insights resource (Managed Environment requirement at time of writing)</td><td>API requests, plug-in executions (as dependencies), model-driven page loads, exceptions; plug-in <code>ILogger</code> output</td></tr>
+<tr><td><b>Cloud flows</b></td><td>Same <span class="ui">Data export</span> → App Insights, selecting Power Automate</td><td>Flow runs, trigger and action events with status and duration; alert on failures</td></tr>
+<tr><td><b>Copilot Studio agents</b></td><td>Agent → <span class="ui">Settings</span> → <span class="ui">Advanced</span> → Application Insights connection string</td><td>Conversation and topic telemetry</td></tr>
+<tr><td><b>Azure Functions</b></td><td>Enabled at Function App creation (connection string in app settings)</td><td>Requests, dependencies, exceptions, live metrics, distributed tracing</td></tr>
+</table></div>
+
+<div class="code" data-title="Power Fx · Trace() in AWOM Field Inspector (btnSubmitInspection.OnSelect)"><pre><code>With(
+    { started: Now() },
+    IfError(
+        Patch(Inspections, Defaults(Inspections), frmInspection.Updates),
+        Trace(
+            "Inspection save failed",
+            TraceSeverity.Error,
+            { screen: App.ActiveScreen.Name, asset: galAssets.Selected.'Asset Number',
+              error: FirstError.Message, kind: FirstError.Kind }
+        );
+        Notify("Could not save. Your inspection is kept on the device.", NotificationType.Error),
+        Trace(
+            "Inspection saved",
+            TraceSeverity.Information,
+            { screen: App.ActiveScreen.Name, asset: galAssets.Selected.'Asset Number',
+              durationMs: DateDiff(started, Now(), TimeUnit.Milliseconds) }
+        )
+    )
+)</code></pre></div>
+<dl class="read-like">
+  <dt>Trace(message, severity, record)</dt><dd>Writes to Monitor while debugging and to Application Insights (<code>traces</code> table, record in <code>customDimensions</code>) in production.</dd>
+  <dt>IfError(…, onError, onSuccess)</dt><dd>Handles the error explicitly so the user gets a meaningful message and support gets a structured event.</dd>
+  <dt>durationMs</dt><dd>A custom performance measure: in KQL you can compute the 95th percentile of save time per region or per app version.</dd>
+</dl>
+
+<div class="code" data-title="code/performance/appinsights-queries.kql (excerpt)"><pre><code>// Slowest canvas app saves, by screen, last 24 h (from Trace() above)
+traces
+| where timestamp &gt; ago(24h) and message == "Inspection saved"
+| extend screen = tostring(customDimensions.screen),
+         durationMs = todouble(customDimensions.durationMs)
+| summarize p50 = percentile(durationMs, 50), p95 = percentile(durationMs, 95), saves = count() by screen
+| order by p95 desc
+
+// Dataverse plug-in executions: average and p95 duration
+dependencies
+| where timestamp &gt; ago(7d) and type == "Plugin"
+| summarize calls = count(), avgMs = avg(duration), p95Ms = percentile(duration, 95) by name
+| order by p95Ms desc</code></pre></div>
+<p>The full query pack (429 detection, failed flow runs, end-to-end correlation, Function failures) is in <a href="../code/performance/appinsights-queries.kql">code/performance/appinsights-queries.kql</a>. Column names in <code>customDimensions</code> vary by source and evolve; each query starts with a comment telling you to run <code>take 10</code> first and confirm the names in your tenant.</p>
+
+<h3>Dataverse plug-in trace log</h3>
+<p>For Dev's plug-ins there is also a closer, simpler tool, the one you will reach for first while debugging in <code>Contoso-AWOM-Dev</code>:</p>
+<ul>
+  <li>Enable: make.powerapps.com → environment <span class="ui">Settings</span> (gear) → <span class="ui">Advanced settings</span> → <span class="ui">Administration</span> → <span class="ui">System Settings</span> → <span class="ui">Customization</span> tab → <span class="ui">Enable logging to plug-in trace log</span>: <i>Off</i>, <i>Exception</i> or <i>All</i>.</li>
+  <li>Write with <code>ITracingService.Trace(…)</code>. Rows appear in the <b>Plug-in Trace Log</b> table (<code>plugintracelog</code>), viewable in the Plug-in Registration Tool, in Advanced Settings, or via the Web API. They include message, depth, duration, correlation ID and your trace text.</li>
+  <li>For production observability prefer <code>Microsoft.Xrm.Sdk.PluginTelemetry.ILogger</code> (obtained from the service provider), which writes to Application Insights when the Dataverse export is configured, and keep the trace log on <i>Exception</i>.</li>
+</ul>
+
+<h3>Flow run history, alerts and the Automation center</h3>
+<p>You have probably inherited a Nintex or Power Automate estate where the only monitoring was "the owner gets an email when it fails", and the owner left two years ago. Let's not build that again:</p>
+<ul>
+  <li><b>Run history</b> (28 days) per flow, with inputs/outputs per action. Turn on <b>Secure inputs/outputs</b> for actions handling secrets or personal data.</li>
+  <li><b>Flow analytics</b> per flow and <b>Automation center</b> (Power Automate → <span class="ui">Monitor</span> → <span class="ui">Automation center</span>) for cross-flow error trends and recommendations.</li>
+  <li><b>Failure notifications:</b> owners receive failure digests by default; do not rely on them. AWOM uses the <code>Try</code>/<code>Catch</code>/<code>Finally</code> scope pattern and <i>CHILD | Log Error</i> to write a <code>cu_integrationlog</code> row with severity, correlation ID and payload, and posts Error-severity events to the support Teams channel (Module 04, Demo D4).</li>
+  <li><b>Alert in App Insights</b> once flow telemetry is exported: a log alert on "failed runs of <i>INT | Push WO to Maximo</i> &gt; 3 in 15 minutes" is more actionable than an email per failure.</li>
+</ul>
+
+<h3>CoE Starter Kit (brief)</h3>
+<p>The Center of Excellence Starter Kit is a free, Microsoft-supported-as-a-template collection of solutions (core inventory, governance, nurture) and a Power BI dashboard. It inventories environments, apps, flows, connectors and makers across the tenant, highlights orphaned and unused resources, and runs compliance processes. For Contoso, Sam (Platform Admin / CoE) uses it to spot AWOM-related flows owned by individuals and personal apps calling the Maximo connector. Many of its insights are now also available natively in PPAC (Managed Environments usage insights, inventory), so check what you need before installing the full kit. Governance is covered in Module 08.</p>
+
+<h3>Azure Monitor for the Azure side</h3>
+<p>Finally, the Azure pieces Dev built in Module 05 need the same care. Here is what Contoso watches:</p>
+<ul>
+  <li><b>Function App</b> (<code>func-contoso-awom-dev</code>): App Insights requests/failures, Live Metrics, alert on failure rate and on duration p95 above the 120-second connector limit budget.</li>
+  <li><b>Service Bus</b> (<code>sb-contoso-awom-dev</code>, queue <code>workorder-events</code>): metric alerts on <i>Dead-lettered messages</i> &gt; 0 and <i>Active messages</i> growing for more than 15 minutes (Maximo down or consumer stuck).</li>
+  <li><b>Key Vault</b>: diagnostic logs for secret access by the Dataverse/Power Platform identity.</li>
+  <li>Route alerts through an <b>action group</b> to email, Teams (via a Logic App or webhook) or the ITSM tool your app-support team already uses.</li>
+</ul>
+
+<div class="callout tip"><div class="label">Tip · correlation is the whole point</div>
+<p>Pass a correlation ID end to end: the flow puts its <code>workflow()['run']['name']</code> into the Service Bus message properties and <code>cu_integrationlog.cu_correlationid</code>; the Function logs it as a custom dimension. When Elena says "WO-004211 never reached Maximo", one KQL query across <code>requests</code>, <code>dependencies</code> and <code>traces</code> shows the whole path.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own support work about a production incident where a correlation ID (or the lack of one) decided whether the root cause took minutes or days to find.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">06.7</span>Performance checklist</h2>
+<p>Let's pull it together. If Contoso had run this checklist before go-live, that Monday would have been boring, and boring is exactly what you want from a go-live. I use it as a review checklist at design time and again before each release. Each item is marked with the tier it applies to.</p>
+<div class="table-wrap"><table>
+<tr><th>Tier</th><th>Check</th><th>How to verify</th></tr>
+<tr><td>Canvas</td><td>Zero delegation warnings on sources that can exceed the data row limit</td><td>App checker; data row limit set to 5 in a test copy</td></tr>
+<tr><td>Canvas</td><td>No large <code>ClearCollect</code> of transactional tables; reference data shaped with <code>ShowColumns</code></td><td>Monitor: response sizes at app start</td></tr>
+<tr><td>Canvas</td><td>Named formulas and <code>StartScreen</code> instead of heavy <code>OnStart</code>; <code>Concurrent</code> for independent loads</td><td>Monitor / PPAC Monitor "time to first screen"</td></tr>
+<tr><td>Canvas</td><td>No <code>LookUp</code>/<code>Filter</code> per gallery row; relationship navigation instead</td><td>Monitor: repeated identical <code>getRows</code></td></tr>
+<tr><td>Canvas</td><td>Search inputs use <code>DelayOutput</code>; images use thumbnails in galleries</td><td>Review</td></tr>
+<tr><td>Model-driven</td><td>Forms: minimal tabs loaded by default, few subgrids on first tab, no synchronous web resources/XHR on load</td><td><code>&amp;monitor=true</code>, form load breakdown</td></tr>
+<tr><td>Dataverse</td><td>Alternate keys for external IDs; Quick Find columns short; views select only needed columns</td><td>Solution review</td></tr>
+<tr><td>Dataverse</td><td>Synchronous plug-ins small and fast (&lt; a few hundred ms); no external calls; filtering attributes set</td><td>Plug-in statistics / App Insights dependencies p95</td></tr>
+<tr><td>Flows</td><td>Trigger filtering (Select columns + Filter rows + trigger conditions)</td><td>Run count vs expected</td></tr>
+<tr><td>Flows</td><td>List rows with Select columns, Filter rows, Row count; no "list all then condition"</td><td>Run history: action output sizes</td></tr>
+<tr><td>Flows</td><td>Set operations with Select/Filter array; Apply to each concurrency deliberate</td><td>Request consumption reports</td></tr>
+<tr><td>Flows</td><td>Long work async (no HTTP action waiting &gt; 120 s); approvals with escalation before 30 days</td><td>Design review</td></tr>
+<tr><td>Integration</td><td>Bulk APIs (<code>UpsertMultiple</code>); honour <code>Retry-After</code>; tuned parallelism</td><td>App Insights: 429 count</td></tr>
+<tr><td>Licensing</td><td>Heavy flows owned by SPN with Process licence; request entitlement forecast</td><td>PPAC request reports</td></tr>
+<tr><td>Capacity</td><td>Forecast per table; retention policies; bulk delete for logs and system jobs; audit scoped</td><td>PPAC capacity page monthly</td></tr>
+<tr><td>Monitoring</td><td>App Insights for canvas, Dataverse, flows, Functions; alerts with an owner; correlation ID end to end</td><td>Fire a test alert before go-live</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">06.8</span>Self-check</h2>
+<div class="selfcheck">
+<ol>
+  <li><b>A SharePoint-based app's search finds "Pump 12" but not "Pump 4,812". Why, and what are two fixes?</b>
+    <details class="answer"><summary>Answer</summary><code>Search</code> is not delegable to SharePoint, so only the first 500–2,000 items are searched locally. Fix with a delegable <code>Filter(…, StartsWith(Title, …))</code> on an indexed column, or move the data to Dataverse where <code>Search</code> delegates.</details></li>
+  <li><b>State the three Dataverse service protection limits and the correct client reaction.</b>
+    <details class="answer"><summary>Answer</summary>Per user per web server in a 5-minute sliding window: 6,000 requests, 20 minutes combined execution time, 52 concurrent requests. On HTTP 429 (or the SDK fault), wait for the <code>Retry-After</code> duration, retry the request, and reduce parallelism or batch with bulk APIs.</details></li>
+  <li><b>Why can a flow consume a user's Power Platform request entitlement faster than expected?</b>
+    <details class="answer"><summary>Answer</summary>Every action in every run counts, including built-in actions like Compose, Condition and variable operations, and runs count against the flow owner (or the flow's Process licence). Loops multiply this quickly.</details></li>
+  <li><b>Contoso's tenant is at 95% file capacity. Where do you look and what are your options?</b>
+    <details class="answer"><summary>Answer</summary>PPAC → Licensing → Capacity → Dataverse tab → environment details → top tables by file usage (likely <code>cu_inspection</code> photos). Options: limit image size, retention policy to long-term data retention, delete stale sandbox copies, move large originals to Blob, buy file add-on or use pay-as-you-go.</details></li>
+  <li><b>Which tool shows you, for one user's session, that a label inside a gallery fires 24 identical requests?</b>
+    <details class="answer"><summary>Answer</summary>Monitor (live monitor for the published app, optionally a shared session with that user).</details></li>
+  <li><b>A synchronous plug-in calls Maximo and sometimes takes 150 seconds. What happens and what is the better design?</b>
+    <details class="answer"><summary>Answer</summary>It exceeds the 2-minute sandbox timeout, throws and rolls back the transaction. Move the call out of the synchronous pipeline: post to Service Bus via a service endpoint (async), process in an Azure Function with retries.</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Assume production has a thousand times more rows, a hundred times more users and a hostile network. Design every query so the server does the filtering, every loop so it could run in bulk, every integration so it honours <code>Retry-After</code>, and every tier so it reports its health somewhere a human will look. Do that, and the first person to spot a problem is Sam looking at a dashboard, not Priya standing next to a pump.</p>
+</div>
+
+<p>So AWOM now scales, and we can see it working. But look at what happened in this module: Dev changed galleries, flows, plug-in registrations and alert rules. Every one of those changes has to travel from <code>Contoso-AWOM-Dev</code> to Test and on to Prod without anyone clicking through it by hand at midnight. In the next module, Dev and Sam pick this up and build the road that every change travels on: solutions, environment variables, connection references and pipelines.</p>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-09-delegation-limits.html">Demo D9 · Delegation &amp; limits</a> shows a delegation warning in AWOM Field Inspector, exposes truncation with a data row limit of 5, fixes it, traces requests in Monitor, walks through a 429 with <code>Retry-After</code> in flow run history and reads the PPAC capacity page. Reusable snippets and KQL are in <a href="../code/performance/README.md">code/performance</a>.</p></div>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

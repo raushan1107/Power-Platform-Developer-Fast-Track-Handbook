@@ -1,0 +1,17 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "ServiceBusConnection__fullyQualifiedNamespace": "sb-contoso-awom-dev.servicebus.windows.net",
+    "WorkOrderQueueName": "workorder-events",
+    "MaximoBaseUrl": "http://localhost:7071/api",
+    "MaximoApiKey": "",
+    "DataverseUrl": "",
+    "RiskModelVersion": "sim-1.0",
+    "SimulateMaximoOutage": "false"
+  },
+  "Host": {
+    "LocalHttpPort": 7071
+  }
+}

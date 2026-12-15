@@ -1,0 +1,26 @@
+// Low-code alternative to WorkOrderValidation (Demo D5, Part F)
+// Dataverse Accelerator app -> Automated plug-in
+//   Name:            WO Validation (low-code)
+//   Table:           Work Order (cu_workorder)
+//   Run when:        Create and Update
+//   When to run:     Pre-operation
+//
+// Low-code plug-in features and syntax evolve quickly. Check the current Learn page
+// "Use low-code plug-ins in Dataverse" before relying on this in production.
+// NewRecord is the row being saved; OldRecord is the stored row (Update only).
+
+// R1 · block retired assets
+If(
+    !IsBlank(NewRecord.Asset) &&
+    LookUp(Assets, Asset = NewRecord.Asset.Asset).Status = 'Status (Assets)'.Retired,
+    Error({
+        Kind: ErrorKind.Validation,
+        Message: "Work order cannot be saved: the selected asset is Retired."
+    })
+);
+
+// R2 · approval flag (threshold hard-coded here; the C# plug-in reads cu_ApprovalThreshold)
+Set(
+    NewRecord.'Approval Required',
+    Coalesce(NewRecord.'Estimated Cost', 0) > 5000
+)

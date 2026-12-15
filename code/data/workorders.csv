@@ -1,0 +1,16 @@
+cu_title,asset_maximoassetid,cu_priority,cu_status,cu_estimatedcost,cu_approvalrequired,cu_duedate,cu_completedon,cu_maximowonum,cu_description
+Replace mechanical seal on Intake Pump P2,MX-100102,High,Submitted,7800.00,true,2026-12-18,,,Raised from inspection 2026-11-24 (Major Issue). Vibration above alarm and seal weeping.
+Replace seized Kirkby Lift Pump LP2,MX-100106,Emergency,Approved,42500.00,true,2026-12-16,,,Pump seized. Replace pump and motor set. Raised from failed inspection.
+Investigate pressure drop on rising main RM-04,MX-100107,High,Scheduled,12600.00,true,2026-12-20,,MX-WO-558821,Suspected leak between joints 3 and 5. Leak detection survey then repair.
+Repair cooling fan on Transformer T2,MX-100109,Medium,Completed,2300.00,false,2026-10-15,2026-10-12,MX-WO-557410,Fan bank 2 not running. Replace fan motor.
+Recalibrate PRV3 pilot valve,MX-100113,High,In Progress,3400.00,false,2026-12-15,,MX-WO-558102,PRV hunting. Strip and recalibrate pilot.
+Repair hydrant tee leak on DM-02,MX-100116,Low,Draft,850.00,false,2027-01-15,,,Minor leak at hydrant tee. Plan with next valve exercise.
+Clear inlet screen and replace impeller SP1,MX-100117,High,Submitted,9200.00,true,2026-12-19,,,Screen blockage and impeller wear found on 2026-11-10.
+Replace transmitter on Effluent Meter EM2,MX-100119,Medium,Approved,1650.00,false,2026-12-22,,,No signal from meter. Replace transmitter and recommission.
+Repair LV bushing hot spot on AT2,MX-100121,Emergency,Scheduled,6100.00,true,2026-12-15,,MX-WO-558950,Thermal scan found hot spot. Outage required.
+Service actuator on Control Valve CV5,MX-100125,Low,Draft,600.00,false,2027-01-20,,,Actuator slow to respond. Lubricate and test.
+Annual service Intake Pump P1,MX-100101,Medium,Completed,1200.00,false,2026-11-30,2026-11-24,MX-WO-557990,Planned annual service.
+Replace corroded joint 4 on RM-04,MX-100107,Medium,Rejected,5400.00,true,2027-01-10,,,Rejected: superseded by leak investigation WO.
+Oil sample and DGA on SGT1,MX-100120,Low,Cancelled,450.00,false,2026-12-05,,,Cancelled: covered by 2026-11-17 inspection.
+Replace Kirkby LP2 motor starter,MX-100106,High,Draft,3900.00,false,2027-01-05,,,Starter damaged by overload trips. Pair with pump replacement.
+Install vibration sensor on Intake Pump P2,MX-100102,Medium,Submitted,5600.00,true,2027-01-12,,,Continuous monitoring requested after repeated vibration findings.

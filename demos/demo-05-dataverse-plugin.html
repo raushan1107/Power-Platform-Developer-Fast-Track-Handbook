@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo D5 · Server-side Logic: a Dataverse Plug-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D5</div>
+<span class="kicker">Demo D5 · supports Module 04</span>
+<h1>Server-side Logic: a Dataverse Plug-in</h1>
+<p class="lead">In Demo D4 the approval flow asked one question, "is <code>cu_approvalrequired</code> set?", and trusted the answer. In this demo Dev writes the code that answers it. Back in D1, ADR-0004 said the $5,000 threshold would be enforced server-side from an environment variable; this is where we keep that promise. Two AWOM rules must hold no matter how a work order is saved: never on a Retired asset, and flag approval when the cost is over the configured threshold. This demo builds <code>Contoso.AWOM.Plugins.WorkOrderValidation</code> from <code>pac plugin init</code>, registers it in the PreOperation stage with filtering attributes and a pre-image, proves it from three channels, debugs it, and puts it in a solution. Then it shows the same rules as a low-code plug-in.</p>
+
+<div class="glance">
+  <div><b>Aim</b>Show where and how to enforce integrity rules inside the Dataverse transaction.</div>
+  <div><b>You will show</b><code>pac plugin init</code>; PluginBase pattern; Target, images, env var query; <code>InvalidPluginExecutionException</code>; PRT registration with filtering attributes and pre-image; Plug-in Trace Log; Plug-in Profiler; add to solution; low-code alternative.</div>
+  <div><b>Where you work</b>VS Code or Visual Studio · PowerShell with <code>pac</code> · Plug-in Registration Tool · AWOM Back Office · make.powerapps.com</div>
+  <div><b>Ready-made assets</b><a href="../code/plugin/WorkOrderValidation.cs">WorkOrderValidation.cs</a> · <a href="../code/plugin/PluginBase.cs">PluginBase.cs</a> · <a href="../code/plugin/Contoso.AWOM.Plugins.csproj">.csproj</a> · <a href="../code/plugin/lowcode-alternative.powerfx">low-code alternative</a> · <a href="../code/plugin/README.md">README</a></div>
+  <div><b>Fallback</b>Pre-registered assembly (registered during rehearsal, steps disabled): enable the steps in PRT and run the tests; show trace-log rows captured during rehearsal.</div>
+</div>
+
+<!-- ===================================================== -->
+<figure class="fig" data-demo-route>
+  <div class="canvas">
+  <svg viewBox="0 0 820 210" role="img" aria-label="Demo D5 route: 6 parts">
+    <rect x="10" y="20" width="122" height="170" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">Why a</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">plug-in, and</text><text x="24" y="116" font-size="12" font-weight="700" class="s-ink">the project</text><path d="M133 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M142 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="146" y="20" width="122" height="170" rx="12" class="s-teal-soft"/><circle cx="170" cy="46" r="14" class="s-teal"/><text x="170" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="192" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="160" y="84" font-size="12" font-weight="700" class="s-ink">Walk the code</text><path d="M268 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M277 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="281" y="20" width="122" height="170" rx="12" class="s-blue-soft"/><circle cx="305" cy="46" r="14" class="s-blue"/><text x="305" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="327" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="295" y="84" font-size="12" font-weight="700" class="s-ink">Register with</text><text x="295" y="100" font-size="12" font-weight="700" class="s-ink">the Plug-in</text><text x="295" y="116" font-size="12" font-weight="700" class="s-ink">Registration</text><text x="295" y="132" font-size="12" font-weight="700" class="s-ink">Tool</text><path d="M404 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M413 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="417" y="20" width="122" height="170" rx="12" class="s-amber-soft"/><circle cx="441" cy="46" r="14" class="s-amber"/><text x="441" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="463" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="431" y="84" font-size="12" font-weight="700" class="s-ink">Prove it from</text><text x="431" y="100" font-size="12" font-weight="700" class="s-ink">three</text><text x="431" y="116" font-size="12" font-weight="700" class="s-ink">channels</text><path d="M540 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M549 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="553" y="20" width="122" height="170" rx="12" class="s-brand-soft"/><circle cx="577" cy="46" r="14" class="s-brand"/><text x="577" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="599" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="567" y="84" font-size="12" font-weight="700" class="s-ink">Debug: trace</text><text x="567" y="100" font-size="12" font-weight="700" class="s-ink">log and</text><text x="567" y="116" font-size="12" font-weight="700" class="s-ink">profiler</text><path d="M675 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M684 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="688" y="20" width="122" height="170" rx="12" class="s-teal-soft"/><circle cx="712" cy="46" r="14" class="s-teal"/><text x="712" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">F</text><text x="734" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="702" y="84" font-size="12" font-weight="700" class="s-ink">Ship it in</text><text x="702" y="100" font-size="12" font-weight="700" class="s-ink">the solution,</text><text x="702" y="116" font-size="12" font-weight="700" class="s-ink">and the</text><text x="702" y="132" font-size="12" font-weight="700" class="s-ink">low-code</text><text x="702" y="148" font-size="12" font-weight="700" class="s-ink">alternative</text>
+  </svg>
+  </div>
+  <figcaption><b>Demo route · D5.</b> 6 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+</figure>
+<h2 id="s1"><span class="num">D5.1</span>Before class</h2>
+<p>Tooling and NuGet restores are the enemy of a live code demo. I install and build everything once, register and test it in rehearsal, and then disable the steps so I can either register live or simply switch them back on.</p>
+<ol class="steps">
+  <li><b>Tools (once).</b> Install the .NET SDK (6 or later), and Power Platform CLI (<code>dotnet tool install --global Microsoft.PowerApps.CLI.Tool</code>, or the Power Platform Tools extension for VS Code). Check with <code>pac --version</code> and <code>dotnet --list-sdks</code>. Visual Studio 2022 is needed only for the Profiler replay (Part E).</li>
+  <li><b>Authenticate.</b>
+    <div class="code" data-title="PowerShell"><pre><code>pac auth create --name awom-dev --environment https://contoso-awom-dev.crm.dynamics.com
+pac auth list
+pac org who</code></pre></div>
+    <div class="expect"><code>pac org who</code> shows Contoso-AWOM-Dev and your user.</div></li>
+  <li><b>Create and build the project.</b> Run Part A's commands once in rehearsal so NuGet packages are cached. Keep the built DLL.</li>
+  <li><b>Check the model.</b> In <code>ContosoAWOM</code>: <i>Asset · Status</i> choice values (Retired expected 415200003; adjust the constant in <code>WorkOrderValidation.cs</code> if different), <i>Work Order</i> has <code>cu_estimatedcost</code> (currency) and <code>cu_approvalrequired</code> (yes/no), env var <code>cu_ApprovalThreshold</code> exists with default 5000 and <b>no</b> current value yet.</li>
+  <li><b>Seed data.</b> Assets: <i>Pump Station 7 – Pump A</i> (Operational) and <i>Old Valve V-12</i> (Retired).</li>
+  <li><b>Enable the Plug-in Trace Log.</b> <span class="ui">make.powerapps.com</span> → gear → <span class="ui">Advanced settings</span> → <span class="ui">Settings</span> → <span class="ui">Administration</span> → <span class="ui">System Settings</span> → <span class="ui">Customization</span> tab → <i>Enable logging to plug-in trace log</i> = <b>All</b>. (In the Power Platform admin center the same setting is under the environment's <span class="ui">Settings</span> → <span class="ui">Product</span>; location varies by release.)</li>
+  <li><b>Rehearse, then reset.</b> Register and test once. Then in PRT, right-click each step → <span class="ui">Disable</span> (fallback), or unregister the assembly if you will register live.</li>
+  <li><b>Tabs to open.</b> Project folder in VS Code; PowerShell at the project folder; AWOM Back Office on <i>New Work Order</i>; the solution in make.powerapps.com.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">D5.2</span>The demo, step by step</h2>
+<p>We follow the plug-in's whole life: why it has to exist, the code, how it's wired into Dataverse, proof that it holds from every channel, how you debug it when it misbehaves, and how it ships. Each part uses what the previous one produced, from a project folder to a DLL to a registered step to a solution component.</p>
+
+<div class="demo-part"><span class="k">Part A</span>Why a plug-in, and the project</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Picture this. Priya raises a work order on <i>Old Valve V-12</i> from her phone. That valve was retired last month in Maximo. Nobody should be spending money on it, and Marcus shouldn't have to catch it by eye. We've now seen three places logic can live, so let's rule them out one by one. A canvas-app check protects one screen. A flow runs after the save, too late to stop it. A business rule can't read the asset's status on another table. So this rule goes into the Dataverse pipeline, before the write, in the same transaction. That's a PreOperation plug-in.</p></div>
+<ol class="steps">
+  <li>Show the project creation (pre-run, or live if the network is good):
+    <div class="code" data-title="PowerShell"><pre><code>mkdir Contoso.AWOM.Plugins; cd Contoso.AWOM.Plugins
+pac plugin init
+Remove-Item Plugin1.cs
+# copy WorkOrderValidation.cs from handbook/code/plugin
+dotnet build -c Release</code></pre></div></li>
+  <li>Open the generated <code>.csproj</code>. Point out: <code>net462</code> (sandbox runs .NET Framework 4.6.2), <code>Microsoft.CrmSdk.CoreAssemblies</code>, a strong-name key (classic assemblies must be signed).
+  <div class="expect">Build succeeds; <code>bin\Release\net462\Contoso.AWOM.Plugins.dll</code> exists.</div></li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>If you've built Maximo automation scripts on an object launch point with "before save", you already know this pattern: the rule runs inside the save, and if it says no, nothing is written. A PreOperation plug-in is the Dataverse equivalent. The project details matter because the sandbox is strict: .NET Framework 4.6.2 and a signed assembly, or registration simply fails.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Which of the three alternatives would have been 'good enough' for the approval flag alone, and why did we still choose a plug-in?" (A flow could set it after the save, but there's a window where the row exists without the flag, and the D4 flow might read it too early.)</p></div>
+
+<div class="demo-part"><span class="k">Part B</span>Walk the code</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>We have a project that builds. Now let's read what's inside it, slowly, because this is code that runs on every work order save for every user, Priya's phone and Marcus's back office alike. Three things to watch: the plug-in holds no state between calls, it reads only what it needs, and it changes the record before it is written instead of updating it afterwards.</p></div>
+<ol class="steps">
+  <li>Open <code>PluginBase.cs</code>. Show <code>Execute</code> building a <code>LocalPluginContext</code> per call, the entry/exit traces, and the catch blocks that let <code>InvalidPluginExecutionException</code> through untouched.</li>
+  <li>Open <code>WorkOrderValidation.cs</code> and walk the main method:
+    <div class="code" data-title="code/plugin/WorkOrderValidation.cs · ExecuteDataversePlugin (abridged)"><pre><code>var context = localPluginContext.PluginExecutionContext;
+
+if (!string.Equals(context.PrimaryEntityName, "cu_workorder", StringComparison.OrdinalIgnoreCase)
+    || context.Stage != 20
+    || !(context.MessageName == "Create" || context.MessageName == "Update"))
+{
+    localPluginContext.Trace("Mis-registered. Exiting.");
+    return;
+}
+
+if (!context.InputParameters.Contains("Target") || !(context.InputParameters["Target"] is Entity target))
+    return;
+
+var isCreate = context.MessageName == "Create";
+Entity preImage = null;
+if (!isCreate &amp;&amp; context.PreEntityImages.Contains("PreImage"))
+    preImage = context.PreEntityImages["PreImage"];
+
+var service = localPluginContext.PluginUserService;
+
+// R1 · Retired asset
+if (isCreate || target.Contains("cu_assetid"))
+{
+    var assetRef = target.GetAttributeValue&lt;EntityReference&gt;("cu_assetid");
+    if (assetRef != null) ValidateAssetIsNotRetired(localPluginContext, service, assetRef);
+}
+
+// R2 · approval flag
+if (isCreate || target.Contains("cu_estimatedcost"))
+{
+    var cost = GetEffectiveMoney(target, preImage, "cu_estimatedcost");
+    var threshold = GetApprovalThreshold(localPluginContext, service);
+    target["cu_approvalrequired"] = cost.HasValue &amp;&amp; cost.Value &gt; threshold;
+}</code></pre></div>
+    <dl class="read-like">
+      <dt>Guard clause</dt><dd>If someone registers the class on the wrong table or stage, it exits with a trace instead of doing damage.</dd>
+      <dt>target.Contains(…)</dt><dd>On Update, Target holds only changed columns. "Contains" means "is being changed in this save".</dd>
+      <dt>R1 only when the asset changes</dt><dd>A WO raised before the asset was retired can still be progressed and completed. That is a business decision; write it down in the ADR.</dd>
+      <dt>target["cu_approvalrequired"]</dt><dd>Set in PreOperation, so it is saved in the same write. No second update, no flow loop, no extra audit row.</dd>
+    </dl></li>
+  <li>Show <code>ValidateAssetIsNotRetired</code>:
+    <div class="code" data-title="WorkOrderValidation.cs · R1"><pre><code>var asset = service.Retrieve("cu_asset", assetRef.Id,
+    new ColumnSet("cu_status", "cu_assetnumber", "cu_name"));   // never ColumnSet(true)
+
+if (asset.GetAttributeValue&lt;OptionSetValue&gt;("cu_status")?.Value == AssetStatusRetired)
+{
+    throw new InvalidPluginExecutionException(OperationStatus.Failed,
+        $"Work order cannot be saved: asset {number} ({name}) is Retired. " +
+        "Choose an operational asset, or ask an AWOM Administrator to reinstate the asset.");
+}</code></pre></div></li>
+  <li>Show <code>GetApprovalThreshold</code>:
+    <div class="code" data-title="WorkOrderValidation.cs · env var with fallback"><pre><code>var query = new QueryExpression("environmentvariabledefinition")
+{
+    ColumnSet = new ColumnSet("schemaname", "defaultvalue"),
+    TopCount = 1
+};
+query.Criteria.AddCondition("schemaname", ConditionOperator.Equal, "cu_ApprovalThreshold");
+
+var valueLink = query.AddLink("environmentvariablevalue",
+    "environmentvariabledefinitionid", "environmentvariabledefinitionid", JoinOperator.LeftOuter);
+valueLink.EntityAlias = "v";
+valueLink.Columns = new ColumnSet("value");
+
+// current value ("v.value") → default value → 5000m fallback</code></pre></div>
+    <dl class="read-like">
+      <dt>Two tables</dt><dd>An environment variable is a <i>definition</i> (schema name, type, default value) plus an optional <i>value</i> row (the current value, set per environment at deployment).</dd>
+      <dt>LeftOuter</dt><dd>Returns the definition even when no current value exists, so the default is still available.</dd>
+      <dt>Fallback</dt><dd>If the query fails, the save is not blocked: the plug-in uses 5000 and writes a trace line.</dd>
+      <dt>No static cache</dt><dd>Caching in a static field is tempting but shares state across threads and keeps stale values after a deployment. One indexed query per save is cheap.</dd>
+    </dl></li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>The environment variable query is ADR-0004 in code: the threshold lives in configuration, so Elena's team can change it per environment without Dev rebuilding anything. Throwing <code>InvalidPluginExecutionException</code> with a sentence a planner can understand is the difference between a support ticket and a user fixing their own mistake. And statelessness isn't a style preference; it's a correctness requirement in a multi-threaded host.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"What would happen if I stored the threshold in a private field and set it inside <code>Execute</code>?" (Answer: Dataverse reuses plug-in instances across concurrent requests. One user's value could leak into another user's save, and changes after deployment might not be seen.)</p></div>
+
+<div class="demo-part"><span class="k">Part C</span>Register with the Plug-in Registration Tool</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>The code is sound, but right now it's just a DLL on my laptop. Dataverse doesn't know it exists. Registration is how we tell Dataverse when to call it, and here's the thing most people miss: registration is where performance is won or lost. The filtering attributes decide how often the code runs; the image decides how often it has to query.</p></div>
+<ol class="steps">
+  <li>Launch PRT: <code>pac tool prt</code>. <span class="ui">Create New Connection</span> → <i>Office 365</i> → <i>Display list of available organizations</i> → sign in → choose <code>Contoso-AWOM-Dev</code>.</li>
+  <li><span class="ui">Register</span> → <span class="ui">Register New Assembly</span> → browse to <code>bin\Release\net462\Contoso.AWOM.Plugins.dll</code> → tick <i>WorkOrderValidation</i> → Isolation mode <i>Sandbox</i>, Location <i>Database</i> → <span class="ui">Register Selected Plugins</span>.
+  <div class="expect">Assembly <i>Contoso.AWOM.Plugins</i> appears with plug-in type <i>Contoso.AWOM.Plugins.WorkOrderValidation</i>.</div></li>
+  <li>Right-click the plug-in type → <span class="ui">Register New Step</span>: Message <code>Create</code>, Primary Entity <code>cu_workorder</code>, Event Pipeline Stage <i>PreOperation</i>, Execution Mode <i>Synchronous</i>, Run in User's Context <i>Calling User</i>, Deployment <i>Server</i> → <span class="ui">Register New Step</span>.</li>
+  <li>Register a second step: Message <code>Update</code>, Primary Entity <code>cu_workorder</code>, <b>Filtering Attributes</b> → <span class="ui">…</span> → untick all, tick <code>cu_assetid</code> and <code>cu_estimatedcost</code>. Stage <i>PreOperation</i>, Synchronous.</li>
+  <li>Select the Update step → <span class="ui">Register New Image</span>: Image Type <i>Pre Image</i>, Name <code>PreImage</code>, Entity Alias <code>PreImage</code>, Parameters <code>cu_assetid</code>, <code>cu_estimatedcost</code> → <span class="ui">Register Image</span>.
+  <div class="expect">Tree shows the assembly → plug-in → two steps; the Update step has one pre-image.</div></li>
+</ol>
+<div class="shot"><b>Screenshot slot · Register New Step for Update with filtering attributes</b>Replace with your tenant screenshot: Plug-in Registration Tool → Contoso.AWOM.Plugins.WorkOrderValidation → Register New Step (Message Update, cu_workorder, PreOperation, Filtering Attributes dialog showing cu_assetid and cu_estimatedcost)</div>
+<div class="shot"><b>Screenshot slot · Pre-image registration</b>Replace with your tenant screenshot: Plug-in Registration Tool → Update step → Register New Image (Pre Image, alias PreImage, two attributes)</div>
+<div class="callout tip"><div class="label">Tip · after the first registration</div>
+<p>For later code changes, rebuild and run <code>pac plugin push --pluginId &lt;assembly id&gt;</code> (the ID is in PRT's assembly properties), or use <span class="ui">Update</span> in PRT. Keep the assembly's major and minor version the same for in-place updates.</p></div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Remember the trigger filtering in D4? This is the same idea one layer down. Filtering attributes mean the plug-in runs only when the asset or the cost changes, not when Priya edits a description. The pre-image hands the plug-in the old values for free, so it doesn't need an extra query to know what the asset was before. Two small settings, and the cost of this rule on a busy day drops sharply.</p></div>
+
+<div class="demo-part"><span class="k">Part D</span>Prove it from three channels</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>It's registered. Now let's go back to Priya and <i>Old Valve V-12</i> and see whether the story from Part A has a different ending. And I don't want to prove it from one place only. I'll try the same thing from the app, from a flow-style API call and through a change of configuration, without touching the code.</p></div>
+<ol class="steps">
+  <li>In <i>AWOM Back Office</i> → <span class="ui">+ New</span> work order, title <i>Replace gate valve</i>, Asset <i>Old Valve V-12</i> (Retired), cost 800 → <span class="ui">Save</span>.
+  <div class="expect">A "Business Process Error" dialog with the message: <i>Work order cannot be saved: asset AST-0000xx (Old Valve V-12) is Retired …</i>. No row is created.</div></li>
+  <li>Change the asset to <i>Pump Station 7 – Pump A</i>, cost 7,500 → <span class="ui">Save</span>.
+  <div class="expect">Saved. <i>Approval Required</i> = Yes, although nobody set it.</div></li>
+  <li>Edit cost to 3,000 → Save. <div class="expect">Approval Required = No.</div></li>
+  <li>Second channel (API): in PowerShell or a REST client, try the same Retired-asset create through the Web API. A quick way without extra tools is <span class="ui">make.powerautomate.com</span> → an instant flow with <i>Add a new row</i> (Work Orders, asset = Old Valve V-12) → <span class="ui">Test</span>.
+  <div class="expect">The action fails with HTTP 400 and the same plug-in message in the error body. Same rule, different channel.</div></li>
+  <li>Configuration change: in the solution, open <code>cu_ApprovalThreshold</code> → <span class="ui">+ New value</span> → <code>2500</code> → Save. Re-save the WO with cost 3,000 (change it to 3,001 so the column is in the update).
+  <div class="expect">Approval Required = Yes. The current value now wins over the default, with no redeployment of code.</div></li>
+</ol>
+<div class="shot"><b>Screenshot slot · Business Process Error from the plug-in</b>Replace with your tenant screenshot: AWOM Back Office → New Work Order with Retired asset → Save → error dialog</div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>This is separation of concerns proven, not just claimed. The app, the API and a configuration change all hit the same rule because it lives with the data. Compare that with the D1 critique row "approval rule in the canvas app": that version would have passed the first test and failed the second. And the threshold change shows loose coupling paying off: Elena's policy changed, and no code was deployed.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"If the D4 flow <code>WO | Approval on Submit</code> is on, what will it do with the 3,001 work order when it is submitted?" (Answer: it reads <code>cu_approvalrequired</code> = Yes and calls <code>CHILD | Request Approval</code>. The plug-in decides; the flow orchestrates.)</p></div>
+
+<div class="demo-part"><span class="k">Part E</span>Debug: trace log and profiler</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>Everything worked. Now imagine it's three months later and a planner reports that a work order "should have needed approval but didn't". How would your support team find out why? Let's look at what the plug-in left behind on every run we just did, and then at how Dev would step through a real execution.</p></div>
+<ol class="steps">
+  <li>In make.powerapps.com → <span class="ui">Advanced settings</span> → <span class="ui">Settings</span> → <span class="ui">Customization</span> → <span class="ui">Plug-In Trace Log</span> (or PRT → <span class="ui">Plug-in Trace Viewer</span>). Open the newest row for <i>Contoso.AWOM.Plugins.WorkOrderValidation</i>.
+  <div class="expect">Message block shows lines such as <code>[+3ms] - [ExecuteDataversePlugin] - Message=Update Depth=1 …</code>, <code>Threshold from current value: 2500</code>, <code>R2: cost=3001 threshold=2500 -&gt; cu_approvalrequired=True</code>, plus execution duration and correlation ID.</div></li>
+  <li>Profiler (show, then stop): PRT → <span class="ui">Install Profiler</span> → select the Update step → <span class="ui">Start Profiling</span> → <i>Persist to Entity</i> → save a WO change in the app → PRT → <span class="ui">Debug</span> (Replay Plug-in Execution) → choose the profile and the DLL → in Visual Studio, <span class="ui">Debug</span> → <span class="ui">Attach to Process</span> → <code>PluginRegistration.exe</code>, set a breakpoint in <code>GetApprovalThreshold</code> → <span class="ui">Start Execution</span>.
+  <div class="expect">The breakpoint is hit with the real context replayed locally. Variables show Target, PreImage and the threshold.</div></li>
+  <li>Stop profiling on the step and <span class="ui">Uninstall Profiler</span>.</li>
+</ol>
+<div class="shot"><b>Screenshot slot · Plug-in Trace Log row</b>Replace with your tenant screenshot: Advanced settings → Customization → Plug-In Trace Log → WorkOrderValidation row (Message Block expanded)</div>
+<div class="callout trap"><div class="label">Common trap</div>
+<p>Leaving trace logging on <b>All</b> in production, or forgetting to stop the profiler. Both add overhead and data. Use <b>Exception</b> in production; trace logs are cleaned up automatically after a short period (24 hours by default at time of writing).</p></div>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>The trace lines answer the support question directly: which threshold was used, where it came from, and what the plug-in decided. That's why the code traces its reasoning, not just "entered" and "exited". The profiler is for the harder cases, where you need the real production context replayed on your own machine. It's the closest thing to attaching a debugger to the server.</p></div>
+
+<div class="demo-part"><span class="k">Part F</span>Ship it in the solution, and the low-code alternative</div>
+<div class="callout say"><div class="label">Set the scene</div>
+<p>The plug-in is registered in Dev and we can debug it. But registered in Dev is not the same as deployable. If it isn't in the solution, it won't reach Test, and someone will spend an afternoon wondering why the rule "stopped working". So let's ship it properly, and then I'll show you the low-code way to get the same result.</p></div>
+<ol class="steps">
+  <li>make.powerapps.com → <span class="ui">Solutions</span> → <code>ContosoAWOM</code> → <span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span> → <span class="ui">Plug-in assembly</span> → <i>Contoso.AWOM.Plugins</i> → <span class="ui">Add</span>.</li>
+  <li><span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span> → <span class="ui">Plug-in step</span> → select both <i>WorkOrderValidation</i> steps → <span class="ui">Add</span>.
+  <div class="expect">Solution objects list the assembly and the two SDK message processing steps. Adding the assembly alone does not bring its steps.</div></li>
+  <li>Show the low-code version (no need to create it live): Dataverse Accelerator app → <span class="ui">Automated plug-in</span>, table Work Order, Create and Update, Pre-operation:
+    <div class="code" data-title="code/plugin/lowcode-alternative.powerfx"><pre><code>If(
+    !IsBlank(NewRecord.Asset) &amp;&amp;
+    LookUp(Assets, Asset = NewRecord.Asset.Asset).Status = 'Status (Assets)'.Retired,
+    Error({ Kind: ErrorKind.Validation,
+            Message: "Work order cannot be saved: the selected asset is Retired." })
+);
+Set(NewRecord.'Approval Required', Coalesce(NewRecord.'Estimated Cost', 0) &gt; 5000)</code></pre></div></li>
+</ol>
+<div class="callout trainer"><div class="label">Explain why</div>
+<p>Same rules, a tenth of the code, no build or registration. What you give up: rich tracing, unit tests in a pipeline, full SDK control, and the env-var lookup is harder. Notice the low-code version hard-codes 5000, which is exactly what ADR-0004 rejected. Pick by team skills and how critical the rule is. Low-code plug-in features change fast, so check Learn before you commit.</p></div>
+<div class="callout plain"><div class="label">Ask the room</div>
+<p>"Who in your team would maintain this rule in two years: a C# developer or a maker? Does that change your choice?"</p></div>
+<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects of a rule that lived only in one front end and was bypassed by an import or integration.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">D5.3</span>If something goes wrong</h2>
+<div class="table-wrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td><code>dotnet build</code> fails: reference assemblies for .NETFramework 4.6.2 not found</td><td>Targeting pack missing</td><td>Keep the <code>Microsoft.NETFramework.ReferenceAssemblies</code> package reference, or install the 4.6.2 developer pack</td></tr>
+<tr><td>PRT: "Assembly must be strong-name signed"</td><td>Signing disabled or key missing</td><td>Use the key from <code>pac plugin init</code>; or <code>sn -k</code> and set <code>AssemblyOriginatorKeyFile</code></td></tr>
+<tr><td>Saving any WO fails with "An unexpected error occurred in …WorkOrderValidation"</td><td>Usually a wrong logical name or column type (e.g. <code>cu_estimatedcost</code> not currency)</td><td>Read the trace log row; fix the constant; rebuild; <code>pac plugin push</code></td></tr>
+<tr><td>Retired asset is not blocked</td><td>Retired choice value differs from 415200003; step disabled; step registered on PostOperation</td><td>Check the choice value and the step's stage/state in PRT</td></tr>
+<tr><td>Approval Required not updated when cost changes</td><td>Filtering attributes missing <code>cu_estimatedcost</code>, or the form did not send the column (value unchanged)</td><td>Edit the step's filtering attributes; change the value</td></tr>
+<tr><td>Threshold change ignored</td><td>Env var <i>current value</i> not saved, or value stored with a comma decimal separator</td><td>Set the current value to <code>2500</code>; check trace line "Threshold from …"</td></tr>
+<tr><td>No trace log rows</td><td>Trace setting is Off or Exception</td><td>Set to All (dev only)</td></tr>
+<tr><td>Profiler replay does not hit breakpoints</td><td>Different DLL/PDB than the one registered; VS not attached to PRT</td><td>Replay with the exact build output; attach to <code>PluginRegistration.exe</code></td></tr>
+<tr><td>Assembly missing after solution import in Test</td><td>Steps not added to the solution, or assembly added after export</td><td>Add both steps explicitly; re-export</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">D5.4</span>Debrief: connect back to the concepts</h2>
+<p>Priya can no longer raise a work order on a retired valve, from any channel. The approval flag that D4's flow trusts is now set by the server, from a threshold Elena's team can change without a deployment. And when something looks wrong, support has trace lines that explain the decision. ADR-0004 from D1 is now running code. Here's the mapping:</p>
+<ul>
+  <li><b>Separation of concerns</b> (<a href="../modules/01-design-principles.html#s3">Module 01</a>): the rule lives with the data, so the app, the flow, the API and the Maximo sync all obey it.</li>
+  <li><b>Pipeline and transactions</b> (<a href="../modules/04-automate-dataverse-best-practices.html#s9">Module 04 · 04.9</a>): PreOperation can block the save and change the Target before the write.</li>
+  <li><b>Plug-in practices</b> (<a href="../modules/04-automate-dataverse-best-practices.html#s10">04.10</a>): stateless, explicit columns, filtering attributes, pre-image, tracing, actionable error messages.</li>
+  <li><b>Loose coupling</b>: the threshold is an environment variable, set per environment through deployment settings in <a href="demo-10-alm-pipelines.html">Demo D10</a>.</li>
+  <li><b>ALM</b>: the assembly and its steps are solution components; they move with the solution (<a href="../modules/07-alm-devops.html">Module 07</a>).</li>
+</ul>
+<div class="callout trainer"><div class="label">Discussion questions for the learner</div>
+<ol>
+  <li>Which of your Maximo automation scripts (object launch points, before save) would become PreOperation plug-ins if the front end moved to Dataverse, and which would be better as asynchronous flows?</li>
+  <li>Your support team owns production. What would they need from this plug-in to diagnose an issue at 07:00: which trace lines, which log rows in <code>cu_integrationlog</code>, which alert?</li>
+</ol></div>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">D5.5</span>Clean-up</h2>
+<ul>
+  <li>Remove the current value of <code>cu_ApprovalThreshold</code> (or set it back to 5000) so later demos use the default.</li>
+  <li>Set the Plug-in Trace Log setting back to <b>Exception</b>.</li>
+  <li>Make sure the profiler is uninstalled.</li>
+  <li>Keep the assembly and steps registered: <a href="demo-04-modular-flows-error-handling.html">Demo D4</a> relies on <code>cu_approvalrequired</code> and <a href="demo-10-alm-pipelines.html">Demo D10</a> deploys them.</li>
+</ul>
+<p>In the next demo, we step outside Dataverse. Priya wants to know how risky an asset is before she raises a work order, and that risk score is calculated in Azure. Dev wraps an Azure Function as a custom connector, so Priya's app and the Maximo flow can call it like any other connector.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>

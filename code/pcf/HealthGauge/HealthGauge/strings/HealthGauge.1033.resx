@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="HealthGauge_Display_Key" xml:space="preserve"><value>Contoso Health Gauge</value></data>
+  <data name="HealthGauge_Desc_Key" xml:space="preserve"><value>Semicircular gauge for an asset health score (0-100) with optional slider.</value></data>
+  <data name="HealthScore_Display_Key" xml:space="preserve"><value>Health score</value></data>
+  <data name="HealthScore_Desc_Key" xml:space="preserve"><value>Whole number column from 0 to 100, for example cu_healthscore.</value></data>
+  <data name="WarningThreshold_Display_Key" xml:space="preserve"><value>Warning threshold</value></data>
+  <data name="WarningThreshold_Desc_Key" xml:space="preserve"><value>Scores below this value show as Warning. Default 60.</value></data>
+  <data name="CriticalThreshold_Display_Key" xml:space="preserve"><value>Critical threshold</value></data>
+  <data name="CriticalThreshold_Desc_Key" xml:space="preserve"><value>Scores below this value show as Critical. Default 40.</value></data>
+  <data name="AllowEdit_Display_Key" xml:space="preserve"><value>Allow editing</value></data>
+  <data name="AllowEdit_Desc_Key" xml:space="preserve"><value>Show the slider when the field is editable.</value></data>
+  <data name="AllowEdit_Yes_Key" xml:space="preserve"><value>Yes</value></data>
+  <data name="AllowEdit_No_Key" xml:space="preserve"><value>No</value></data>
+  <data name="Slider_Label_Key" xml:space="preserve"><value>Set health score</value></data>
+  <data name="Band_good_Key" xml:space="preserve"><value>Good</value></data>
+  <data name="Band_warning_Key" xml:space="preserve"><value>Warning</value></data>
+  <data name="Band_critical_Key" xml:space="preserve"><value>Critical</value></data>
+  <data name="Band_empty_Key" xml:space="preserve"><value>No score</value></data>
+</root>

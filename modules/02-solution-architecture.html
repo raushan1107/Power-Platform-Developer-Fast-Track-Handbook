@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Solution Architecture and Component Selection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js"></script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="Handbook navigation"></nav>
+<main>
+
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 02</div>
+<span class="kicker">Module 02 · Solution architecture</span>
+<h1>Solution Architecture and Component Selection</h1>
+<p class="lead">Let me tell you what I think architecture on Power Platform really is. It is three choices you make early and change rarely: which product carries each requirement, how the data is shaped and owned in Dataverse, and which environments the solution lives in. Get these right and everything else (flows, plug-ins, pipelines) slots in. Get them wrong and no amount of clever Power Fx will save you.</p>
+
+<div class="meta-row">
+  <span class="pill">Audience: architect / pro-developer</span>
+  <span class="pill">Demo: <a href="../demos/demo-02-dataverse-model-environments.html">D2 · Dataverse model &amp; environments</a></span>
+  <span class="pill">Case: Contoso Utilities AWOM</span>
+  <span class="pill">Builds on: <a href="01-design-principles.html">Module 01</a></span>
+</div>
+
+<div class="box why">
+  <h3>Why should you care?</h3>
+  <p>Here's the thing: some decisions on this platform are one-way doors. A table's ownership type cannot be changed after it is created. A relationship's cascade behaviour decides whether deleting one asset silently deletes 4,000 inspections. An environment created in the wrong geography means a support ticket and a migration. You have probably lived the equivalent elsewhere: a Maximo object structure that everyone now depends on, or an Oracle Fusion integration keyed on the wrong identifier. This module is about recognising the one-way doors and walking through each one deliberately.</p>
+</div>
+
+<div class="callout imagine"><div class="label">Picture this · Contoso Utilities, the week after the design workshop</div>
+<p>The AWOM design document from Module 01 is signed off, and the room is buzzing. Priya, a field technician in the North region, wants "an app on my phone that works in the pump house basement where there's no signal". Marcus, the planner, wants "a proper list of every work order I can filter, sort and bulk-update, not another phone screen". Elena, the operations manager, wants to approve anything over $5,000 from Teams without logging in to three systems. Sam, the platform admin, asks the quiet question nobody else has asked yet: "Which environment is this going into, and who is paying for the licences?"</p>
+<p>And then Dev, the pro developer, opens the maker portal, clicks <span class="ui">+ New table</span>, and pauses. "Is an asset user-owned or team-owned? Do I delete inspections when the asset is deleted? Is the Maximo asset ID the key, or our own number?" Nobody in the room is sure. Every one of those answers is hard to undo.</p></div>
+
+<p>This is exactly the kind of problem this module is about. Each person in that room is asking a different architecture question: which product, what licence, what data shape, who owns the record, how it talks to Maximo, and where it all lives. I'm going to take them one at a time, in the order you would actually decide them on a real project.</p>
+
+<div class="box objectives">
+  <h4>By the end you can</h4>
+  <ul>
+    <li>Choose between canvas, model-driven, Power Pages, cloud flows, Power BI, Copilot Studio and Azure for a given requirement, and defend the choice with a decision tree.</li>
+    <li>Explain the licensing consequences of a design at a qualitative level (premium connectors, Dataverse, per-app vs per-user, pay-as-you-go) and know where to verify current terms.</li>
+    <li>Design a Dataverse model: table types, column types (including formula, rollup, autonumber, file and image), global vs local choices, relationships, cascade behaviours, alternate keys and ownership.</li>
+    <li>Decide which system masters which data when Dataverse sits beside IBM Maximo, and pick an integration pattern (synchronous, asynchronous event, batch, virtual, analytics link) for each interface.</li>
+    <li>Design an environment strategy with developer environments, Dev/Test/Prod, Managed Environments, environment groups and rules, a pipelines host, data residency and capacity in mind.</li>
+  </ul>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="s1"><span class="num">02.1</span>Where this module fits</h2>
+<p>In <a href="01-design-principles.html">Module 01</a> we took requirement R-07 and turned it into decisions using six principles. But principles alone don't tell you <em>which</em> box to draw. So think of this module as the catalogue those decisions draw from: the products, the data-modelling building blocks, the integration patterns and the environment topology. Once we have the catalogue, Module 03 goes deep on building the apps, Module 04 on flows and Dataverse logic, and Module 05 on pro-code extensions.</p>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>Architecture is choosing where each thing lives. The UI lives in an app. The rules live on the server. The data lives in Dataverse or in Maximo, and one of them is the boss for each kind of record. The solution lives in environments that keep makers, testers and users apart.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer</div>
+<p>If you come from Maximo, you already know this module. It is the equivalent of designing your object structures, your integration framework (MIF) endpoints and your DEV/TEST/PROD servers before anyone writes an automation script. If you come from SharePoint and Nintex, it is the moment you decide which list holds what and which site collection it lives in, before the first workflow. The vocabulary is different; the discipline is identical.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s2"><span class="num">02.2</span>Choosing components</h2>
+<p>Let's start with Priya, Marcus and Elena, because they disagreed about what "the app" should be. The truth is they were all right, because they were describing different requirements.</p>
+<p>Here is the idea. Every requirement has a <b>primary consumer</b> (who or what uses it) and a <b>shape</b> (form-over-data, task, conversation, analysis, background process, integration). Those two facts select the component far more reliably than feature lists do.</p>
+<p>You have seen what happens when a team skips this step. A pattern I see again and again: one tool gets picked because the team already knows it, and then every requirement is bent to fit. The SharePoint list that became a "system" with 60 columns. The Nintex form that grew into a back-office application nobody can maintain. The email approval chain that lives in somebody's inbox. None of those were bad tools; they were the wrong shape for the requirement.</p>
+<p>At Contoso, Priya's need is a mobile <i>task</i>; Marcus's is <i>form-over-data at volume</i>; Elena's is a <i>human decision that waits</i>. On the platform, that means three different components. Start with the decision tree, then check each requirement against the comparison tables below it.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 590" role="img" aria-label="Component selection decision tree">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="13">
+      <rect x="20" y="14" width="360" height="40" rx="20" class="s-ink"/>
+      <text x="200" y="39" text-anchor="middle" class="s-white" font-weight="700">New requirement: who uses it, what shape?</text>
+
+      <!-- Q1 -->
+      <line x1="200" y1="54" x2="200" y2="76" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/>
+      <rect x="20" y="78" width="360" height="46" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="200" y="106" text-anchor="middle" class="s-ink" font-weight="700">External, partner or anonymous users?</text>
+      <line x1="380" y1="101" x2="466" y2="101" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="420" y="94" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">yes</text>
+      <rect x="470" y="78" width="330" height="46" rx="10" class="s-brand-soft"/>
+      <text x="486" y="98" class="s-brand" font-weight="800">Power Pages</text><text x="486" y="115" class="s-ink2" font-size="11.5">Contractor Portal · table permissions, web roles</text>
+
+      <!-- Q2 -->
+      <line x1="200" y1="124" x2="200" y2="146" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="212" y="140" class="s-ink3" font-size="11">no</text>
+      <rect x="20" y="148" width="360" height="46" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="200" y="176" text-anchor="middle" class="s-ink" font-weight="700">Conversation or natural-language Q&amp;A?</text>
+      <line x1="380" y1="171" x2="466" y2="171" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="420" y="164" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">yes</text>
+      <rect x="470" y="148" width="330" height="46" rx="10" class="s-brand-soft"/>
+      <text x="486" y="168" class="s-brand" font-weight="800">Copilot Studio agent</text><text x="486" y="185" class="s-ink2" font-size="11.5">Maintenance Assistant · knowledge + actions</text>
+
+      <!-- Q3 -->
+      <line x1="200" y1="194" x2="200" y2="216" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="212" y="210" class="s-ink3" font-size="11">no</text>
+      <rect x="20" y="218" width="360" height="46" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="200" y="246" text-anchor="middle" class="s-ink" font-weight="700">Analyse trends across many rows / sources?</text>
+      <line x1="380" y1="241" x2="466" y2="241" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="420" y="234" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">yes</text>
+      <rect x="470" y="218" width="330" height="46" rx="10" class="s-brand-soft"/>
+      <text x="486" y="238" class="s-brand" font-weight="800">Power BI</text><text x="486" y="255" class="s-ink2" font-size="11.5">Asset Health · embed in apps / Teams</text>
+
+      <!-- Q4 -->
+      <line x1="200" y1="264" x2="200" y2="286" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="212" y="280" class="s-ink3" font-size="11">no</text>
+      <rect x="20" y="288" width="360" height="46" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="200" y="316" text-anchor="middle" class="s-ink" font-weight="700">No UI: reacts to an event or a schedule?</text>
+      <path d="M380 311 L430 311 L430 360 L466 360" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="410" y="304" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">yes</text>
+      <path d="M430 311 L430 300 L466 300" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/>
+      <path d="M430 360 L430 420 L466 420" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/>
+      <rect x="470" y="280" width="330" height="40" rx="10" class="s-teal-soft"/>
+      <text x="486" y="297" class="s-teal" font-weight="800">Plug-in / table business rule</text><text x="486" y="313" class="s-ink2" font-size="11">in transaction, every channel, &lt; 2 min</text>
+      <rect x="470" y="340" width="330" height="40" rx="10" class="s-teal-soft"/>
+      <text x="486" y="357" class="s-teal" font-weight="800">Cloud flow</text><text x="486" y="373" class="s-ink2" font-size="11">human steps, connectors, minutes-to-days</text>
+      <rect x="470" y="400" width="330" height="40" rx="10" class="s-blue-soft"/>
+      <text x="486" y="417" class="s-blue" font-weight="800">Azure Functions + Service Bus</text><text x="486" y="433" class="s-ink2" font-size="11">volume, heavy compute, durable messaging</text>
+
+      <!-- Q5 -->
+      <line x1="200" y1="334" x2="200" y2="466" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="212" y="400" class="s-ink3" font-size="11">no: internal UI</text>
+      <rect x="20" y="468" width="360" height="56" rx="10" class="s-soft s-line" stroke-width="1"/>
+      <text x="200" y="492" text-anchor="middle" class="s-ink" font-weight="700">Record-centric, many tables, process,</text>
+      <text x="200" y="510" text-anchor="middle" class="s-ink" font-weight="700">desktop, security-trimmed views?</text>
+      <line x1="380" y1="482" x2="466" y2="482" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="420" y="475" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">yes</text>
+      <rect x="470" y="460" width="330" height="44" rx="10" class="s-brand-soft"/>
+      <text x="486" y="479" class="s-brand" font-weight="800">Model-driven app</text><text x="486" y="496" class="s-ink2" font-size="11.5">AWOM Back Office (+ custom pages)</text>
+      <path d="M200 524 L200 552 L466 552" fill="none" class="s-ink-st" stroke-width="2" marker-end="url(#a2)"/><text x="212" y="544" class="s-ink3" font-size="11">no: task, mobile, offline, bespoke UX</text>
+      <rect x="470" y="530" width="330" height="44" rx="10" class="s-brand-soft"/>
+      <text x="486" y="549" class="s-brand" font-weight="800">Canvas app</text><text x="486" y="566" class="s-ink2" font-size="11.5">AWOM Field Inspector (phone, offline)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.1 · Component selection decision tree.</b> Ask the questions in order, top to bottom. Most real solutions end up with several leaves, and AWOM uses all of them. Dataverse sits underneath every leaf as the shared data and security layer.</figcaption>
+</figure>
+
+<h3>Requirement → component mapping for AWOM</h3>
+<p>Now let me walk the tree with Contoso's real requirements. Look at the second column in particular. I want you to train your ear for the <i>words</i> in a requirement that give the component away: "phone", "poor signal", "always", "must not", "wait for days". The last column is the one I'd ask you to defend in a design review.</p>
+<div class="table-wrap"><table>
+<tr><th>Requirement (shortened)</th><th>Signals in the wording</th><th>Component</th><th>Why not the obvious alternative</th></tr>
+<tr><td>Technician records inspections at remote sites</td><td>phone, poor signal, photos, few fields</td><td>Canvas app <i>AWOM Field Inspector</i> with Dataverse offline</td><td>Model-driven mobile works offline too, but the field UX needs big touch targets, a camera flow and a 3-tap path</td></tr>
+<tr><td>Planner triages 200 work orders a day</td><td>lists, filters, bulk actions, related records</td><td>Model-driven app <i>AWOM Back Office</i></td><td>A canvas app would re-implement views, sorting, saved filters, security trimming and audit history by hand</td></tr>
+<tr><td>Approve WOs over $5,000</td><td>human decision, email/Teams, wait for days</td><td>Cloud flow + Approvals (<i>WO | Approval on Submit</i>)</td><td>A plug-in cannot wait for a human; a business rule cannot send an approval</td></tr>
+<tr><td>Block WOs on retired assets, whatever the channel</td><td>"always", "must not", data integrity</td><td>Plug-in <i>WorkOrderValidation</i> (PreOperation, sync)</td><td>A flow runs after the save (too late to block); canvas validation is bypassed by imports and APIs</td></tr>
+<tr><td>Approved WOs into Maximo ≤ 15 min, Maximo has outages</td><td>latency budget, unreliable target</td><td>Service endpoint → Service Bus → Azure Function</td><td>A flow calling Maximo directly fails during the 2-hour window and has limited retry control</td></tr>
+<tr><td>Contractors see their assigned WOs</td><td>external identities, browser</td><td>Power Pages <i>Contractor Portal</i></td><td>Giving contractors internal Entra accounts and app licences is costlier and harder to secure</td></tr>
+<tr><td>Ops leadership wants failure trends by region</td><td>trends, months, aggregates</td><td>Power BI <i>Asset Health</i> (via Fabric/Synapse Link)</td><td>Model-driven dashboards are fine for operational counts, weak for multi-year trend analysis</td></tr>
+<tr><td>"Ask which assets at Kirkby failed twice this quarter"</td><td>natural language, ad-hoc</td><td>Copilot Studio <i>Maintenance Assistant</i></td><td>A canvas search screen only answers the questions you designed in advance</td></tr>
+<tr><td>Risk score per asset from a scoring model</td><td>compute, reusable API</td><td>Azure Function behind custom connector <i>Contoso Asset Risk API</i></td><td>Power Fx is not the place for scoring logic shared by apps, flows and agents</td></tr>
+</table></div>
+
+<h3>Canvas vs model-driven vs Power Pages</h3>
+<p>The question I get asked most in class is "canvas or model-driven?" So let's put the three app types side by side. Read the last row first: it maps each one to something you have probably already built.</p>
+<div class="table-wrap"><table>
+<tr><th>Dimension</th><th>Canvas app</th><th>Model-driven app</th><th>Power Pages</th></tr>
+<tr><td>Design model</td><td>Pixel/container layout you control; Power Fx everywhere</td><td>Metadata: tables, forms, views, sitemap; layout generated</td><td>Web pages, templates, Liquid, forms/lists bound to Dataverse</td></tr>
+<tr><td>Data sources</td><td>Dataverse plus hundreds of connectors in one app</td><td>Dataverse only (other data through virtual tables or custom pages)</td><td>Dataverse (plus server-side connectors/flows)</td></tr>
+<tr><td>Users</td><td>Internal (Entra ID); guests possible</td><td>Internal (Entra ID)</td><td>External: local accounts, Entra External ID, other IdPs; anonymous</td></tr>
+<tr><td>Security</td><td>Inherited from the data source (Dataverse roles)</td><td>Dataverse roles, plus form/view/app access by role</td><td>Web roles + table permissions (scoped global/contact/account/parent/self)</td></tr>
+<tr><td>Strengths</td><td>Task UX, mobile, offline, camera/barcode, mixing sources</td><td>Productivity at volume, consistent UX, BPFs, timeline, advanced find, Excel export, accessibility built in</td><td>Public reach, SEO, anonymous forms, partner self-service</td></tr>
+<tr><td>Watch out for</td><td>Delegation, performance with many controls, everything is yours to build and test</td><td>Less layout freedom; extend with custom pages or PCF</td><td>Capacity-based licensing; table permissions must be designed carefully</td></tr>
+<tr><td>Bridge for you</td><td>Like a Nintex Form or an InfoPath form with real logic</td><td>Like Maximo's application designer screens over MBOs</td><td>Like a supplier portal on top of your EAM</td></tr>
+</table></div>
+
+<div class="callout tip"><div class="label">Tip · mix, do not choose once</div>
+<p>Model-driven apps can host <b>custom pages</b> (canvas pages inside the model-driven shell) and <b>PCF controls</b>. When 90% of a back-office need is form-over-data and 10% needs bespoke UX, build a model-driven app and add one custom page. That is better than a 30-screen canvas app. Module 03 covers custom pages.</p></div>
+
+<h3>Logic: business rule vs formula column vs plug-in vs cloud flow vs Azure</h3>
+<p>Choosing the screen is only half the job. The other half is deciding where the <i>rules</i> live. If you've built Maximo automation scripts, you already know the difference between a script on an object launch point (runs on every save, whatever the source) and an escalation or workflow (runs later, can wait). Dataverse gives you the same split, with more options. Contoso's "block work orders on retired assets" rule must fire whether the WO comes from Priya's phone, Marcus's back office or an import, so it belongs on the server, inside the transaction. Elena's approval must wait for a human, so it belongs in a flow. Here is the full menu.</p>
+<div class="table-wrap"><table>
+<tr><th>Need</th><th>Best fit</th><th>Runs</th><th>Key limit (verify in Learn)</th></tr>
+<tr><td>Simple field logic (set value, show error) for every channel</td><td>Business rule, scope <b>Entity</b></td><td>Server on save + client on forms</td><td>No loops, no related-table writes, no config reads</td></tr>
+<tr><td>Derived value shown on read</td><td>Formula column (Power Fx)</td><td>Computed at retrieval</td><td>Subset of Power Fx; some functions and sort/filter scenarios restricted</td></tr>
+<tr><td>Aggregate of child rows (count open WOs)</td><td>Rollup column</td><td>Async system job (scheduled) + on-demand recalc</td><td>Not real-time; limited number per table/environment</td></tr>
+<tr><td>Validation or enrichment that must be in the transaction</td><td>Plug-in (C#), PreValidation/PreOperation</td><td>Server, synchronous, in the database transaction</td><td>2-minute execution timeout; keep fast</td></tr>
+<tr><td>Orchestration, approvals, notifications, connectors</td><td>Cloud flow</td><td>Async after the event</td><td>Action timeouts, run duration, Power Platform request limits per licence</td></tr>
+<tr><td>Heavy compute, high throughput, durable messaging, external APIs at scale</td><td>Azure Functions, Service Bus, Logic Apps, API Management</td><td>Azure</td><td>Cost, pro-code skills, separate monitoring</td></tr>
+</table></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>"Must run regardless of how data enters Dataverse" → server-side (plug-in or entity-scope business rule). "Must not block the user, may take minutes" → asynchronous (cloud flow or async plug-in). "Least effort, no code" → business rule or formula column. "External users" → Power Pages. "High volume, decoupled, retry" → Service Bus.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">02.3</span>Licensing considerations (high level)</h2>
+<p>So we have a shortlist of components. Now remember Sam's question: "who is paying for the licences?" This is where many projects get an unpleasant surprise, so let me be direct.</p>
+<p>Licensing is an architecture constraint, not an afterthought. Two designs that look identical on a diagram can differ by a factor of ten in licence cost. If you have ever sat through an Oracle Fusion or Maximo licence true-up, you know the feeling: the design was fine, the bill was not. On Power Platform the trigger is usually innocent-looking. A canvas app that "only" calls one custom connector. A flow that "only" writes to Dataverse.</p>
+<p>For Contoso, the custom connector <i>Contoso Asset Risk API</i> and Dataverse itself mean every AWOM user needs premium rights, so the real question becomes <i>which</i> premium model fits each persona. The principles below are stable; the prices, SKUs and included capacities change often, so <b>verify current terms in the Microsoft Power Platform Licensing Guide and on Microsoft Learn before you quote anything</b>.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Design choice</th><th>Licensing consequence (qualitative)</th></tr>
+<tr><td>Canvas app on SharePoint / Outlook / Teams (standard connectors)</td><td>Usually covered by Microsoft 365 seeded rights.</td></tr>
+<tr><td>Any app or flow that uses <b>Dataverse</b>, a <b>premium connector</b> (SQL, HTTP, Service Bus …) or a <b>custom connector</b></td><td>Needs premium rights: Power Apps Premium (per user), Power Apps per app, or pay-as-you-go metering on the environment. The custom connector <i>Contoso Asset Risk API</i> alone makes the app premium.</td></tr>
+<tr><td>Model-driven app</td><td>Always Dataverse, so always premium.</td></tr>
+<tr><td>Few apps, many casual users</td><td>Per-app licences or pay-as-you-go (billed per active user per app per month through an Azure subscription linked to the environment) can beat per-user.</td></tr>
+<tr><td>Power users of many apps</td><td>Per-user (Power Apps Premium) is simpler and often cheaper.</td></tr>
+<tr><td>Cloud flows triggered by a premium app</td><td>Generally run under the app's licence context when they are in the app's context; standalone automations with premium connectors need Power Automate Premium or Process licences. Check "flows in context of an app" rules.</td></tr>
+<tr><td>Unattended service flows (no user)</td><td>Power Automate Process (per flow/bot) or pay-as-you-go.</td></tr>
+<tr><td>External users (Power Pages)</td><td>Capacity-based: authenticated and anonymous user capacity, not per-user Power Apps licences.</td></tr>
+<tr><td>Copilot Studio agents, AI Builder, generative features</td><td>Consumption-based capacity (credits/messages) assigned to environments; watch usage.</td></tr>
+<tr><td>Dataverse storage</td><td>Tenant-pooled capacity in three meters: database, file, log. Large images/attachments belong in file capacity (file/image columns), not database.</td></tr>
+<tr><td>Managed Environments</td><td>Included with premium licences, but every user of apps in that environment needs an appropriate premium (standalone) licence.</td></tr>
+</table></div>
+
+<div class="callout trap"><div class="label">Common trap</div>
+<p>"It's only a canvas app" is not a licensing statement. The moment the app touches Dataverse or a custom connector, every user needs premium rights. Decide this in the SDD, with numbers of users per persona, before build.</p></div>
+
+<div class="callout plain"><div class="label">In plain words</div>
+<p>Standard connectors in Microsoft 365 are "free with Office". Dataverse, premium and custom connectors cost money per user, per app or per use. External users are paid for by capacity. AI is paid for by consumption.</p></div>
+
+<div class="callout trainer"><div class="label">From the trainer · your story here</div>
+<p>[Optional: add a real example from your own projects about a licensing assumption that changed a design late, for example a "standard" app that turned premium once Dataverse or a custom connector was added.]</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s4"><span class="num">02.4</span>Dataverse data modelling</h2>
+<p>Products chosen, licence model understood. Now we go back to Dev, sitting at the maker portal with his cursor on <span class="ui">+ New table</span>. This is the part of the module I'd ask you to slow down for, because it holds most of the one-way doors.</p>
+<p>First, a mindset correction. Dataverse is not "a SQL database with a UI". It is a <b>business data platform</b>: every table automatically gets security, auditing, change tracking, a REST (Web API) and SDK endpoint, an event pipeline for plug-ins, and metadata that apps read to draw forms and views. If you've worked with Maximo's MBO layer, that will feel familiar: you don't just define columns, you define a business object that the whole platform understands. Model Dataverse with those services in mind.</p>
+
+<h3>4.1 Table types</h3>
+<p>Dev's first decision is the table <i>type</i>, and it is made once, at creation. For almost everything at Contoso the answer is Standard, but you should know why the other three exist, because each one solves a problem you will meet sooner or later: timeline interactions, telemetry volume, or data that must stay in Maximo.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 250" role="img" aria-label="Dataverse table types">
+    <g font-size="12.5">
+      <rect x="10" y="10" width="192" height="228" rx="12" class="s-brand-soft"/>
+      <text x="26" y="38" class="s-brand" font-weight="800" font-size="15">Standard</text>
+      <text x="26" y="62" class="s-ink2">Relational, SQL-backed</text>
+      <text x="26" y="82" class="s-ink2">Full feature set: forms,</text>
+      <text x="26" y="100" class="s-ink2">BPF, rollups, audit, N:N,</text>
+      <text x="26" y="118" class="s-ink2">business rules, offline</text>
+      <text x="26" y="150" class="s-ink" font-weight="700">AWOM:</text>
+      <text x="26" y="170" class="s-ink2">cu_location, cu_asset,</text>
+      <text x="26" y="188" class="s-ink2">cu_workorder,</text>
+      <text x="26" y="206" class="s-ink2">cu_inspection, cu_integrationlog</text>
+
+      <rect x="214" y="10" width="192" height="228" rx="12" class="s-teal-soft"/>
+      <text x="230" y="38" class="s-teal" font-weight="800" font-size="15">Activity</text>
+      <text x="230" y="62" class="s-ink2">Something done at a time</text>
+      <text x="230" y="82" class="s-ink2">Shows on the timeline,</text>
+      <text x="230" y="100" class="s-ink2">has parties, regarding,</text>
+      <text x="230" y="118" class="s-ink2">start/end; always user-owned</text>
+      <text x="230" y="150" class="s-ink" font-weight="700">Could be:</text>
+      <text x="230" y="170" class="s-ink2">site visit, phone call</text>
+      <text x="230" y="188" class="s-ink2">with contractor</text>
+
+      <rect x="418" y="10" width="192" height="228" rx="12" class="s-amber-soft"/>
+      <text x="434" y="38" class="s-amber" font-weight="800" font-size="15">Elastic</text>
+      <text x="434" y="62" class="s-ink2">Azure Cosmos DB-backed</text>
+      <text x="434" y="82" class="s-ink2">Very high volume, bursts,</text>
+      <text x="434" y="100" class="s-ink2">time-to-live, JSON columns</text>
+      <text x="434" y="118" class="s-ink2">Subset of features</text>
+      <text x="434" y="150" class="s-ink" font-weight="700">Could be:</text>
+      <text x="434" y="170" class="s-ink2">sensor readings (SCADA),</text>
+      <text x="434" y="188" class="s-ink2">high-volume telemetry log</text>
+
+      <rect x="622" y="10" width="188" height="228" rx="12" class="s-blue-soft"/>
+      <text x="638" y="38" class="s-blue" font-weight="800" font-size="15">Virtual</text>
+      <text x="638" y="62" class="s-ink2">Data stays in the source</text>
+      <text x="638" y="82" class="s-ink2">Read (and often write)</text>
+      <text x="638" y="100" class="s-ink2">through a provider</text>
+      <text x="638" y="118" class="s-ink2">No offline/audit/rollup</text>
+      <text x="638" y="150" class="s-ink" font-weight="700">Could be:</text>
+      <text x="638" y="170" class="s-ink2">Maximo WO history via</text>
+      <text x="638" y="188" class="s-ink2">SQL or OData provider</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.2 · The four table types.</b> Choose the type at creation. Standard is the default and right for almost all business data. Elastic and virtual solve specific volume and residency problems at the cost of features.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Choose when</th><th>Do not choose when</th></tr>
+<tr><td><b>Standard</b></td><td>Business records with relationships, security, processes</td><td>Hundreds of millions of append-only rows with short life</td></tr>
+<tr><td><b>Activity</b></td><td>The record is an interaction with a time and participants, and you want it on the timeline</td><td>The record is a "thing" (asset, WO). Activity tables cannot be organisation-owned</td></tr>
+<tr><td><b>Elastic</b></td><td>Massive volume or bursty writes, automatic expiry (TTL), schema-flexible JSON data</td><td>You need business process flows, complex relationships, rollups or full transactional semantics across tables. Check the current feature list on Learn</td></tr>
+<tr><td><b>Virtual</b></td><td>Another system stays the master, data must not be copied (residency, freshness), read-mostly access in apps</td><td>You need offline, audit, rollups, queues, field security or heavy reporting. Performance depends on the source</td></tr>
+</table></div>
+
+<div class="callout definition"><div class="label">Definition · virtual connector providers</div>
+<p>Virtual tables need a <b>data provider</b>. Out of the box, Dataverse offers virtual connector providers for SQL Server, SharePoint and Excel (connector-based), plus an OData v4 provider. For anything else (Maximo's REST API, for example) you write a custom provider as a plug-in that implements Retrieve/RetrieveMultiple (and optionally Create/Update/Delete). Virtual tables are organisation-owned.</p></div>
+
+<h3>4.2 Column types that matter to architects</h3>
+<p>With the tables typed, Dev moves on to columns. Most column types are obvious. I've listed them all so you have one reference, but pay special attention to the bold rows: autonumber, formula, rollup, file and image. Those are the ones where an innocent choice turns into a support ticket later. The classic one is a date column set to the wrong behaviour, so a due date entered in one time zone shows up a day early in another. Anyone who has supported a global Oracle Fusion or Maximo rollout has seen that bug.</p>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Use it for</th><th>Design notes</th><th>AWOM example</th></tr>
+<tr><td>Single line of text</td><td>Names, codes, external IDs</td><td>Set max length deliberately; formats: text, email, URL, phone</td><td><code>cu_maximoassetid</code></td></tr>
+<tr><td>Multiple lines of text</td><td>Descriptions, payloads</td><td>Not searchable by default in all views; large payloads cost database capacity</td><td><code>cu_description</code>, <code>cu_payload</code></td></tr>
+<tr><td>Whole number / Decimal / Float</td><td>Counts, measures</td><td>Decimal for exact precision (money-like readings); float for scientific/geo</td><td><code>cu_healthscore</code> (0–100), <code>cu_reading</code>, <code>cu_latitude</code></td></tr>
+<tr><td>Currency</td><td>Money</td><td>Adds currency lookup, exchange rate and a <i>Base</i> column automatically</td><td><code>cu_estimatedcost</code></td></tr>
+<tr><td>Date only / Date and time</td><td>Dates</td><td>Behaviour: <b>User local</b>, <b>Date only</b>, <b>Time-zone independent</b>. Changing from user local is one-way. Use Date only for "due date" to avoid off-by-one-day bugs</td><td><code>cu_duedate</code>, <code>cu_inspectiondate</code></td></tr>
+<tr><td>Yes/No</td><td>Flags</td><td>Always has a value (default No)</td><td><code>cu_approvalrequired</code></td></tr>
+<tr><td>Choice / Choices</td><td>Fixed lists; Choices = multi-select</td><td>Global vs local (below). Multi-select has filtering/reporting limits</td><td><code>cu_status</code>, <code>cu_priority</code></td></tr>
+<tr><td>Lookup</td><td>N:1 reference</td><td>Created by a relationship. Customer/Owner lookups are polymorphic</td><td><code>cu_assetid</code>, <code>cu_locationid</code></td></tr>
+<tr><td><b>Autonumber</b></td><td>Human-readable IDs</td><td>Text column with a format: <code>{SEQNUM:n}</code>, <code>{RANDSTRING:n}</code>, <code>{DATETIMEUTC:fmt}</code>. Not gap-free; sequence is per environment, so the same record has different numbers in Dev and Prod. Never use as an integration key</td><td><code>AST-{SEQNUM:6}</code>, <code>WO-{SEQNUM:6}</code></td></tr>
+<tr><td><b>Formula</b> (Power Fx)</td><td>Values derived from the row and its parents, always current</td><td>Computed when read, not stored. Function subset; check sort/filter and delegation support before relying on it in views</td><td>"Days overdue" = <code>If(IsBlank('Completed On'), DateDiff('Due Date', UTCToday(), TimeUnit.Days))</code></td></tr>
+<tr><td><b>Rollup</b></td><td>Aggregates over child rows (count, sum, min, max, avg)</td><td>Asynchronous: recalculated by a scheduled system job (by default every few hours; adjustable) and on demand from the form. Per-table and per-environment limits</td><td>Open WO count on <code>cu_asset</code></td></tr>
+<tr><td>Calculated (classic)</td><td>Legacy derived values</td><td>Prefer formula columns for new work</td><td>-</td></tr>
+<tr><td><b>File</b></td><td>Documents per row</td><td>Stored in file capacity (not database). Maximum size is configurable per column; large files upload in chunks via API</td><td>Contractor method statement</td></tr>
+<tr><td><b>Image</b></td><td>Photos</td><td>Thumbnail plus optional full image in file capacity; one image column can be the primary image</td><td><code>cu_photo</code></td></tr>
+</table></div>
+
+<div class="callout trap"><div class="label">Common trap · display-name collisions</div>
+<p>Every table already has a system column whose display name is <i>Status</i> (<code>statecode</code>, active/inactive) and <i>Status Reason</i> (<code>statuscode</code>). If you call your own <code>cu_status</code> "Status" too, Power Fx must disambiguate it as <code>'Status (cu_status)'</code> and makers pick the wrong one. In AWOM the display names are <b>Asset Status</b> and <b>WO Status</b>; the logical names stay <code>cu_status</code> as in the spec.</p></div>
+
+<div class="callout tip"><div class="label">Tip · statecode/statuscode vs a custom status</div>
+<p>You could model the WO lifecycle with <code>statuscode</code> (Status Reason) and state transitions. AWOM uses a custom choice <code>cu_status</code> because the lifecycle is a business concept that Maximo also owns, and because filtering and Power Fx are simpler with one column. Use the built-in pair when you want deactivation semantics (read-only inactive rows) and status transitions enforced by the platform.</p></div>
+
+<h3>4.3 Choices: global vs local</h3>
+<p>Next, the dropdowns. This is DRY from Module 01 applied to data. A global choice is defined once and reused; a local choice belongs to a single column. The trap is reusing a list just because two columns share a name. At Contoso, both the asset and the work order have a <code>cu_status</code>, but "Degraded" means nothing on a work order and "Scheduled" means nothing on an asset.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Global choice</th><th>Local choice</th></tr>
+<tr><td>Defined</td><td>Once, in the solution, reused by many columns/tables</td><td>Inside one column</td></tr>
+<tr><td>Change once, applies everywhere</td><td>Yes (DRY)</td><td>No; each copy changes separately</td></tr>
+<tr><td>Coupling</td><td>Every column using it changes together, even when one table needs a different list</td><td>Independent</td></tr>
+<tr><td>Power Fx name</td><td><code>Region</code> (the choice's display name)</td><td><code>'WO Status (Work Orders)'</code></td></tr>
+<tr><td>AWOM</td><td><code>cu_region</code>: North, South, East, West (used by locations, could be used by teams, reporting)</td><td><code>cu_status</code> on asset and on work order: same logical name, completely different lists, so they must be local</td></tr>
+</table></div>
+<p>One more thing about choices, and it matters to anyone who writes integration code. Choice <b>values</b> come from the publisher's choice value prefix. Contoso's prefix 41,520 gives values 415,200,000, 415,200,001 and so on. Integration code (the Azure Function mapping to Maximo, Power BI measures) should map on <b>values</b>, not labels, because labels are translated and renamed. Never reuse a value for a different meaning after go-live.</p>
+
+<h3>4.4 Relationships and cascade behaviour</h3>
+<p>Now we reach Dev's hardest question from the opening scene: "Do I delete inspections when the asset is deleted?" That is a cascade question, and it is one of the most consequential settings on the whole platform.</p>
+<p>A relationship is created once and shows up in two places: as a 1:N relationship on the parent and as an N:1 (lookup column) on the child. N:N relationships use either a <b>native</b> hidden intersect table (no extra columns) or a <b>manual</b> intersect table you design yourself when the link carries data (for example "technician certified on asset type, expiry date").</p>
+
+<div class="table-wrap"><table>
+<tr><th>Relationship type</th><th>Delete of parent</th><th>Assign / Share / Unshare / Reparent</th><th>Use when</th></tr>
+<tr><td><b>Parental</b></td><td>Cascade All: children deleted</td><td>Cascade All: children follow the parent</td><td>Child has no meaning without the parent and should share its owner and access (inspections of an asset)</td></tr>
+<tr><td><b>Referential</b></td><td>Remove Link: lookup set to blank</td><td>Cascade None</td><td>Loose association; child survives on its own</td></tr>
+<tr><td><b>Referential, Restrict Delete</b></td><td>Restrict: delete is blocked while children exist</td><td>Cascade None</td><td>Children are important records you never want orphaned or deleted by accident (work orders of an asset)</td></tr>
+<tr><td><b>Custom</b></td><td>Any of the above, per action</td><td>Cascade All / Active / User-Owned / None, per action</td><td>You need a mix, e.g. reassign children when the parent is reassigned but restrict delete</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Cascade behaviours compared">
+    <g font-size="12.5">
+      <!-- Parental -->
+      <rect x="10" y="10" width="260" height="280" rx="12" class="s-teal-soft"/>
+      <text x="26" y="36" class="s-teal" font-weight="800" font-size="14">Parental (Asset → Inspection)</text>
+      <rect x="85" y="54" width="110" height="36" rx="8" class="s-bg s-line" stroke-width="1"/><text x="140" y="77" text-anchor="middle" class="s-ink" font-weight="700">Asset MX-100106</text>
+      <line x1="110" y1="90" x2="60" y2="130" class="s-teal-st" stroke-width="2"/><line x1="140" y1="90" x2="140" y2="130" class="s-teal-st" stroke-width="2"/><line x1="170" y1="90" x2="220" y2="130" class="s-teal-st" stroke-width="2"/>
+      <rect x="22" y="130" width="76" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="60" y="150" text-anchor="middle" class="s-ink2" font-size="11">INS 1</text>
+      <rect x="102" y="130" width="76" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="140" y="150" text-anchor="middle" class="s-ink2" font-size="11">INS 2</text>
+      <rect x="182" y="130" width="76" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="220" y="150" text-anchor="middle" class="s-ink2" font-size="11">INS 3</text>
+      <text x="26" y="192" class="s-ink" font-weight="700">Delete asset</text><text x="26" y="210" class="s-ink2">→ all inspections deleted</text>
+      <text x="26" y="236" class="s-ink" font-weight="700">Assign asset to South team</text><text x="26" y="254" class="s-ink2">→ inspections reassigned too</text>
+      <text x="26" y="276" class="s-ink3" font-size="11">Only one parental relationship per child</text>
+
+      <!-- Restrict -->
+      <rect x="280" y="10" width="260" height="280" rx="12" class="s-red-soft"/>
+      <text x="296" y="36" class="s-red" font-weight="800" font-size="14">Restrict delete (Asset → WO)</text>
+      <rect x="355" y="54" width="110" height="36" rx="8" class="s-bg s-line" stroke-width="1"/><text x="410" y="77" text-anchor="middle" class="s-ink" font-weight="700">Asset MX-100106</text>
+      <line x1="390" y1="90" x2="350" y2="130" class="s-red-st" stroke-width="2"/><line x1="430" y1="90" x2="470" y2="130" class="s-red-st" stroke-width="2"/>
+      <rect x="306" y="130" width="90" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="351" y="150" text-anchor="middle" class="s-ink2" font-size="11">WO-000002</text>
+      <rect x="424" y="130" width="90" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="469" y="150" text-anchor="middle" class="s-ink2" font-size="11">WO-000014</text>
+      <text x="296" y="192" class="s-ink" font-weight="700">Delete asset</text><text x="296" y="210" class="s-red" font-weight="700">→ blocked with an error</text>
+      <text x="296" y="236" class="s-ink" font-weight="700">Assign asset</text><text x="296" y="254" class="s-ink2">→ WOs keep their owner</text>
+      <text x="296" y="276" class="s-ink3" font-size="11">Retire assets; do not delete them</text>
+
+      <!-- Remove link -->
+      <rect x="550" y="10" width="260" height="280" rx="12" class="s-amber-soft"/>
+      <text x="566" y="36" class="s-amber" font-weight="800" font-size="14">Referential (remove link)</text>
+      <rect x="625" y="54" width="110" height="36" rx="8" class="s-bg s-line" stroke-width="1"/><text x="680" y="77" text-anchor="middle" class="s-ink" font-weight="700">Parent row</text>
+      <line x1="660" y1="90" x2="620" y2="130" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4"/><line x1="700" y1="90" x2="740" y2="130" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4"/>
+      <rect x="576" y="130" width="90" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="621" y="150" text-anchor="middle" class="s-ink2" font-size="11">child (lookup)</text>
+      <rect x="694" y="130" width="90" height="30" rx="6" class="s-bg s-line" stroke-width="1"/><text x="739" y="150" text-anchor="middle" class="s-ink2" font-size="11">child (lookup)</text>
+      <text x="566" y="192" class="s-ink" font-weight="700">Delete parent</text><text x="566" y="210" class="s-ink2">→ children kept, lookup blank</text>
+      <text x="566" y="236" class="s-ink" font-weight="700">Assign parent</text><text x="566" y="254" class="s-ink2">→ no effect on children</text>
+      <text x="566" y="276" class="s-ink3" font-size="11">Good for optional associations</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.3 · Three cascade behaviours on the same asset.</b> Parental moves and deletes children with the parent. Restrict protects children by blocking the delete. Referential (remove link) lets children survive as orphans.</figcaption>
+</figure>
+
+<div class="callout trap"><div class="label">Common trap · parental cascades at scale</div>
+<p>Parental is convenient and dangerous. Reassigning one asset that has 4,000 inspections reassigns 4,000 rows; large cascades run as background jobs and can take time and lock rows. In AWOM, asset reassignment between regions is rare and intentional, so parental is acceptable for inspections. For work orders we chose Restrict so a planner can never delete history by deleting an asset. Assets are <i>retired</i>, never deleted.</p></div>
+
+<h3>4.5 Alternate keys and upsert</h3>
+<p>Dev's third question was "Is the Maximo asset ID the key, or our own number?" Let me answer it with a scenario you have almost certainly lived. It's 2 a.m., the nightly interface failed halfway through, and the support team has to decide whether it is safe to rerun it. If rerunning creates duplicates, nobody sleeps. If rerunning simply updates what is already there, you press the button and go back to bed. Alternate keys are what make the second outcome possible.</p>
+<p>Every Dataverse row has a GUID primary key. External systems do not know it. An <b>alternate key</b> declares one or more columns as unique and indexed, so callers can address a row by its business key: <code>cu_assets(cu_maximoassetid='MX-100102')</code>.</p>
+<ul>
+  <li>Supported column types include single-line text, whole number, decimal, date and time, lookup and choice. The combined key size is limited (verify the byte limit and the maximum keys per table on Learn).</li>
+  <li>Creating a key starts an <b>asynchronous index job</b>. Status goes Pending → Active, or <b>Failed</b> if duplicate values already exist. Clean the data, then reactivate.</li>
+  <li>Keys enable <b>upsert</b>: create if the key is new, update if it exists. In the Web API, <code>PATCH</code> on a key URL is an upsert by default. Add <code>If-Match: *</code> to forbid creation (update only) or <code>If-None-Match: *</code> to forbid update (create only). The SDK has <code>UpsertRequest</code>; dataflows and Azure Data Factory's Dataverse connector map on alternate keys.</li>
+  <li>Lookups can be bound by key too: <code>"cu_AssetId@odata.bind": "/cu_assets(cu_maximoassetid='MX-100102')"</code>. The integration never needs to know a GUID.</li>
+</ul>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 230" role="img" aria-label="Upsert by alternate key sequence">
+    <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="20" width="150" height="40" rx="8" class="s-sunk"/><text x="85" y="45" text-anchor="middle" class="s-ink" font-weight="700">Maximo export</text>
+      <rect x="250" y="20" width="200" height="40" rx="8" class="s-blue-soft"/><text x="350" y="45" text-anchor="middle" class="s-blue" font-weight="700">Dataflow / ADF / Function</text>
+      <rect x="560" y="20" width="250" height="40" rx="8" class="s-brand-soft"/><text x="685" y="45" text-anchor="middle" class="s-brand" font-weight="700">Dataverse Web API</text>
+      <line x1="85" y1="60" x2="85" y2="220" class="s-ink-st" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="350" y1="60" x2="350" y2="220" class="s-ink-st" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="685" y1="60" x2="685" y2="220" class="s-ink-st" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="85" y1="88" x2="346" y2="88" class="s-ink-st" stroke-width="2" marker-end="url(#a3)"/><text x="215" y="82" text-anchor="middle" class="s-ink2" font-size="11.5">ASSETNUM=MX-100102, STATUS=OPERATING …</text>
+      <line x1="350" y1="122" x2="681" y2="122" class="s-ink-st" stroke-width="2" marker-end="url(#a3)"/><text x="515" y="116" text-anchor="middle" class="s-ink" font-size="11.5" font-family="JetBrains Mono, monospace">PATCH cu_assets(cu_maximoassetid='MX-100102')</text>
+      <rect x="600" y="134" width="170" height="46" rx="8" class="s-soft s-line" stroke-width="1"/>
+      <text x="685" y="153" text-anchor="middle" class="s-ink2" font-size="11.5">key exists → update</text>
+      <text x="685" y="171" text-anchor="middle" class="s-ink2" font-size="11.5">key new → create</text>
+      <line x1="681" y1="200" x2="354" y2="200" class="s-teal-st" stroke-width="2" marker-end="url(#a3)"/><text x="515" y="194" text-anchor="middle" class="s-teal" font-size="11.5" font-weight="700">204 No Content (idempotent: safe to retry)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.4 · Upsert by alternate key.</b> Because the same message can be applied twice with the same result, the integration can retry freely. That idempotency is what makes asynchronous and batch patterns safe.</figcaption>
+</figure>
+
+<h3>4.6 Ownership: user/team vs organization</h3>
+<p>And now the first question Dev asked: "Is an asset user-owned or team-owned?" I left it until last because it is the most permanent decision in this section. Ownership is chosen when the table is created and <b>cannot be changed later</b>. It decides what the security model can express.</p>
+<p>Think of it the way you would think about SharePoint item-level permissions versus list-level permissions. If you ever need "North sees North, South sees South", you need records that carry an owner. At Contoso, regional visibility is a hard requirement, so the operational tables are user or team owned. The integration log is the exception, and the tip below explains why.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>User or team owned</th><th>Organization owned</th></tr>
+<tr><td>Owner column</td><td><code>ownerid</code> (user or team) and <code>owningbusinessunit</code></td><td>None</td></tr>
+<tr><td>Security role access levels</td><td>User, Business Unit, Parent: Child BU, Organization</td><td>Organization or None only</td></tr>
+<tr><td>Assign, share, cascade by owner</td><td>Yes</td><td>No</td></tr>
+<tr><td>Regional visibility ("North sees North")</td><td>Yes: owner team per region in its BU + BU-level read</td><td>Impossible with roles alone</td></tr>
+<tr><td>Typical use</td><td>Transactional and operational records</td><td>Reference data, configuration, technical logs</td></tr>
+<tr><td>AWOM</td><td><code>cu_location</code>, <code>cu_asset</code> (regional owner teams), <code>cu_workorder</code>, <code>cu_inspection</code></td><td><code>cu_integrationlog</code></td></tr>
+</table></div>
+
+<div class="callout tip"><div class="label">Tip · why the integration log is organization-owned</div>
+<p>Log rows are written by flows, plug-ins and the Azure Function under service identities. If the table were user-owned, rows would be owned by the service principal and invisible to support staff with BU-level access. Organization ownership plus one role (<i>AWOM Administrator</i>: read at organization level) is simpler and matches the purpose. It also has no lookups to business tables, so logs survive any delete. Module 08 builds the full security model.</p></div>
+
+<h3>4.7 The Contoso AWOM data model</h3>
+<p>Let's put all of Dev's answers on one page. This is the diagram I would pin on the wall of the project room: five tables, three relationships, two keys out to Maximo. Every later module builds on it.</p>
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 470" role="img" aria-label="Contoso AWOM entity relationship diagram">
+    <g font-size="12">
+      <!-- location -->
+      <rect x="10" y="20" width="220" height="150" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="10" y="20" width="220" height="30" rx="10" class="s-brand"/>
+      <text x="22" y="40" class="s-white" font-weight="800" font-size="13">cu_location</text><text x="220" y="40" text-anchor="end" class="s-white" font-size="10.5">user/team</text>
+      <text x="22" y="70" class="s-ink" font-weight="700">PK cu_locationid</text>
+      <text x="22" y="90" class="s-ink2">cu_name (primary name)</text>
+      <text x="22" y="108" class="s-ink2">cu_region (global choice)</text>
+      <text x="22" y="126" class="s-ink2">cu_latitude, cu_longitude</text>
+
+      <!-- asset -->
+      <rect x="300" y="20" width="240" height="250" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="300" y="20" width="240" height="30" rx="10" class="s-brand"/>
+      <text x="312" y="40" class="s-white" font-weight="800" font-size="13">cu_asset</text><text x="530" y="40" text-anchor="end" class="s-white" font-size="10.5">team-owned</text>
+      <text x="312" y="70" class="s-ink" font-weight="700">PK cu_assetid</text>
+      <text x="312" y="88" class="s-amber" font-weight="700">AK cu_maximoassetid</text>
+      <text x="312" y="106" class="s-ink2">cu_assetnumber AST-{SEQNUM:6}</text>
+      <text x="312" y="124" class="s-ink2">cu_name, cu_assettype</text>
+      <text x="312" y="142" class="s-ink2">cu_status, cu_criticality</text>
+      <text x="312" y="160" class="s-ink2">cu_installdate</text>
+      <text x="312" y="178" class="s-ink2">cu_lastinspectiondate</text>
+      <text x="312" y="196" class="s-ink2">cu_healthscore (0–100)</text>
+      <text x="312" y="214" class="s-ink" font-weight="700">FK cu_locationid</text>
+
+      <!-- workorder -->
+      <rect x="590" y="20" width="220" height="250" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="590" y="20" width="220" height="30" rx="10" class="s-brand"/>
+      <text x="602" y="40" class="s-white" font-weight="800" font-size="13">cu_workorder</text><text x="800" y="40" text-anchor="end" class="s-white" font-size="10.5">user/team</text>
+      <text x="602" y="70" class="s-ink" font-weight="700">PK cu_workorderid</text>
+      <text x="602" y="88" class="s-ink2">cu_wonumber WO-{SEQNUM:6}</text>
+      <text x="602" y="106" class="s-ink2">cu_title, cu_description</text>
+      <text x="602" y="124" class="s-ink2">cu_priority, cu_status</text>
+      <text x="602" y="142" class="s-red" font-weight="700">cu_estimatedcost (col. sec.)</text>
+      <text x="602" y="160" class="s-ink2">cu_approvalrequired</text>
+      <text x="602" y="178" class="s-ink2">cu_duedate, cu_completedon</text>
+      <text x="602" y="196" class="s-ink2">cu_maximowonum (ext. ref)</text>
+      <text x="602" y="214" class="s-ink" font-weight="700">FK cu_assetid</text>
+
+      <!-- inspection -->
+      <rect x="300" y="310" width="240" height="150" rx="10" class="s-bg s-line" stroke-width="1.5"/>
+      <rect x="300" y="310" width="240" height="30" rx="10" class="s-brand"/>
+      <text x="312" y="330" class="s-white" font-weight="800" font-size="13">cu_inspection</text><text x="530" y="330" text-anchor="end" class="s-white" font-size="10.5">user-owned</text>
+      <text x="312" y="360" class="s-ink" font-weight="700">PK cu_inspectionid</text>
+      <text x="312" y="378" class="s-ink2">cu_name, cu_inspectiondate</text>
+      <text x="312" y="396" class="s-ink2">cu_result, cu_reading, cu_notes</text>
+      <text x="312" y="414" class="s-ink2">cu_photo (image)</text>
+      <text x="312" y="432" class="s-ink" font-weight="700">FK cu_assetid</text>
+
+      <!-- integration log -->
+      <rect x="590" y="310" width="220" height="150" rx="10" class="s-bg s-line" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <rect x="590" y="310" width="220" height="30" rx="10" class="s-amber"/>
+      <text x="602" y="330" class="s-white" font-weight="800" font-size="13">cu_integrationlog</text><text x="800" y="330" text-anchor="end" class="s-white" font-size="10.5">organization</text>
+      <text x="602" y="360" class="s-ink2">cu_name, cu_source</text>
+      <text x="602" y="378" class="s-ink2">cu_correlationid</text>
+      <text x="602" y="396" class="s-ink2">cu_severity, cu_message</text>
+      <text x="602" y="414" class="s-ink2">cu_payload</text>
+      <text x="602" y="440" class="s-ink3" font-size="11">no lookups by design</text>
+
+      <!-- relationships -->
+      <line x1="230" y1="100" x2="300" y2="210" class="s-ink-st" stroke-width="2"/>
+      <text x="236" y="96" class="s-ink" font-weight="800">1</text><text x="284" y="206" class="s-ink" font-weight="800">N</text>
+      <text x="150" y="200" class="s-red" font-size="11" font-weight="700">Restrict delete</text>
+      <line x1="540" y1="140" x2="590" y2="210" class="s-ink-st" stroke-width="2"/>
+      <text x="546" y="134" class="s-ink" font-weight="800">1</text><text x="574" y="206" class="s-ink" font-weight="800">N</text>
+      <text x="548" y="290" class="s-red" font-size="11" font-weight="700">Restrict delete</text>
+      <line x1="420" y1="270" x2="420" y2="310" class="s-teal-st" stroke-width="3"/>
+      <text x="428" y="284" class="s-ink" font-weight="800">1</text><text x="428" y="306" class="s-ink" font-weight="800">N</text>
+      <text x="440" y="296" class="s-teal" font-size="11" font-weight="700">Parental (cascade all)</text>
+
+      <!-- maximo -->
+      <rect x="10" y="330" width="220" height="90" rx="10" class="s-sunk"/>
+      <text x="120" y="360" text-anchor="middle" class="s-ink" font-weight="800" font-size="13">IBM Maximo</text>
+      <text x="120" y="380" text-anchor="middle" class="s-ink2">ASSET.ASSETNUM</text>
+      <text x="120" y="398" text-anchor="middle" class="s-ink2">WORKORDER.WONUM</text>
+      <path d="M230 360 C 270 360, 260 92, 300 88" fill="none" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4"/>
+      <path d="M230 398 C 420 470, 560 230, 600 196" fill="none" class="s-amber-st" stroke-width="2" stroke-dasharray="5 4"/>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.5 · AWOM entity relationship diagram.</b> Location 1:N Asset (Restrict), Asset 1:N Work Order (Restrict), Asset 1:N Inspection (Parental). The dashed amber lines are external keys to Maximo: <code>cu_maximoassetid</code> is an alternate key; <code>cu_maximowonum</code> is a reference written back after Maximo accepts the WO.</figcaption>
+</figure>
+
+<div class="callout trainer"><div class="label">From the trainer · why Location → Asset is Restrict</div>
+<p>The spec only says "Location 1:N Asset". I chose Restrict delete: deleting a site that still has assets is almost always a mistake, and an asset with a blank location breaks regional reporting. If Contoso later merges sites, a data fix moves assets first, then deletes the empty location. Record this as an ADR; reasonable architects choose differently.</p></div>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>make.powerapps.com · Solutions › ContosoAWOM › Tables › Work Order › Relationships › New many-to-one</span></div>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Mockup of the new relationship pane">
+    <rect x="0" y="0" width="820" height="330" class="s-bg"/>
+    <rect x="0" y="0" width="160" height="330" class="s-soft"/>
+    <g font-size="12" class="s-ink2">
+      <text x="16" y="30" class="s-ink" font-weight="700">Work Order</text>
+      <text x="16" y="60">Columns</text><text x="16" y="84" class="s-brand" font-weight="700">Relationships</text>
+      <text x="16" y="108">Keys</text><text x="16" y="132">Forms</text><text x="16" y="156">Views</text><text x="16" y="180">Business rules</text><text x="16" y="204">Commands</text>
+    </g>
+    <rect x="180" y="20" width="330" height="290" rx="6" class="s-sunk"/>
+    <g font-size="12">
+      <text x="196" y="48" class="s-ink" font-weight="700">Relationships (Work Order)</text>
+      <text x="196" y="78" class="s-ink2">Display name</text><text x="350" y="78" class="s-ink2">Type</text><text x="440" y="78" class="s-ink2">Related</text>
+      <line x1="196" y1="86" x2="500" y2="86" class="s-line"/>
+      <text x="196" y="108" class="s-ink">Asset</text><text x="350" y="108" class="s-ink">Many-to-one</text><text x="440" y="108" class="s-ink">Asset</text>
+      <text x="196" y="132" class="s-ink">Owning team</text><text x="350" y="132" class="s-ink2">Many-to-one</text><text x="440" y="132" class="s-ink2">Team</text>
+      <text x="196" y="156" class="s-ink">Created by</text><text x="350" y="156" class="s-ink2">Many-to-one</text><text x="440" y="156" class="s-ink2">User</text>
+    </g>
+    <rect x="530" y="0" width="290" height="330" class="s-soft s-line" stroke-width="1"/>
+    <g font-size="12">
+      <text x="548" y="30" class="s-ink" font-weight="800" font-size="14">Many-to-one</text>
+      <text x="548" y="58" class="s-ink2">Related (One)</text>
+      <rect x="548" y="64" width="250" height="26" rx="4" class="s-bg s-line" stroke-width="1"/><text x="558" y="82" class="s-ink">Asset</text>
+      <text x="548" y="110" class="s-ink2">Lookup column display name</text>
+      <rect x="548" y="116" width="250" height="26" rx="4" class="s-bg s-line" stroke-width="1"/><text x="558" y="134" class="s-ink">Asset</text>
+      <text x="548" y="162" class="s-ink2">Lookup column schema name</text>
+      <rect x="548" y="168" width="250" height="26" rx="4" class="s-bg s-line" stroke-width="1"/><text x="558" y="186" class="s-ink">cu_AssetId</text>
+      <text x="548" y="214" class="s-ink2">Relationship behaviour ▾ (Advanced options)</text>
+      <rect x="548" y="220" width="250" height="26" rx="4" class="s-bg s-line" stroke-width="1"/><text x="558" y="238" class="s-ink">Referential, restrict delete</text>
+      <text x="548" y="266" class="s-ink2">Delete: Restrict · Assign: None · Share: None</text>
+      <rect x="548" y="284" width="80" height="30" rx="5" class="s-brand"/><text x="588" y="304" text-anchor="middle" class="s-white" font-weight="700">Done</text>
+      <rect x="638" y="284" width="80" height="30" rx="5" class="s-bg s-line" stroke-width="1"/><text x="678" y="304" text-anchor="middle" class="s-ink">Cancel</text>
+    </g>
+  </svg>
+  <figcaption>Mockup · creating the Asset lookup on Work Order. Set the schema name explicitly (<code>cu_AssetId</code>) and choose the behaviour under Advanced options. Demo D2 does this live.</figcaption>
+</figure>
+
+<details class="tryit">
+  <summary>Try it now · pick the cascade</summary>
+  <div class="q">For each pair, pick Parental, Referential (remove link), Restrict delete or Custom, and say why.</div>
+  <ol>
+    <li>Work order → work-order task (steps a technician ticks off).</li>
+    <li>Asset → "preferred contractor" (account).</li>
+    <li>Work order → integration log rows about it.</li>
+    <li>Location → asset, where reassigning a location to the South team should also reassign its assets, but deleting a location must be blocked.</li>
+  </ol>
+  <details><summary>Show answer</summary>
+  <ol>
+    <li>Parental. Tasks have no meaning without the WO and should follow its owner.</li>
+    <li>Referential (remove link) on the asset side: deleting the contractor account should not delete or block assets.</li>
+    <li>No relationship at all (AWOM's choice): store the correlation ID as text so logs outlive the WO. If you must link, use Referential (remove link).</li>
+    <li>Custom: Assign = Cascade All, Delete = Restrict.</li>
+  </ol></details>
+</details>
+
+<!-- ===================================================== -->
+<h2 id="s5"><span class="num">02.5</span>Data ownership and master data</h2>
+<p>So Dev has a data model. The next question Marcus asks is the one that has caused more integration incidents than any other I know of: "If I change an asset in AWOM, does Maximo get it? And if Maximo changes it, do I?"</p>
+<p>Here is the rule. When two systems hold the same concept, exactly one is the <b>system of record (SoR)</b> for each attribute. Write it down per table, per column group, with the sync direction. Ambiguous ownership is the root cause of most integration incidents: two systems "correcting" each other forever.</p>
+<p>If you've run an applications support team, you know the ticket: "the value keeps changing back". It is almost never a bug in the code. It is two systems that both believe they own the same field. At Contoso, Maximo stays the system of record for the asset register and for work-order execution, and AWOM owns what happens at the front end: inspections, requests and approvals. The diagram makes that explicit.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 300" role="img" aria-label="Master data ownership between Maximo and Dataverse">
+    <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12.5">
+      <rect x="10" y="10" width="250" height="280" rx="12" class="s-sunk"/>
+      <text x="135" y="40" text-anchor="middle" class="s-ink" font-weight="800" font-size="15">IBM Maximo (SoR)</text>
+      <text x="26" y="72" class="s-ink" font-weight="700">Masters</text>
+      <text x="26" y="94" class="s-ink2">• Asset register &amp; hierarchy</text>
+      <text x="26" y="114" class="s-ink2">• Asset type, install date, status</text>
+      <text x="26" y="134" class="s-ink2">• Work-order execution: labour,</text>
+      <text x="26" y="152" class="s-ink2">  materials, actuals, completion</text>
+      <text x="26" y="172" class="s-ink2">• WONUM</text>
+
+      <rect x="560" y="10" width="250" height="280" rx="12" class="s-brand-soft"/>
+      <text x="685" y="40" text-anchor="middle" class="s-brand" font-weight="800" font-size="15">Dataverse (AWOM)</text>
+      <text x="576" y="72" class="s-ink" font-weight="700">Masters</text>
+      <text x="576" y="94" class="s-ink2">• Inspections and photos</text>
+      <text x="576" y="114" class="s-ink2">• WO requests until Approved</text>
+      <text x="576" y="134" class="s-ink2">• Approval decisions</text>
+      <text x="576" y="154" class="s-ink2">• Health score, last inspection</text>
+      <text x="576" y="174" class="s-ink2">• Locations (front-end grouping)</text>
+      <text x="576" y="194" class="s-ink2">• Integration log</text>
+
+      <line x1="262" y1="80" x2="556" y2="80" class="s-blue-st" stroke-width="2.5" marker-end="url(#a4)"/>
+      <text x="409" y="72" text-anchor="middle" class="s-blue" font-weight="700">Assets: nightly batch upsert on cu_maximoassetid</text>
+      <line x1="556" y1="140" x2="262" y2="140" class="s-teal-st" stroke-width="2.5" marker-end="url(#a4)"/>
+      <text x="409" y="132" text-anchor="middle" class="s-teal" font-weight="700">Approved WO: async event (≤ 15 min)</text>
+      <line x1="262" y1="200" x2="556" y2="200" class="s-teal-st" stroke-width="2.5" marker-end="url(#a4)"/>
+      <text x="409" y="192" text-anchor="middle" class="s-teal" font-weight="700">WONUM + status back: async callback</text>
+      <line x1="262" y1="252" x2="556" y2="252" class="s-amber-st" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a4)"/>
+      <text x="409" y="244" text-anchor="middle" class="s-amber" font-weight="700">WO history: virtual table (read-only, optional)</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.6 · Who owns what.</b> Each arrow is one interface with one owner and one pattern. Dataverse never edits Maximo-owned columns; the field app shows them read-only.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<tr><th>Data</th><th>System of record</th><th>Copy in the other system?</th><th>Direction · pattern · frequency</th><th>Conflict rule</th></tr>
+<tr><td>Asset identity, type, install date, status</td><td>Maximo</td><td>Yes, in <code>cu_asset</code> (needed offline and for security)</td><td>Maximo → Dataverse · batch upsert on <code>cu_maximoassetid</code> · nightly + on-demand</td><td>Maximo wins; Dataverse columns read-only on forms</td></tr>
+<tr><td>Health score, last inspection date</td><td>Dataverse</td><td>Optional push to Maximo meter readings</td><td>Dataverse → Maximo · async · on change</td><td>Dataverse wins</td></tr>
+<tr><td>Inspection results and photos</td><td>Dataverse</td><td>Summary only</td><td>Dataverse → Maximo (optional) · async</td><td>Dataverse wins</td></tr>
+<tr><td>WO request (Draft → Approved)</td><td>Dataverse</td><td>Created in Maximo on approval</td><td>Dataverse → Maximo · async event · ≤ 15 min</td><td>Before approval: Dataverse. After: Maximo</td></tr>
+<tr><td>WO execution status, WONUM, completion</td><td>Maximo</td><td>Yes, <code>cu_status</code> (Scheduled/In Progress/Completed), <code>cu_maximowonum</code></td><td>Maximo → Dataverse · async callback (Maximo publish channel → endpoint) · near real time</td><td>Maximo wins after hand-off</td></tr>
+<tr><td>Labour, materials, actual cost</td><td>Maximo</td><td>No (show via virtual table or link)</td><td>Read on demand</td><td>n/a</td></tr>
+</table></div>
+
+<div class="callout imagine"><div class="label">Imagine this</div>
+<p>Marcus edits the install date of pump MX-100105 in the Back Office because he "knows it's wrong". At 02:00 the nightly asset upsert overwrites it with Maximo's value. Next day he edits it again. And the day after. Nobody is wrong, and nobody wins. Ownership rules prevent this loop: make Maximo-owned columns read-only in Dataverse (form + field security or a plug-in that rejects non-integration updates), and give Marcus a link to raise the correction in Maximo, where it belongs.</p></div>
+
+<div class="callout definition"><div class="label">Definition · hand-off point</div>
+<p>The moment ownership of a record moves from one system to another. For AWOM work orders it is <i>Approved</i>. Before it, AWOM edits freely. After it, AWOM shows Maximo's state and only Maximo changes execution fields. Model the hand-off explicitly in the status choice and in security (approved WOs become read-only for technicians).</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s6"><span class="num">02.6</span>Integration patterns</h2>
+<p>Once you know who owns what, every arrow in Figure 2.6 becomes an interface, and every interface needs a pattern. This is where your integration background pays off. If you've wired Oracle Fusion to an EAM, or built Maximo MIF publish channels and enterprise services, you already know these shapes; Power Platform simply gives them new names.</p>
+<p>Five patterns cover almost every Power Platform integration. The pattern is chosen by latency, volume, direction, coupling tolerance and who must know about failures. At Contoso, the deciding fact is that Maximo has a weekly 2-hour maintenance window. Any interface that pushes to Maximo has to survive that window without losing a work order, and without someone getting paged.</p>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 520" role="img" aria-label="Five integration patterns">
+    <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <g font-size="12">
+      <!-- 1 sync -->
+      <text x="10" y="24" class="s-brand" font-weight="800" font-size="13">1 · Synchronous request/response</text>
+      <rect x="10" y="34" width="130" height="44" rx="8" class="s-brand-soft"/><text x="75" y="60" text-anchor="middle" class="s-brand" font-weight="700">App / flow</text>
+      <line x1="140" y1="50" x2="246" y2="50" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <line x1="250" y1="64" x2="144" y2="64" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="250" y="34" width="170" height="44" rx="8" class="s-blue-soft"/><text x="335" y="54" text-anchor="middle" class="s-blue" font-weight="700">Custom connector</text><text x="335" y="70" text-anchor="middle" class="s-ink2" font-size="11">→ Function / API</text>
+      <text x="440" y="52" class="s-ink2">User waits for the answer. Simple; caller sees errors.</text>
+      <text x="440" y="70" class="s-ink2">AWOM: risk score in the Field Inspector.</text>
+
+      <!-- 2 async -->
+      <text x="10" y="124" class="s-teal" font-weight="800" font-size="13">2 · Asynchronous event (queue / webhook)</text>
+      <rect x="10" y="134" width="110" height="44" rx="8" class="s-brand-soft"/><text x="65" y="160" text-anchor="middle" class="s-brand" font-weight="700">Dataverse</text>
+      <line x1="120" y1="156" x2="156" y2="156" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="160" y="134" width="110" height="44" rx="8" class="s-teal-soft"/><text x="215" y="154" text-anchor="middle" class="s-teal" font-weight="700">Service Bus</text><text x="215" y="170" text-anchor="middle" class="s-ink2" font-size="11">queue</text>
+      <line x1="270" y1="156" x2="306" y2="156" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="310" y="134" width="100" height="44" rx="8" class="s-blue-soft"/><text x="360" y="160" text-anchor="middle" class="s-blue" font-weight="700">Function</text>
+      <line x1="410" y1="156" x2="436" y2="156" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="440" y="134" width="80" height="44" rx="8" class="s-sunk"/><text x="480" y="160" text-anchor="middle" class="s-ink" font-weight="700">Maximo</text>
+      <text x="540" y="152" class="s-ink2">Fire and forget; buffered; retries;</text>
+      <text x="540" y="170" class="s-ink2">dead-letter. AWOM: approved WO push.</text>
+
+      <!-- 3 batch -->
+      <text x="10" y="224" class="s-amber" font-weight="800" font-size="13">3 · Batch / ETL</text>
+      <rect x="10" y="234" width="110" height="44" rx="8" class="s-sunk"/><text x="65" y="260" text-anchor="middle" class="s-ink" font-weight="700">Maximo DB/API</text>
+      <line x1="120" y1="256" x2="166" y2="256" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="170" y="234" width="200" height="44" rx="8" class="s-amber-soft"/><text x="270" y="254" text-anchor="middle" class="s-amber" font-weight="700">Dataflow / Data Factory</text><text x="270" y="270" text-anchor="middle" class="s-ink2" font-size="11">transform · upsert on AK</text>
+      <line x1="370" y1="256" x2="406" y2="256" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="410" y="234" width="110" height="44" rx="8" class="s-brand-soft"/><text x="465" y="260" text-anchor="middle" class="s-brand" font-weight="700">Dataverse</text>
+      <text x="540" y="252" class="s-ink2">Scheduled bulk sync of many rows.</text>
+      <text x="540" y="270" class="s-ink2">AWOM: nightly asset master upsert.</text>
+
+      <!-- 4 virtual -->
+      <text x="10" y="324" class="s-blue" font-weight="800" font-size="13">4 · Virtual (data stays at source)</text>
+      <rect x="10" y="334" width="110" height="44" rx="8" class="s-brand-soft"/><text x="65" y="360" text-anchor="middle" class="s-brand" font-weight="700">App</text>
+      <line x1="120" y1="356" x2="166" y2="356" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="170" y="334" width="200" height="44" rx="8" class="s-blue-soft"/><text x="270" y="354" text-anchor="middle" class="s-blue" font-weight="700">Virtual table</text><text x="270" y="370" text-anchor="middle" class="s-ink2" font-size="11">provider queries live</text>
+      <line x1="370" y1="356" x2="406" y2="356" class="s-ink-st" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a5)"/>
+      <rect x="410" y="334" width="110" height="44" rx="8" class="s-sunk"/><text x="465" y="360" text-anchor="middle" class="s-ink" font-weight="700">SQL / OData</text>
+      <text x="540" y="352" class="s-ink2">No copy; always fresh; source must be</text>
+      <text x="540" y="370" class="s-ink2">fast. AWOM option: WO labour history.</text>
+
+      <!-- 5 analytics -->
+      <text x="10" y="424" class="s-red" font-weight="800" font-size="13">5 · Analytics link (Synapse Link / Link to Fabric)</text>
+      <rect x="10" y="434" width="110" height="44" rx="8" class="s-brand-soft"/><text x="65" y="460" text-anchor="middle" class="s-brand" font-weight="700">Dataverse</text>
+      <line x1="120" y1="456" x2="166" y2="456" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="170" y="434" width="200" height="44" rx="8" class="s-red-soft"/><text x="270" y="454" text-anchor="middle" class="s-red" font-weight="700">OneLake / Data Lake</text><text x="270" y="470" text-anchor="middle" class="s-ink2" font-size="11">managed, incremental</text>
+      <line x1="370" y1="456" x2="406" y2="456" class="s-ink-st" stroke-width="2" marker-end="url(#a5)"/>
+      <rect x="410" y="434" width="110" height="44" rx="8" class="s-sunk"/><text x="465" y="460" text-anchor="middle" class="s-ink" font-weight="700">Power BI</text>
+      <text x="540" y="452" class="s-ink2">Analytics without loading the</text>
+      <text x="540" y="470" class="s-ink2">transactional API. AWOM: Asset Health.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.7 · Five integration patterns.</b> Solid arrows move or request data; the dashed arrow in pattern 4 is a live query. AWOM uses all five, each for a different interface.</figcaption>
+</figure>
+
+<h3>Pattern selection table</h3>
+<p>Here is the same set of patterns as a reference you can bring to a design review. The column I'd ask you to read most carefully is the last one, failure handling. In my experience that is the column people leave blank, and it is the one your support team will care about most.</p>
+<div class="table-wrap"><table>
+<tr><th>Pattern</th><th>Power Platform building blocks</th><th>Choose when</th><th>Avoid when</th><th>Failure handling</th></tr>
+<tr><td><b>Sync request/response</b></td><td>Custom connector (OpenAPI) → Azure Function/APIM; standard connectors; HTTP in flows; plug-in calling an API (sparingly)</td><td>The user needs the answer now; low volume; target is reliable and fast</td><td>Target has outages or slow responses; high volume; plug-in in a transaction calling a slow API</td><td>Caller handles errors immediately (IfError in Power Fx, Try/Catch scopes in flows)</td></tr>
+<tr><td><b>Async event</b></td><td>Dataverse service endpoint (Service Bus queue/topic, Event Hub, webhook) registered on a message step; cloud flow trigger "When a row is added, modified or deleted"; Dataverse business events</td><td>Decoupling; target can be down; latency of seconds to minutes is fine; fan-out to many consumers</td><td>User must see the result in the same screen</td><td>Retries with back-off, dead-letter queue, alert; idempotent consumer (upsert)</td></tr>
+<tr><td><b>Batch / ETL</b></td><td>Dataflows (Power Query) into Dataverse; Azure Data Factory / Fabric pipelines with Dataverse connector; Configuration Migration for reference data; bulk APIs (<code>CreateMultiple</code>/<code>UpdateMultiple</code>/<code>UpsertMultiple</code>) from code</td><td>Many rows on a schedule; initial loads; nightly master data</td><td>Near-real-time needs; per-record business logic that must fire in order</td><td>Run history, row-level error output, re-runnable thanks to alternate-key upserts</td></tr>
+<tr><td><b>Virtual</b></td><td>Virtual tables via virtual connector providers (SQL Server, SharePoint, Excel), OData v4 provider, custom provider plug-in</td><td>Data must stay at source; low-to-moderate read volume; freshness matters</td><td>Offline, audit, rollups, heavy filtering/reporting, slow source</td><td>Errors surface to the user at read time</td></tr>
+<tr><td><b>Analytics link</b></td><td>Azure Synapse Link for Dataverse (to Azure Data Lake Storage Gen2 / Synapse); Link to Microsoft Fabric (OneLake shortcut, no ETL to manage)</td><td>Reporting across large history, joins with other enterprise data, data science</td><td>Operational, transactional reads in apps</td><td>Managed by the service; monitor link health</td></tr>
+</table></div>
+
+<div class="callout trap"><div class="label">Common trap · Power BI straight on the Dataverse API at scale</div>
+<p>Pointing Power BI import refreshes at large Dataverse tables through the transactional endpoint competes with your users for API capacity and hits service protection limits (at time of writing, per user per web server: 6,000 requests in 5 minutes, 20 minutes combined execution time, 52 concurrent requests; verify on Learn). For the <i>Asset Health</i> report, use Link to Fabric (or Synapse Link) and report from the lake. Module 06 covers limits in depth.</p></div>
+
+<div class="callout tip"><div class="label">Tip · webhook vs Service Bus service endpoint</div>
+<p>A <b>webhook</b> step posts the execution context to an HTTPS endpoint; if the endpoint is down, async retries are limited and the system job eventually fails. A <b>Service Bus</b> service endpoint puts the message into a durable queue first, so the consumer can be down for hours. For Maximo, with its weekly 2-hour window, the queue is the right choice (ADR-0003 in Module 01, built in <a href="../demos/demo-08-service-bus-integration.html">Demo D8</a>).</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s7"><span class="num">02.7</span>Environment strategy</h2>
+<p>We have products, licences, a data model, ownership rules and integration patterns. There is one question left from the opening scene, and it was Sam's: "Which environment is this going into?" It sounds like an admin detail. It isn't.</p>
+<p>An environment is a container for apps, flows, data and security, with its own Dataverse database, region, DLP scope and lifecycle. Environments are your strongest <b>separation of concerns</b> tool at estate level: who can build, where data lives, what can connect to what.</p>
+<p>You already know why this matters. Every mature Maximo or Oracle Fusion shop has DEV, TEST and PROD, and nobody is allowed to "just fix it in production". Power Platform is different in one important way: by default, every licensed user can build in the <i>default</i> environment, right next to everyone else's work. Without a deliberate strategy, that is where business-critical apps end up. Sam's job at Contoso is to make the right place the easy place.</p>
+
+<h3>Environment types</h3>
+<div class="table-wrap"><table>
+<tr><th>Type</th><th>Purpose</th><th>Notes for Contoso</th></tr>
+<tr><td><b>Default</b></td><td>One per tenant; every licensed user can create apps and flows there</td><td>Rename to signal "Personal productivity". Strict DLP. Never host AWOM components. Use environment routing to send new makers to their own developer environment instead</td></tr>
+<tr><td><b>Developer</b></td><td>Personal build sandbox for one maker</td><td><code>Contoso-AWOM-Dev</code> for Dev (the pro developer); each maker builds in their own and merges via source control. Free with the Developer Plan (count per user limited; verify)</td></tr>
+<tr><td><b>Sandbox</b></td><td>Non-production: can be reset, copied, backed up/restored on demand</td><td><code>Contoso-AWOM-Test</code>, <code>Contoso-AWOM-UAT</code></td></tr>
+<tr><td><b>Production</b></td><td>Live business use, full support SLA, longer system backups</td><td><code>Contoso-AWOM-Prod</code> as a Managed Environment</td></tr>
+<tr><td>Trial</td><td>Short-lived evaluation</td><td>Not for anything you want to keep</td></tr>
+<tr><td>Dataverse for Teams</td><td>Teams-scoped lightweight Dataverse</td><td>Not for AWOM (enterprise ALM, scale and security needs)</td></tr>
+</table></div>
+
+<figure class="fig">
+  <div class="canvas">
+  <svg viewBox="0 0 820 420" role="img" aria-label="Contoso environment topology">
+    <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
+    <rect x="6" y="6" width="808" height="408" rx="14" class="s-soft s-line" stroke-width="1"/>
+    <text x="22" y="30" class="s-ink3" font-size="12" font-weight="700" letter-spacing="1.5">CONTOSO TENANT · GEOGRAPHY: EUROPE (DATA RESIDENCY)</text>
+    <g font-size="12.5">
+      <!-- default -->
+      <rect x="22" y="46" width="200" height="80" rx="10" class="s-sunk"/>
+      <text x="122" y="72" text-anchor="middle" class="s-ink" font-weight="800">Default environment</text>
+      <text x="122" y="92" text-anchor="middle" class="s-ink2" font-size="11.5">"Personal productivity"</text>
+      <text x="122" y="110" text-anchor="middle" class="s-ink2" font-size="11.5">strict DLP · no AWOM</text>
+
+      <!-- dev envs -->
+      <rect x="22" y="150" width="200" height="120" rx="10" class="s-brand-soft"/>
+      <text x="122" y="174" text-anchor="middle" class="s-brand" font-weight="800">Developer environments</text>
+      <rect x="38" y="186" width="168" height="24" rx="6" class="s-bg"/><text x="122" y="203" text-anchor="middle" class="s-ink" font-size="11.5">Contoso-AWOM-Dev (Dev)</text>
+      <rect x="38" y="214" width="168" height="24" rx="6" class="s-bg"/><text x="122" y="231" text-anchor="middle" class="s-ink2" font-size="11.5">maker 2 dev env</text>
+      <text x="122" y="258" text-anchor="middle" class="s-ink3" font-size="11">unmanaged solutions · git</text>
+
+      <!-- group box -->
+      <rect x="250" y="46" width="548" height="250" rx="12" class="s-bg s-line" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <text x="266" y="68" class="s-teal" font-weight="800">Environment group "AWOM" · rules: sharing limits, solution checker = block,</text>
+      <text x="266" y="86" class="s-teal" font-weight="800">backup retention, generative AI settings, maker welcome content</text>
+
+      <rect x="270" y="110" width="150" height="80" rx="10" class="s-amber-soft"/>
+      <text x="345" y="138" text-anchor="middle" class="s-amber" font-weight="800">Contoso-AWOM-Test</text>
+      <text x="345" y="158" text-anchor="middle" class="s-ink2" font-size="11.5">sandbox · managed</text>
+      <text x="345" y="176" text-anchor="middle" class="s-ink2" font-size="11.5">automated tests</text>
+
+      <rect x="450" y="110" width="150" height="80" rx="10" class="s-amber-soft"/>
+      <text x="525" y="138" text-anchor="middle" class="s-amber" font-weight="800">Contoso-AWOM-UAT</text>
+      <text x="525" y="158" text-anchor="middle" class="s-ink2" font-size="11.5">sandbox · optional</text>
+      <text x="525" y="176" text-anchor="middle" class="s-ink2" font-size="11.5">business sign-off</text>
+
+      <rect x="630" y="110" width="150" height="80" rx="10" class="s-teal"/>
+      <text x="705" y="138" text-anchor="middle" class="s-white" font-weight="800">Contoso-AWOM-Prod</text>
+      <text x="705" y="158" text-anchor="middle" class="s-white" font-size="11.5">production</text>
+      <text x="705" y="176" text-anchor="middle" class="s-white" font-size="11.5">Managed Environment</text>
+
+      <line x1="222" y1="210" x2="266" y2="160" class="s-ink-st" stroke-width="2" marker-end="url(#a6)"/>
+      <line x1="420" y1="150" x2="446" y2="150" class="s-ink-st" stroke-width="2" marker-end="url(#a6)"/>
+      <line x1="600" y1="150" x2="626" y2="150" class="s-ink-st" stroke-width="2" marker-end="url(#a6)"/>
+      <text x="530" y="222" text-anchor="middle" class="s-ink2" font-size="11.5">managed solutions only · env vars + connection refs set per stage</text>
+      <text x="530" y="244" text-anchor="middle" class="s-ink2" font-size="11.5">Prod environment DLP policy on top of tenant "Contoso Baseline"</text>
+      <text x="530" y="270" text-anchor="middle" class="s-ink3" font-size="11">Test/UAT may also be Managed Environments (pipeline targets must be)</text>
+
+      <!-- pipelines host -->
+      <rect x="250" y="320" width="270" height="76" rx="10" class="s-blue-soft"/>
+      <text x="385" y="346" text-anchor="middle" class="s-blue" font-weight="800">Contoso-Pipelines-Host</text>
+      <text x="385" y="366" text-anchor="middle" class="s-ink2" font-size="11.5">Power Platform Pipelines app · run history</text>
+      <text x="385" y="384" text-anchor="middle" class="s-ink2" font-size="11.5">delegated deployments (service principal)</text>
+      <path d="M385 320 L385 300" fill="none" class="s-blue-st" stroke-width="2" stroke-dasharray="5 4"/>
+
+      <rect x="540" y="320" width="258" height="76" rx="10" class="s-sunk"/>
+      <text x="669" y="346" text-anchor="middle" class="s-ink" font-weight="800">Tenant-wide</text>
+      <text x="669" y="366" text-anchor="middle" class="s-ink2" font-size="11.5">DLP "Contoso Baseline" · CoE monitoring</text>
+      <text x="669" y="384" text-anchor="middle" class="s-ink2" font-size="11.5">capacity pool: database · file · log</text>
+      <text x="22" y="300" class="s-ink2" font-size="11.5">Environment routing sends</text>
+      <text x="22" y="318" class="s-ink2" font-size="11.5">new makers to personal</text>
+      <text x="22" y="336" class="s-ink2" font-size="11.5">developer environments.</text>
+    </g>
+  </svg>
+  </div>
+  <figcaption><b>Figure 2.8 · Contoso environment topology.</b> Makers build in developer environments; managed solutions flow Test → UAT → Prod through pipelines defined in a dedicated host. An environment group applies the same rules to every AWOM environment.</figcaption>
+</figure>
+
+<h3>Managed Environments</h3>
+<p>Now let me show you the tools Sam uses to govern that topology. Managed Environments is a set of premium governance capabilities you switch on per environment (Power Platform admin center → Environments → select → <span class="ui">Enable Managed Environments</span>, or <span class="ui">Edit Managed Environments</span> when already on). The features you will actually use on AWOM:</p>
+<ul>
+  <li><b>Sharing limits:</b> stop canvas apps being shared with "Everyone"; cap the number of individual users; allow security groups only.</li>
+  <li><b>Solution checker enforcement:</b> warn or <b>block</b> imports of solutions that have critical solution-checker findings.</li>
+  <li><b>Usage insights:</b> weekly digest of inactive apps and flows to admins.</li>
+  <li><b>Maker welcome content:</b> a message that points makers to the CoE guidance.</li>
+  <li><b>Data policies view</b>, <b>IP firewall</b> and <b>IP cookie binding</b>, <b>customer-managed keys</b>, <b>extended backup retention</b> and other security features gated on Managed Environments (check the current list on Learn).</li>
+  <li><b>Pipelines</b>: target environments for Power Platform pipelines must be Managed Environments.</li>
+  <li><b>Environment routing</b> (tenant setting): new makers are routed to their own developer environment instead of the default environment.</li>
+</ul>
+
+<h3>Environment groups and rules</h3>
+<p><b>Environment groups</b> (PPAC → Manage → <span class="ui">Environment groups</span>) group Managed Environments so you can apply <b>rules</b> once to all members: sharing controls, solution checker enforcement, maker welcome content, usage insights, backup retention, generative AI settings and more. Contoso creates group <i>AWOM</i> with Test, UAT and Prod. When the Asset team spins up a second project, its environments join their own group with different rules. This scales governance without per-environment clicking.</p>
+
+<h3>Pipelines host</h3>
+<p>Power Platform pipelines store their configuration (pipelines, stages, run history, artifacts) in a <b>host environment</b>. The default is a platform-managed host; for enterprise control, create a <b>custom host</b> (<code>Contoso-Pipelines-Host</code>) with the Power Platform Pipelines app installed. Then admins own who can deploy, can enable delegated deployments under a service principal, and can extend pipelines with approvals using cloud flows (gated extensions). Module 07 and <a href="../demos/demo-10-alm-pipelines.html">Demo D10</a> build this.</p>
+
+<h3>Data residency and capacity</h3>
+<ul>
+  <li><b>Region/geography</b> is chosen when the environment is created and determines where Dataverse data is stored. Moving geography later is an assisted operation, so get it right first time. Contoso's water and power data stays in its home geography for regulatory reasons; record this in the SDD.</li>
+  <li><b>Capacity</b> is pooled at tenant level across three meters: <b>database</b> (rows), <b>file</b> (attachments, file and image columns) and <b>log</b> (audit). Creating a new Dataverse environment needs available database capacity (verify the current minimum on Learn). Image-heavy inspections consume file capacity; audit on high-churn columns consumes log capacity. Plan retention (bulk delete jobs, long-term data retention) from day one.</li>
+  <li><b>Backups:</b> production environments get system backups with a retention that Managed Environments can extend; sandboxes allow manual backup/restore and copy, which is ideal for UAT refreshes. Copying Prod to a lower environment copies personal data: anonymise or use "customisations and schema only".</li>
+</ul>
+
+<figure class="mockup">
+  <div class="bar"><i></i><i></i><i></i><span>admin.powerplatform.microsoft.com · Manage › Environments</span></div>
+  <svg viewBox="0 0 820 300" role="img" aria-label="Mockup of the PPAC environment list">
+    <rect x="0" y="0" width="820" height="300" class="s-bg"/>
+    <rect x="0" y="0" width="150" height="300" class="s-soft"/>
+    <g font-size="12" class="s-ink2">
+      <text x="16" y="30" class="s-ink" font-weight="700">Manage</text>
+      <text x="16" y="58" class="s-brand" font-weight="700">Environments</text>
+      <text x="16" y="82">Environment groups</text><text x="16" y="106">Data policies</text><text x="16" y="130">Tenant settings</text><text x="16" y="154">Capacity</text><text x="16" y="178">Deployment</text>
+    </g>
+    <g font-size="12">
+      <rect x="170" y="16" width="70" height="26" rx="4" class="s-brand"/><text x="205" y="34" text-anchor="middle" class="s-white" font-weight="700">+ New</text>
+      <text x="260" y="34" class="s-ink2">Edit Managed Environments · Settings · Backup &amp; restore</text>
+      <text x="170" y="70" class="s-ink3" font-weight="700">Environment</text><text x="370" y="70" class="s-ink3" font-weight="700">Type</text><text x="470" y="70" class="s-ink3" font-weight="700">Managed</text><text x="560" y="70" class="s-ink3" font-weight="700">Group</text><text x="660" y="70" class="s-ink3" font-weight="700">Region</text>
+      <line x1="170" y1="78" x2="805" y2="78" class="s-line"/>
+      <text x="170" y="102" class="s-ink">Contoso (default)</text><text x="370" y="102" class="s-ink2">Default</text><text x="470" y="102" class="s-ink2">No</text><text x="560" y="102" class="s-ink2">-</text><text x="660" y="102" class="s-ink2">Europe</text>
+      <text x="170" y="130" class="s-ink">Contoso-AWOM-Dev</text><text x="370" y="130" class="s-ink2">Developer</text><text x="470" y="130" class="s-ink2">Yes</text><text x="560" y="130" class="s-ink2">AWOM-Dev</text><text x="660" y="130" class="s-ink2">Europe</text>
+      <text x="170" y="158" class="s-ink">Contoso-AWOM-Test</text><text x="370" y="158" class="s-ink2">Sandbox</text><text x="470" y="158" class="s-ink2">Yes</text><text x="560" y="158" class="s-ink2">AWOM</text><text x="660" y="158" class="s-ink2">Europe</text>
+      <text x="170" y="186" class="s-ink">Contoso-AWOM-UAT</text><text x="370" y="186" class="s-ink2">Sandbox</text><text x="470" y="186" class="s-ink2">Yes</text><text x="560" y="186" class="s-ink2">AWOM</text><text x="660" y="186" class="s-ink2">Europe</text>
+      <rect x="166" y="196" width="640" height="26" rx="4" class="s-brand-soft"/>
+      <text x="170" y="214" class="s-brand" font-weight="700">Contoso-AWOM-Prod</text><text x="370" y="214" class="s-ink">Production</text><text x="470" y="214" class="s-teal" font-weight="700">Yes</text><text x="560" y="214" class="s-ink">AWOM</text><text x="660" y="214" class="s-ink">Europe</text>
+      <text x="170" y="246" class="s-ink">Contoso-Pipelines-Host</text><text x="370" y="246" class="s-ink2">Production</text><text x="470" y="246" class="s-ink2">Yes</text><text x="560" y="246" class="s-ink2">-</text><text x="660" y="246" class="s-ink2">Europe</text>
+    </g>
+  </svg>
+  <figcaption>Mockup · the environment list Contoso's admin (Sam) sees. Columns and labels in PPAC change; the information you check is constant: type, Managed Environment status, group membership and region.</figcaption>
+</figure>
+
+<div class="callout trap"><div class="label">Common trap · "we'll fix the environments later"</div>
+<p>Solutions built in the default environment are usually unmanaged, bound to personal connections and mixed with other makers' artefacts. Moving them later means rebuilding connection references, re-creating environment variables and untangling dependencies. Create the developer environment and the publisher (<code>cu</code>) on day one. Demo D2 does exactly that.</p></div>
+
+<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<p>Know which features need Managed Environments (pipelines targets, sharing limits, solution checker enforcement, IP firewall), that developer environments are for individual makers, that sandboxes can be reset and copied, and that the default environment should be governed rather than used for business solutions.</p></div>
+
+<!-- ===================================================== -->
+<h2 id="s8"><span class="num">02.8</span>Trade-offs at a glance</h2>
+<p>Let's step back and look at everything we decided, in one place. Every row below is a choice somebody in that opening scene would have made differently on instinct. The last column is what I'd write in the ADR. Notice how often the answer is "the simpler option now, the richer option only if demand appears". That's KISS from Module 01, applied to architecture.</p>
+<div class="table-wrap"><table>
+<tr><th>Decision</th><th>Option A</th><th>Option B</th><th>AWOM choice and reason</th></tr>
+<tr><td>Field UI</td><td>Canvas (bespoke, offline, mixed sources)</td><td>Model-driven mobile (consistent, less effort)</td><td>Canvas: three-tap inspection, camera, offline profile</td></tr>
+<tr><td>Back-office UI</td><td>Canvas</td><td>Model-driven + custom page</td><td>Model-driven: views, BPF, security trimming for free</td></tr>
+<tr><td>Approval threshold rule</td><td>Business rule (no code, hard-coded value)</td><td>Plug-in reading env var</td><td>Plug-in: server-side for all channels, configurable (ADR-0004)</td></tr>
+<tr><td>Maximo outbound</td><td>Flow calls Maximo (simple)</td><td>Service Bus + Function (resilient)</td><td>Service Bus: survives outages, retries, DLQ (ADR-0003)</td></tr>
+<tr><td>Asset master</td><td>Copy into Dataverse (batch)</td><td>Virtual table</td><td>Copy: needed for offline, security by region and lookups</td></tr>
+<tr><td>WO execution history</td><td>Copy</td><td>Virtual table / deep link</td><td>Deep link now, virtual table later if demand appears (KISS)</td></tr>
+<tr><td>Inspection cascade</td><td>Parental</td><td>Restrict</td><td>Parental: inspections belong to the asset and follow its owner</td></tr>
+<tr><td>WO cascade</td><td>Parental</td><td>Restrict</td><td>Restrict: never lose WO history by deleting an asset</td></tr>
+<tr><td>Status modelling</td><td>statecode/statuscode</td><td>Custom choice <code>cu_status</code></td><td>Custom choice: mirrors Maximo lifecycle, simpler Power Fx</td></tr>
+<tr><td>Analytics</td><td>Power BI on Dataverse API</td><td>Link to Fabric</td><td>Link to Fabric: no load on transactional API, history at scale</td></tr>
+<tr><td>Solutions</td><td>One solution</td><td>Segmented (Core/Apps/Automation/Integration)</td><td>Segmented in real life; single <code>ContosoAWOM</code> in the demos for speed</td></tr>
+<tr><td>Licensing</td><td>Per-user premium for all</td><td>Per-app / pay-as-you-go for occasional users</td><td>Mix: per-user for technicians and planners, pay-as-you-go for occasional approvers (verify costs)</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="s9"><span class="num">02.9</span>Self-check</h2>
+<div class="selfcheck">
+<ol>
+  <li><b>A table will hold integration logs written by service principals and read by support staff across all regions. Which ownership, and why?</b>
+    <details class="answer"><summary>Answer</summary>Organization-owned. Access is all-or-nothing by role, which matches the need, and rows are not hidden behind the service principal's ownership. Ownership cannot be changed later, so decide at creation.</details></li>
+  <li><b>Why is <code>cu_assetnumber</code> (autonumber) a poor integration key, and what is used instead?</b>
+    <details class="answer"><summary>Answer</summary>Autonumber sequences are per environment and not gap-free, so the same asset gets different numbers in Dev, Test and Prod. Use the alternate key <code>cu_maximoassetid</code>, which comes from the system of record.</details></li>
+  <li><b>What happens when someone deletes an asset that has two work orders and five inspections?</b>
+    <details class="answer"><summary>Answer</summary>The delete is blocked by the Restrict behaviour on Asset → Work Order. (If the asset had no work orders, the five inspections would be deleted with it through the parental relationship.)</details></li>
+  <li><b>Pick the integration pattern: (a) show a live risk score when a technician opens an asset; (b) push approved WOs to Maximo within 15 minutes despite outages; (c) refresh 60,000 assets nightly; (d) five-year failure trend report.</b>
+    <details class="answer"><summary>Answer</summary>(a) Synchronous via custom connector. (b) Asynchronous event through Service Bus. (c) Batch upsert on the alternate key (dataflow/ADF). (d) Analytics link (Link to Fabric or Synapse Link) feeding Power BI.</details></li>
+  <li><b>Name three capabilities that require (or are configured through) Managed Environments.</b>
+    <details class="answer"><summary>Answer</summary>Any three of: sharing limits, solution checker enforcement, usage insights digest, maker welcome content, IP firewall, customer-managed keys, being a pipeline target, environment group rules.</details></li>
+  <li><b>Why does a canvas app that only uses the custom connector <i>Contoso Asset Risk API</i> still need premium licensing?</b>
+    <details class="answer"><summary>Answer</summary>Custom connectors are premium. Any app using a premium or custom connector, or Dataverse, needs premium rights (per user, per app or pay-as-you-go).</details></li>
+</ol>
+</div>
+
+<div class="takeaway">
+  <h3>Mindset takeaway</h3>
+  <p>Find the one-way doors (table ownership, relationship behaviour, system of record, environment region) and walk through them slowly, with an ADR. Everything else on the platform is cheap to change.</p>
+</div>
+
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-02-dataverse-model-environments.html">Demo D2 · Dataverse model &amp; environments</a> creates the publisher, the <code>ContosoAWOM</code> solution, every table, relationship and the alternate key shown here, then loads seed data with an upsert. (The demo uses a single <code>ContosoAWOM</code> solution to keep things simple; in real life you would segment it into Core, Apps, Automation and Integration.) <a href="../demos/demo-01-requirements-to-design.html">Demo D1</a> shows where these decisions come from.</p></div>
+
+<h3>What happens next</h3>
+<p>Let's go back to the room one last time. Sam has an environment plan and a licence model. Dev has a data model whose one-way doors were walked through deliberately. Marcus knows which fields he can edit and which belong to Maximo. But Priya is still standing there with her phone, asking the question she started with: "So when do I get my app?"</p>
+<p>That is where we go next. In <a href="03-power-apps-best-practices.html">Module 03</a>, Dev builds the <i>AWOM Field Inspector</i> for Priya and the <i>AWOM Back Office</i> for Marcus and Elena on top of this exact model, and I'll show you how to keep both apps fast, reusable and maintainable long after the first release.</p>
+
+<nav class="pager" data-auto></nav>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+</main>
+<aside class="toc"></aside>
+</div>
+</body>
+</html>
