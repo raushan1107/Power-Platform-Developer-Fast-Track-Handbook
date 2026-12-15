@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Instructor setup &amp; prerequisites</title>
+<title>Set up your own practice environment</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/site.css">
@@ -15,73 +15,74 @@
 <main>
 
 <div class="crumbs"><a href="index.html">Handbook</a> / Start here / Setup</div>
-<span class="kicker">Start here · Instructors and demo drivers</span>
-<h1>Instructor setup &amp; prerequisites</h1>
-<p class="lead">This is my own preparation routine, written down so you can use it too. It covers everything you need to deliver the twelve demos without surprises: tenant and licences, workstation tools, the Contoso environment build in the right order, a readiness checklist for the morning of class, and a fallback plan for when the cloud has a bad day.</p>
+<span class="kicker">Start here · Your practice environment</span>
+<h1>Set up your own practice environment</h1>
+<p class="lead">Everything you need to do the twelve walkthroughs yourself, without surprises: a developer environment from the Power Apps Developer Plan, an Azure free or pay-as-you-go subscription, your workstation tools, the Contoso environment built in the right order, a quick readiness check before each walkthrough, and what to do when the cloud has a bad day.</p>
 
 <div class="meta-row">
-  <span class="pill">Audience: instructor / demo driver</span>
+  <span class="pill">Audience: you, working on your own</span>
   <span class="pill">First build: do it once, carefully</span>
-  <span class="pill">Refresh before each delivery</span>
+  <span class="pill">Quick check before each walkthrough</span>
 </div>
 
 <div class="box why">
   <h3>Why this matters</h3>
-  <p>Here's something I've learned the hard way in support work and in classrooms alike: live demos almost never fail for interesting reasons. They fail for boring ones. An expired trial licence, a connection that needs re-authentication, a PAC CLI that is three versions old, a DLP policy someone else created in the tenant.</p>
-  <p>A short, disciplined preparation routine removes almost all of them. Think of it the way you'd think of a change checklist before a Maximo upgrade weekend: dull to write, priceless when it's 8 a.m. and the room is full.</p>
+  <p>Hands-on exercises almost never fail for interesting reasons. They fail for boring ones: an expired trial licence, a connection that needs re-authentication, a PAC CLI that is three versions old, a DLP policy someone else created in the tenant.</p>
+  <p>A short, disciplined setup routine removes almost all of them, and it is the same discipline you need on real projects. Think of it the way you'd think of a change checklist before a Maximo upgrade weekend: dull to write, priceless when something goes wrong.</p>
 </div>
 
 <!-- ===================================================== -->
-<h2 id="s1"><span class="num">S.1</span>Preparation timeline</h2>
+<h2 id="s1"><span class="num">S.1</span>Setup at a glance</h2>
 <figure class="fig">
   <div class="canvas">
-  <svg viewBox="0 0 820 190" role="img" aria-label="Preparation timeline from seven days before class to the morning">
+  <svg viewBox="0 0 820 190" role="img" aria-label="Setup steps from licences to the readiness check before each walkthrough">
     <line x1="40" y1="80" x2="790" y2="80" class="s-ink-st" stroke-width="3"/>
     <g font-size="12">
-      <circle cx="70" cy="80" r="12" class="s-blue"/><text x="70" y="50" text-anchor="middle" class="s-blue" font-weight="800">T-7 days</text>
+      <circle cx="70" cy="80" r="12" class="s-blue"/><text x="70" y="50" text-anchor="middle" class="s-blue" font-weight="800">Step 1</text>
       <text x="70" y="112" text-anchor="middle" class="s-ink2">Tenant, licences,</text><text x="70" y="128" text-anchor="middle" class="s-ink2">Azure subscription</text>
 
-      <circle cx="260" cy="80" r="12" class="s-brand"/><text x="260" y="50" text-anchor="middle" class="s-brand" font-weight="800">T-5 days</text>
+      <circle cx="260" cy="80" r="12" class="s-brand"/><text x="260" y="50" text-anchor="middle" class="s-brand" font-weight="800">Step 2</text>
       <text x="260" y="112" text-anchor="middle" class="s-ink2">Build environments,</text><text x="260" y="128" text-anchor="middle" class="s-ink2">solution, Azure, data</text>
 
-      <circle cx="450" cy="80" r="12" class="s-teal"/><text x="450" y="50" text-anchor="middle" class="s-teal" font-weight="800">T-2 days</text>
-      <text x="450" y="112" text-anchor="middle" class="s-ink2">Full dry run of every</text><text x="450" y="128" text-anchor="middle" class="s-ink2">core demo; record videos</text>
+      <circle cx="450" cy="80" r="12" class="s-teal"/><text x="450" y="50" text-anchor="middle" class="s-teal" font-weight="800">Step 3</text>
+      <text x="450" y="112" text-anchor="middle" class="s-ink2">Run each walkthrough's</text><text x="450" y="128" text-anchor="middle" class="s-ink2">prerequisite checks</text>
 
-      <circle cx="620" cy="80" r="12" class="s-amber"/><text x="620" y="50" text-anchor="middle" class="s-amber" font-weight="800">T-1 day</text>
+      <circle cx="620" cy="80" r="12" class="s-amber"/><text x="620" y="50" text-anchor="middle" class="s-amber" font-weight="800">Regularly</text>
       <text x="620" y="112" text-anchor="middle" class="s-ink2">Update tools, renew</text><text x="620" y="128" text-anchor="middle" class="s-ink2">connections, reset data</text>
 
-      <circle cx="770" cy="80" r="12" class="s-red"/><text x="770" y="50" text-anchor="middle" class="s-red" font-weight="800">Morning</text>
-      <text x="770" y="112" text-anchor="middle" class="s-ink2">Readiness checklist</text><text x="770" y="128" text-anchor="middle" class="s-ink2">(on the day)</text>
+      <circle cx="770" cy="80" r="12" class="s-red"/><text x="770" y="50" text-anchor="middle" class="s-red" font-weight="800">Each time</text>
+      <text x="770" y="112" text-anchor="middle" class="s-ink2">Readiness checklist</text><text x="770" y="128" text-anchor="middle" class="s-ink2">(before you start)</text>
     </g>
-    <text x="410" y="172" text-anchor="middle" class="s-ink3" font-size="12">Trials usually last 30 days: start licences no earlier than T-10 so they cover the delivery and the follow-up week.</text>
+    <text x="410" y="172" text-anchor="middle" class="s-ink3" font-size="12">Trials usually last 30 days: start them when you are ready to work through the walkthroughs, not weeks before.</text>
   </svg>
   </div>
-  <figcaption><b>Figure S.1 · Preparation timeline.</b> The dry run at T-2 is the step instructors skip most often and regret most. Please don't skip it.</figcaption>
+  <figcaption><b>Figure S.1 · Setup at a glance.</b> Steps 1 and 2 you do once. Step 3 is the one people skip most often and regret most: check each walkthrough's "Before you start" list before you begin it.</figcaption>
 </figure>
 
 <!-- ===================================================== -->
 <h2 id="s2"><span class="num">S.2</span>Tenant and licences</h2>
-<p>Let's start with where the demos live. You want a tenant that is yours to break, with enough licences for you and the three Contoso test users who appear on screen: Priya, Marcus and Elena.</p>
-<div class="callout trap"><div class="label">Common trap</div><p>Do not run the demos in your organisation's production tenant. Demo D12 creates a data policy, and a tenant-wide policy in a real tenant can suspend real flows. Use a dedicated demo or training tenant where you are Global Administrator and Power Platform Administrator.</p></div>
+<p>Let's start with where your practice work lives. You want a tenant that is yours to break, with enough licences for you and the three Contoso test users the walkthroughs sign in as: Priya, Marcus and Elena.</p>
+<div class="callout tip"><div class="label">The simplest start</div><p>Sign up for the free <a href="https://learn.microsoft.com/power-platform/developer/plan">Power Apps Developer Plan</a> to get a personal developer environment with Dataverse, and create an <a href="https://azure.microsoft.com/free/">Azure free account</a> or a pay-as-you-go subscription for the Azure parts (D6, D8). That is enough to start with Modules 01–05. Add premium trials and extra test users when you reach the walkthroughs that need them (see the table). For more guided exercises in the same environment, use the Power Platform learning paths on <a href="https://learn.microsoft.com/training/powerplatform/">Microsoft Learn</a>.</p></div>
+<div class="callout trap"><div class="label">Common trap</div><p>Do not run the walkthroughs in your organisation's production tenant. Walkthrough D12 creates a data policy, and a tenant-wide policy in a real tenant can suspend real flows. Use a dedicated practice tenant (a trial or developer tenant) where you are Global Administrator and Power Platform Administrator.</p></div>
 <div class="table-wrap"><table>
 <tr><th>Item</th><th>What you need</th><th>Used by</th><th>Notes</th></tr>
-<tr><td><b>Demo tenant</b></td><td>A Microsoft 365 tenant where you are Global Admin (trial tenant, partner demo tenant, or developer program sandbox if you are eligible)</td><td>All</td><td>Must include Exchange Online and Teams for approvals and notifications</td></tr>
-<tr><td><b>Development environment</b></td><td>A <b>sandbox</b> or a <b>managed developer environment</b> for <code>Contoso-AWOM-Dev</code></td><td>D2–D12</td><td><b>Changed in 2026:</b> unmanaged developer environments are deprecated. Since 15 Nov 2026 the free Developer Plan no longer creates one; existing ones are suspended from 15 Dec 2026 and deleted from 15 Jan 2027. Managed developer environments need premium licences (one per user). A standard trial environment is fine for a short delivery.</td></tr>
-<tr><td><b>Power Apps Premium / Power Automate Premium</b> (or trials)</td><td>For your instructor account and 2–3 test users (Priya, Marcus, Elena)</td><td>Premium connectors (HTTP, custom connector, Dataverse), Managed Environments, D12</td><td>Users of apps/flows in a Managed Environment need premium licences</td></tr>
-<tr><td><b>Azure subscription</b></td><td>Contributor on a resource group in the same tenant (pay-as-you-go or subscription credits)</td><td>D6, D8, D10 (Functions, Service Bus, Key Vault)</td><td>Expect a few currency units per delivery on consumption plans; delete or stop after class</td></tr>
+<tr><td><b>Practice tenant</b></td><td>A Microsoft 365 tenant where you are Global Admin (trial tenant, partner demo tenant, or developer program sandbox if you are eligible)</td><td>All</td><td>Must include Exchange Online and Teams for approvals and notifications</td></tr>
+<tr><td><b>Development environment</b></td><td>A <b>sandbox</b> or a <b>managed developer environment</b> for <code>Contoso-AWOM-Dev</code></td><td>D2–D12</td><td><b>Changed in 2026:</b> unmanaged developer environments are deprecated. Since 15 Nov 2026 the free Developer Plan no longer creates one; existing ones are suspended from 15 Dec 2026 and deleted from 15 Jan 2027. Managed developer environments need premium licences (one per user). If you don't have premium licences, a 30-day trial environment is a good alternative while you work through the walkthroughs.</td></tr>
+<tr><td><b>Power Apps Premium / Power Automate Premium</b> (or trials)</td><td>For your own account and 2–3 test users (Priya, Marcus, Elena)</td><td>Premium connectors (HTTP, custom connector, Dataverse), Managed Environments, D12</td><td>Users of apps/flows in a Managed Environment need premium licences</td></tr>
+<tr><td><b>Azure subscription</b></td><td>Contributor on a resource group in the same tenant (Azure free account credits or pay-as-you-go)</td><td>D6, D8, D10 (Functions, Service Bus, Key Vault)</td><td>Expect a few currency units on consumption plans; stop or delete the resources when you finish a walkthrough</td></tr>
 <tr><td><b>GitHub</b> and/or <b>Azure DevOps</b></td><td>GitHub repo with Actions enabled; or an Azure DevOps org with the Power Platform Build Tools extension</td><td>D11 (and D10 extensions)</td><td>Use a service principal (application user) for pipeline connections</td></tr>
 <tr><td><b>Entra ID permissions</b></td><td>Ability to create app registrations and security groups</td><td>D6 (OAuth option), D10, D11, D12</td><td>Groups: <code>sg-awom-north</code>, <code>sg-awom-south</code>, <code>sg-awom-planners</code>, <code>sg-awom-approvers</code>, <code>sg-awom-admins</code></td></tr>
-<tr><td>Optional: Power BI Pro, Copilot Studio</td><td>Only if you show the Asset Health report or the Maintenance Assistant agent</td><td>Discussion only</td><td></td></tr>
+<tr><td>Optional: Power BI Pro, Copilot Studio</td><td>Only if you want to build the Asset Health report or the Maintenance Assistant agent yourself</td><td>Optional extension</td><td></td></tr>
 </table></div>
 <p>Licensing changes frequently. Confirm current plans and trial options in the Power Platform licensing guide on Microsoft Learn before you buy anything.</p>
 
 <!-- ===================================================== -->
 <h2 id="s3"><span class="num">S.3</span>Workstation tools</h2>
-<p>Next, your own machine. These are the tools Dev uses throughout the book. Install them once, then update PAC the day before every delivery; it moves fast.</p>
+<p>Next, your own machine. These are the tools Dev uses throughout the book. Install them once, then update PAC before you start a new walkthrough; it moves fast.</p>
 <div class="table-wrap"><table>
-<tr><th>Tool</th><th>Version</th><th>Install</th><th>Check</th><th>Demos</th></tr>
-<tr><td><b>Visual Studio Code</b></td><td>Current</td><td><code>winget install Microsoft.VisualStudioCode</code></td><td><code>code --version</code></td><td>All code demos</td></tr>
-<tr><td><b>Power Platform CLI (PAC)</b></td><td>Current (update the day before)</td><td><code>dotnet tool install --global Microsoft.PowerApps.CLI.Tool</code> and/or the VS Code <b>Power Platform Tools</b> extension (bundles PAC for the VS Code terminal)</td><td><code>pac help</code></td><td>D5, D7, D10, D11, D12</td></tr>
+<tr><th>Tool</th><th>Version</th><th>Install</th><th>Check</th><th>Walkthroughs</th></tr>
+<tr><td><b>Visual Studio Code</b></td><td>Current</td><td><code>winget install Microsoft.VisualStudioCode</code></td><td><code>code --version</code></td><td>All code walkthroughs</td></tr>
+<tr><td><b>Power Platform CLI (PAC)</b></td><td>Current (update regularly)</td><td><code>dotnet tool install --global Microsoft.PowerApps.CLI.Tool</code> and/or the VS Code <b>Power Platform Tools</b> extension (bundles PAC for the VS Code terminal)</td><td><code>pac help</code></td><td>D5, D7, D10, D11, D12</td></tr>
 <tr><td><b>.NET 8 SDK</b></td><td>8.x</td><td><code>winget install Microsoft.DotNet.SDK.8</code></td><td><code>dotnet --list-sdks</code></td><td>PAC (dotnet tool), Azure Function (D6, D8)</td></tr>
 <tr><td>.NET Framework 4.6.2 targeting pack</td><td>4.6.2+</td><td>Visual Studio Installer or the Developer Pack</td><td>build succeeds</td><td>Plug-in (D5), plug-in tests (D12)</td></tr>
 <tr><td><b>Node.js LTS</b></td><td>Current LTS</td><td><code>winget install OpenJS.NodeJS.LTS</code></td><td><code>node -v</code> / <code>npm -v</code></td><td>PCF (D7), Playwright UI tests (D12)</td></tr>
@@ -102,7 +103,7 @@ winget install Git.Git
 
 # Power Platform CLI as a .NET global tool (open a new terminal afterwards)
 dotnet tool install --global Microsoft.PowerApps.CLI.Tool
-# ...or update it the day before class
+# ...or update it before each walkthrough
 dotnet tool update --global Microsoft.PowerApps.CLI.Tool
 
 # VS Code extensions
@@ -122,7 +123,7 @@ func --version</code></pre></div>
   <dt>pac tool prt</dt><dd>Downloads (first run) and launches the Plug-in Registration Tool; <code>pac tool cmt</code> and <code>pac tool pd</code> do the same for the Configuration Migration Tool and Package Deployer.</dd>
 </dl>
 
-<div class="code" data-title="PowerShell · authentication profiles used in the demos"><pre><code>pac auth create --name awom-dev  --environment "https://contoso-awom-dev.crm.dynamics.com"
+<div class="code" data-title="PowerShell · authentication profiles used in the walkthroughs"><pre><code>pac auth create --name awom-dev  --environment "https://contoso-awom-dev.crm.dynamics.com"
 pac auth create --name awom-test --environment "https://contoso-awom-test.crm.dynamics.com"
 pac auth list
 pac auth select --name awom-dev
@@ -130,30 +131,30 @@ pac org who          # confirms the environment and user behind the active profi
 
 <!-- ===================================================== -->
 <h2 id="s4"><span class="num">S.4</span>Environment build checklist</h2>
-<p>Now we build Contoso's world. Please build in this order; later steps depend on earlier ones, and getting the order wrong is the most common reason a step "mysteriously" fails. The first time through, go slowly and tick each row off. After that it becomes routine.</p>
+<p>Now you build Contoso's world. Build in this order; later steps depend on earlier ones, and getting the order wrong is the most common reason a step "mysteriously" fails. The first time through, go slowly and tick each row off. After that it becomes routine.</p>
 <div class="table-wrap"><table>
 <tr><th>#</th><th>Step</th><th>How</th><th>Needed by</th></tr>
 <tr><td>1</td><td>Create Entra ID users and groups</td><td>Users Priya, Marcus, Elena (licensed); groups <code>sg-awom-*</code></td><td>D12, D4</td></tr>
 <tr><td>2</td><td>Tenant settings check</td><td>Admin center → Settings → Tenant settings; Security → Data policies: note any existing policies that could block HTTP / custom connectors</td><td>All</td></tr>
 <tr><td>3</td><td>Create environments</td><td><code>Contoso-AWOM-Dev</code> (sandbox, or managed developer environment; Dataverse on), <code>Contoso-AWOM-Test</code> (sandbox), <code>Contoso-AWOM-Prod</code> (production, enable Managed Environments), <code>Contoso-Pipelines-Host</code>; optional <code>Contoso-AWOM-UAT</code></td><td>D2, D10</td></tr>
 <tr><td>4</td><td>Publisher and solution</td><td>Publisher <i>Contoso Utilities</i> / <code>contosoutilities</code> / prefix <code>cu</code> / choice prefix 41520; solution <code>ContosoAWOM</code></td><td>All</td></tr>
-<tr><td>5</td><td>Data model and seed data</td><td>Follow D2 prep, or import the ready-made solution and seed data from <a href="assets.html">Ready-made assets</a></td><td>D2–D12</td></tr>
+<tr><td>5</td><td>Data model and seed data</td><td>Follow walkthrough D2, or import the ready-made solution and seed data from <a href="assets.html">Ready-made assets</a></td><td>D2–D12</td></tr>
 <tr><td>6</td><td>Environment variables and connection references</td><td><code>cu_ApprovalThreshold</code> = 5000, <code>cu_AssetRiskApiHost</code>, <code>cu_MaximoBaseUrl</code>, <code>cu_ApprovalsTeamEmail</code>, <code>cu_AssetRiskApiKey</code>; <code>cu_CR_*</code></td><td>D4, D6, D10</td></tr>
 <tr><td>7</td><td>Azure resources</td><td><code>rg-contoso-awom-dev</code>, <code>func-contoso-awom-dev</code> (.NET 8 isolated), <code>sb-contoso-awom-dev</code> + queue <code>workorder-events</code>, <code>kv-contoso-awom-dev</code>; deploy the Function code</td><td>D6, D8</td></tr>
-<tr><td>8</td><td>Apps</td><td>AWOM UI Kit, AWOM Field Inspector, AWOM Back Office (from assets or D3 prep)</td><td>D3, D7, D9, D12</td></tr>
+<tr><td>8</td><td>Apps</td><td>AWOM UI Kit, AWOM Field Inspector, AWOM Back Office (from assets or walkthrough D3)</td><td>D3, D7, D9, D12</td></tr>
 <tr><td>9</td><td>Flows</td><td>WO | Approval on Submit, CHILD | Request Approval, CHILD | Log Error, INT | Push WO to Maximo; turn on; one successful test run each</td><td>D4, D6</td></tr>
-<tr><td>10</td><td>Plug-in, PCF, custom connector, service endpoint</td><td>Build and register (D5, D6, D7, D8 prep sections)</td><td>D5–D8</td></tr>
+<tr><td>10</td><td>Plug-in, PCF, custom connector, service endpoint</td><td>Build and register (the "Before you start" sections of D5, D6, D7, D8)</td><td>D5–D8</td></tr>
 <tr><td>11</td><td>Security</td><td>BUs, AWOM roles, Entra group teams, column security profile (<a href="code/security/README.md">code/security</a>)</td><td>D12</td></tr>
 <tr><td>12</td><td>ALM</td><td>Pipelines in <code>Contoso-Pipelines-Host</code>; application user in each target; GitHub repo + secrets / Azure DevOps service connection</td><td>D10, D11</td></tr>
-<tr><td>13</td><td>Test assets</td><td>Playwright samples repo cloned, Priya's stored sign-in created, AWOM spec and plug-in tests (<a href="code/testing/README.md">code/testing</a>); one dry run</td><td>D12</td></tr>
+<tr><td>13</td><td>Test assets</td><td>Playwright samples repo cloned, Priya's stored sign-in created, AWOM spec and plug-in tests (<a href="code/testing/README.md">code/testing</a>); one trial run</td><td>D12</td></tr>
 <tr><td>14</td><td>Backups</td><td>Export <code>ContosoAWOM</code> managed and unmanaged zips; take an environment backup of Dev (admin center → Environment → Backup &amp; restore)</td><td>Fallback</td></tr>
 </table></div>
 
 <!-- ===================================================== -->
-<h2 id="s5"><span class="num">S.5</span>Demo readiness checklist (morning of class)</h2>
-<p>On the morning itself, I walk down this list before anyone arrives. Each row has one quick check that proves the demo is alive.</p>
+<h2 id="s5"><span class="num">S.5</span>Walkthrough readiness checklist</h2>
+<p>Before you start a walkthrough, run its row below. Each row has one quick check that proves the environment is ready, so you spend your time learning rather than chasing expired connections.</p>
 <div class="table-wrap"><table>
-<tr><th>Demo</th><th>Ready when…</th><th>Quick check</th></tr>
+<tr><th>Walkthrough</th><th>Ready when…</th><th>Quick check</th></tr>
 <tr><td><a href="demos/demo-01-requirements-to-design.html">D1</a> Requirement → design</td><td>Copilot (M365 Copilot or Plan designer) available; prompts open</td><td>Paste the first prompt, get a response</td></tr>
 <tr><td><a href="demos/demo-02-dataverse-model-environments.html">D2</a> Dataverse model &amp; environments</td><td>Dev environment opens; solution and tables present; admin center environment list loads</td><td>Open <code>ContosoAWOM</code> → Tables</td></tr>
 <tr><td><a href="demos/demo-03-canvas-components-powerfx.html">D3</a> Components &amp; Power Fx</td><td>Field Inspector and UI Kit open in Studio without errors; Back Office opens</td><td>Play the app, open an asset</td></tr>
@@ -165,25 +166,25 @@ pac org who          # confirms the environment and user behind the active profi
 <tr><td><a href="demos/demo-09-delegation-limits.html">D9</a> Delegation &amp; limits</td><td>Large seed data present (enough rows to exceed the data row limit)</td><td>Open the delegation screen, see the warning</td></tr>
 <tr><td><a href="demos/demo-10-alm-pipelines.html">D10</a> Pipelines</td><td>Pipeline configured; target environments reachable; previous run succeeded</td><td>Open the pipeline run history</td></tr>
 <tr><td><a href="demos/demo-11-github-actions.html">D11</a> GitHub Actions</td><td>Repo cloned; secrets valid; last workflow run green</td><td><code>git pull</code>; open Actions tab</td></tr>
-<tr><td><a href="demos/demo-12-security-dlp-checker.html">D12</a> Security, DLP, checker</td><td>Priya can sign in (InPrivate); demo flow on; no leftover demo DLP policy; Playwright dry run passed</td><td>Sign in as Priya; <code>npx playwright test tests/awom</code></td></tr>
-<tr><td>General</td><td>PAC updated; <code>pac auth list</code> shows the right profiles; browser zoom 125%; notifications off; second screen with this handbook</td><td>Run <code>pac org who</code></td></tr>
+<tr><td><a href="demos/demo-12-security-dlp-checker.html">D12</a> Security, DLP, checker</td><td>Priya can sign in (InPrivate); test flow on; no leftover practice DLP policy; Playwright trial run passed</td><td>Sign in as Priya; <code>npx playwright test tests/awom</code></td></tr>
+<tr><td>General</td><td>PAC updated; <code>pac auth list</code> shows the right profiles; this handbook open in a second window or screen</td><td>Run <code>pac org who</code></td></tr>
 </table></div>
 
 <!-- ===================================================== -->
 <h2 id="s6"><span class="num">S.6</span>Fallback plan</h2>
-<p>And if, despite all that, something breaks in front of the room? Don't panic. Here's what I do.</p>
+<p>And if, despite all that, something breaks? Don't panic. Here's what to do.</p>
 <div class="table-wrap"><table>
 <tr><th>If this fails…</th><th>Do this</th></tr>
-<tr><td>A single demo step (service slow, connection expired)</td><td>Say what should happen, show the screenshot slot or recorded clip from the T-2 dry run, and move on. Return to it at the next break if it recovers.</td></tr>
-<tr><td>A whole environment</td><td>Switch to the pre-built backup environment (restore of Dev taken at T-1) or import the exported <code>ContosoAWOM</code> solution into a fresh sandbox or trial environment (do it during a break).</td></tr>
-<tr><td>Azure resources</td><td>Use the Function locally with <code>func start</code> and a dev tunnel, or show the code and the recorded run.</td></tr>
-<tr><td>Internet / tenant sign-in</td><td>Teach from the handbook: every figure is inline and works offline. Walk the code from <code>code/</code> in VS Code. Use the decision tables and try-it exercises as discussion.</td></tr>
-<tr><td>Licences expired</td><td>Keep one spare licensed account; start trials no earlier than 10 days before the delivery.</td></tr>
+<tr><td>A single walkthrough step (service slow, connection expired)</td><td>Read the "What you should see" description, check the "If something goes wrong" table on the walkthrough page, and move on. Come back to the step later if the service recovers.</td></tr>
+<tr><td>A whole environment</td><td>Restore your Dev backup, or import the exported <code>ContosoAWOM</code> solution into a fresh sandbox or trial environment.</td></tr>
+<tr><td>Azure resources</td><td>Run the Function locally with <code>func start</code> and a dev tunnel, or read the code and the expected results.</td></tr>
+<tr><td>Internet / tenant sign-in</td><td>Study from the handbook: every figure is inline and works offline. Read the code from <code>code/</code> in VS Code, and work through the decision tables and try-it exercises on paper.</td></tr>
+<tr><td>Licences expired</td><td>Keep one spare licensed account; start trials only when you are ready to use them.</td></tr>
 </table></div>
-<div class="callout trainer"><div class="label">From the trainer</div><p>A demo that fails and is diagnosed calmly teaches more than a perfect one. Many learners troubleshoot for a living, just as support teams do. Use the "If something goes wrong" table in each demo page as a live troubleshooting exercise: ask the room which layer they would check first, and let them drive the diagnosis.</p></div>
+<div class="callout trainer"><div class="label">From the field</div><p>A walkthrough that fails and is diagnosed calmly teaches more than a perfect one. If you troubleshoot for a living, this is your home ground. Treat the "If something goes wrong" table on each walkthrough page as a troubleshooting exercise: before you read the answer, decide which layer you would check first, and why.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

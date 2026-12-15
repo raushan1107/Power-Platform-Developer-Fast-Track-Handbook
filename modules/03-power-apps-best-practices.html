@@ -21,18 +21,34 @@
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demo: <a href="../demos/demo-03-canvas-components-powerfx.html">D3 · Components, Power Fx &amp; model-driven</a></span>
+  <span class="pill">Walkthrough: <a href="../demos/demo-03-canvas-components-powerfx.html">D3 · Components, Power Fx &amp; model-driven</a></span>
   <span class="pill">Code: <a href="../code/powerfx/README.md">code/powerfx</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
 <div class="box why">
   <h3>Why should you care?</h3>
-  <p>Your support team inherits every app the business builds. I say that as someone who runs an applications support team: the apps that hurt are never the ones with a missing feature. An app with named formulas, a component library, consistent names and a global error handler can be fixed in minutes by someone who has never seen it. An app with 300 copied formulas, <code>Button1_23</code> and a 40-line <code>OnStart</code> needs its original maker, who has left. Best practice is an operating cost decision.</p>
+  <p>Your support team inherits every app the business builds, and the apps that hurt are never the ones with a missing feature. An app with named formulas, a component library, consistent names and a global error handler can be fixed in minutes by someone who has never seen it. An app with 300 copied formulas, <code>Button1_23</code> and a 40-line <code>OnStart</code> needs its original maker, who has left. Best practice is an operating cost decision.</p>
+</div>
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>Most Power Apps tickets are not about missing features. The app worked in the studio with 25 test rows and in production a non-delegable filter silently stops at 500 records, so users act on incomplete data. A heavy <code>OnStart</code> makes the app slow to open on a weak mobile signal. A failed save shows nothing, so users re-enter data or keep paper notes. Controls called <code>Button1_23</code> and formulas pasted into forty places mean only the original maker can fix it. And an app nobody tested with a screen reader becomes an accessibility audit finding.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>&ldquo;If it works when I press play, it's done. Copy the formula to the next screen, load everything into a collection so it feels fast, and deal with errors if users complain.&rdquo;</div>
+    <div><b>Architect mindset</b>&ldquo;An app is software that someone else will support. Budget the start-up time, keep queries delegable so the server does the work, define each piece of logic once, make every failure visible and traceable, and make the main task usable for everyone.&rdquo;</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Will this formula still return correct results at production volume, or does it silently stop at the data row limit?</li>
+    <li>What does the user see when a save fails, and can support find that failure from a reference in the message?</li>
+    <li>Is this logic defined once (a named formula, a user-defined function, a component) or copied into several controls?</li>
+    <li>Could a colleague who has never seen this app find and fix the right control from its name alone?</li>
+    <li>Can someone using a screen reader, a keyboard only or gloves in the field complete the main task?</li>
+  </ul>
 </div>
 
 <div class="callout imagine"><div class="label">Picture this · a pump house in the North region</div>
-<p>It is a cold morning and Priya is standing in a pump house basement with one bar of signal. She opens the first prototype of the Field Inspector that a well-meaning colleague put together over a weekend. The spinner turns. And turns. The app is loading every asset Contoso owns into a collection before it shows the first screen. When it finally opens, she finds the pump, records "Major Issue", and taps a small unlabeled icon she thinks means "raise work order". Nothing happens. No message, no error. She writes the reading on her glove and moves on.</p>
+<p>It is a cold, early start and Priya is standing in a pump house basement with one bar of signal. She opens the first prototype of the Field Inspector that a well-meaning colleague put together over a weekend. The spinner turns. And turns. The app is loading every asset Contoso owns into a collection before it shows the first screen. When it finally opens, she finds the pump, records "Major Issue", and taps a small unlabeled icon she thinks means "raise work order". Nothing happens. No message, no error. She writes the reading on her glove and moves on.</p>
 <p>Back at the office, Marcus opens the Back Office and sees a work order form with nine subgrids on the first tab. Elena can't find the approve button. And when Dev opens the canvas app to fix Priya's problem, he finds <code>Screen3</code>, <code>Button1_23</code> and the same colour formula pasted into forty controls.</p></div>
 
 <p>This is exactly the kind of problem this module is about. Nothing in that prototype was "wrong" in the sense of a broken feature. It was slow, silent when it failed, hard to use with gloves on, and impossible for anyone else to maintain. In <a href="02-solution-architecture.html">Module 02</a> we chose the right components and built a solid data model. Now we have to build the apps on top of it in a way that Priya can use and Dev's successor can support.</p>
@@ -48,8 +64,8 @@
   </ul>
 </div>
 
-<div class="callout trainer"><div class="label">From the trainer · how to read this module</div>
-<p>This page is long on purpose. If you want the core, read sections 03.2, 03.4, 03.5 and 03.8 first, then go straight to <a href="../demos/demo-03-canvas-components-powerfx.html">Demo D3</a> and watch them come to life. Treat the rest as your reference while you build. Your AB-400T00 labs cover the clicks; this page covers the <em>why</em> and gives you a review checklist you can take back to your own team.</p></div>
+<div class="callout trainer"><div class="label">From the field · how to read this module</div>
+<p>This page is long on purpose. If you want the core, read sections 03.2, 03.4, 03.5 and 03.8 first, then go straight to <a href="../demos/demo-03-canvas-components-powerfx.html">Walkthrough D3</a> and build them yourself. Treat the rest as your reference while you build. Microsoft Learn covers the clicks; this page covers the <em>why</em> and gives you a review checklist you can take back to your own team.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s1"><span class="num">03.1</span>Two apps, two styles</h2>
@@ -380,7 +396,7 @@ fxLastInspectedText(d: Date): Text =
 <tr><td>Combining sources for display</td><td>Filtering, sorting, searching: delegate to the server</td></tr>
 </table></div>
 <div class="callout trap"><div class="label">Common trap · ClearCollect as a delegation workaround</div>
-<p><code>ClearCollect(colAssets, Assets)</code> retrieves at most the data row limit (500 by default, 2,000 maximum) and silently drops the rest. The app appears to work in Dev with 25 seed assets and fails in Prod with 60,000. Delegation and its limits are covered in <a href="06-scale-performance.html">Module 06</a> and <a href="../demos/demo-09-delegation-limits.html">Demo D9</a>.</p></div>
+<p><code>ClearCollect(colAssets, Assets)</code> retrieves at most the data row limit (500 by default, 2,000 maximum) and silently drops the rest. The app appears to work in Dev with 25 seed assets and fails in Prod with 60,000. Delegation and its limits are covered in <a href="06-scale-performance.html">Module 06</a> and <a href="../demos/demo-09-delegation-limits.html">Walkthrough D9</a>.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s6"><span class="num">03.6</span>Error handling</h2>
@@ -483,7 +499,7 @@ Notify("Something went wrong and has been logged. Reference: " &amp; Left(gblSes
 <p>Priya's app is now fast, readable, honest about errors and usable offline. Let's walk back to the office, where Marcus was scrolling past nine subgrids and Elena couldn't find the approve button. The model-driven app needs just as much care, but the care looks different: less about formulas, more about deciding what goes where.</p>
 
 <h3>App designer and navigation</h3>
-<p>Start with navigation, because it is the first thing Marcus and Elena see. A pattern I see again and again is a sitemap that lists every table alphabetically, like a database browser. Users don't think in tables; they think in tasks: "my work", "my approvals". Build in the modern app designer (<span class="ui">Solutions → ContosoAWOM → New → App → Model-driven app</span>). Add <b>pages</b>: Dataverse table pages (forms + views), dashboards, custom pages, URL and web resource pages. The <b>navigation</b> (the sitemap) groups pages into areas and groups. Design navigation around tasks, not tables.</p>
+<p>Start with navigation, because it is the first thing Marcus and Elena see. A common pattern is a sitemap that lists every table alphabetically, like a database browser. Users don't think in tables; they think in tasks: "my work", "my approvals". Build in the modern app designer (<span class="ui">Solutions → ContosoAWOM → New → App → Model-driven app</span>). Add <b>pages</b>: Dataverse table pages (forms + views), dashboards, custom pages, URL and web resource pages. The <b>navigation</b> (the sitemap) groups pages into areas and groups. Design navigation around tasks, not tables.</p>
 <div class="table-wrap"><table>
 <tr><th>Area / group</th><th>Pages</th><th>Persona</th></tr>
 <tr><td>Work · <i>My work</i></td><td>Dashboard "Planner overview", Work Orders (view: Active Work Orders), Inspections needing action</td><td>Marcus</td></tr>
@@ -511,7 +527,7 @@ Notify("Something went wrong and has been logged. Reference: " &amp; Left(gblSes
   <li>Use a <b>quick view form</b> to show parent data (asset health) instead of copying columns into the child table.</li>
   <li>Make Maximo-owned fields read-only on the form and secure them on the server (Module 02.5).</li>
   <li>Use role-based forms or form-level security sparingly; every extra form is extra maintenance.</li>
-  <li>Replace a basic control with a PCF control where it adds value: <code>Contoso.HealthGauge</code> on <code>cu_healthscore</code> (<a href="../demos/demo-07-pcf-control.html">Demo D7</a>).</li>
+  <li>Replace a basic control with a PCF control where it adds value: <code>Contoso.HealthGauge</code> on <code>cu_healthscore</code> (<a href="../demos/demo-07-pcf-control.html">Walkthrough D7</a>).</li>
 </ul>
 
 <figure class="mockup">
@@ -597,7 +613,7 @@ Notify("Something went wrong and has been logged. Reference: " &amp; Left(gblSes
 </ul>
 
 <h3>Business rules and their scope</h3>
-<p>Now we get to logic in the model-driven app, and this is where I see the most confusion. Business rules are no-code logic configured on a table. Their <b>scope</b> decides where they run, and that is the most-tested business-rule fact in PL-400.</p>
+<p>Now we get to logic in the model-driven app, and this is where confusion is most common. Business rules are no-code logic configured on a table. Their <b>scope</b> decides where they run, and that is the most-tested business-rule fact in PL-400.</p>
 <p>Think of it like the difference between client-side validation in a Nintex form and a rule enforced by the list itself. The form rule is helpful, but anything that saves data without opening the form walks straight past it. At Contoso, flows, the canvas app and the Maximo sync all save work orders without opening the Back Office form. So for any rule that must <i>always</i> hold, scope matters.</p>
 <figure class="fig">
   <div class="canvas">
@@ -620,7 +636,7 @@ Notify("Something went wrong and has been logged. Reference: " &amp; Left(gblSes
 </figure>
 <div class="table-wrap"><table>
 <tr><th>Rule</th><th>Mechanism</th><th>Why</th></tr>
-<tr><td>Completed WOs must have <i>Completed On</i></td><td>Business rule, <b>Entity</b> scope, "Show error message"</td><td>Simple, server-side, no code (built in Demo D3)</td></tr>
+<tr><td>Completed WOs must have <i>Completed On</i></td><td>Business rule, <b>Entity</b> scope, "Show error message"</td><td>Simple, server-side, no code (built in Walkthrough D3)</td></tr>
 <tr><td>Hide <i>Maximo WO Number</i> until Approved</td><td>Business rule, All Forms, set visibility</td><td>UI concern only</td></tr>
 <tr><td>Approval required when cost &gt; threshold</td><td>Plug-in reading <code>cu_ApprovalThreshold</code></td><td>Business rules cannot read environment variables; a hard-coded 5000 breaks DRY and loose coupling</td></tr>
 <tr><td>Block WO on Retired asset</td><td>Plug-in (PreOperation)</td><td>Needs a related-row lookup and a clear error for every channel</td></tr>
@@ -666,7 +682,7 @@ Notify(CountRows(Self.Selected.AllItems) &amp; " work order(s) submitted for app
 <ul>
   <li><b>App Checker</b> (the stethoscope icon in studio) lists formula errors, runtime warnings, delegation warnings, performance rules and accessibility issues. Zero delegation warnings and zero accessibility errors is the AWOM bar before a solution leaves Dev.</li>
   <li><b>Monitor</b> (<span class="ui">Advanced tools → Monitor</span>, or "Live monitor" for a published app session) shows every network call with its duration, size and result, plus your <code>Trace()</code> events. Use it to find the slow call, not to guess. Monitor also works for model-driven apps (append <code>&amp;monitor=true</code> to the URL or start it from the app's details).</li>
-  <li><b>Solution checker</b> covers Power Fx-adjacent issues across the solution (Module 08, <a href="../demos/demo-12-security-dlp-checker.html">Demo D12</a>).</li>
+  <li><b>Solution checker</b> covers Power Fx-adjacent issues across the solution (Module 08, <a href="../demos/demo-12-security-dlp-checker.html">Walkthrough D12</a>).</li>
 </ul>
 
 <h3>Data loading patterns</h3>
@@ -756,7 +772,7 @@ Set(threshold, 5000)</code></pre></div>
   </ol></details>
 </details>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Expect: business rule scope (Entity runs server-side), which form type shows parent data read-only (quick view), when to use a component library vs app-local component, delegation limits (500 default / 2,000 max), <code>Concurrent</code> for parallel loads, <code>IfError</code>/<code>App.OnError</code>, and modern commanding with Power Fx (<code>Self.Selected.Item</code>).</p></div>
 
 <!-- ===================================================== -->
@@ -783,17 +799,14 @@ Set(threshold, 5000)</code></pre></div>
   <p>Write Power Fx the way you write production code: declarative where possible, defined once, named so a stranger can read it, failing loudly and politely. Then let the server enforce the rules, and let the app make doing the right thing easy.</p>
 </div>
 
-<div class="callout trainer"><div class="label">From the trainer · your story here</div>
-<p>[Optional: add a real example from your own projects about inheriting an app or form that nobody could maintain, and what naming, components or error handling would have saved.]</p></div>
-
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-03-canvas-components-powerfx.html">Demo D3 · Components, Power Fx &amp; model-driven</a> builds the <i>AWOM UI Kit</i>, wires it into the Field Inspector with App.Formulas and IfError, then adds an Entity-scoped business rule and a Power Fx command to the Back Office. Code: <a href="../code/powerfx/README.md">code/powerfx</a>.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-03-canvas-components-powerfx.html">Walkthrough D3 · Components, Power Fx &amp; model-driven</a> has you build the <i>AWOM UI Kit</i>, wires it into the Field Inspector with App.Formulas and IfError, then adds an Entity-scoped business rule and a Power Fx command to the Back Office. Code: <a href="../code/powerfx/README.md">code/powerfx</a>.</p></div>
 
 <h3>What happens next</h3>
 <p>Let's check in on everyone. Priya's Field Inspector opens quickly, works in the basement and tells her clearly when something fails. Marcus has views built around his day and a form he can read at a glance. Elena has an approval panel. And Dev can hand the apps to the support team without a long walkthrough.</p>
 <p>But look closely at what happens when Marcus clicks <i>Submit for approval</i>. The command only changes <code>cu_status</code> to Submitted. Something on the server has to notice, check the cost against the threshold, ask Elena for a decision and wait for her answer, possibly for days. That is not an app's job. In <a href="04-automate-dataverse-best-practices.html">Module 04 · Power Automate &amp; Dataverse</a>, Dev builds the <i>WO | Approval on Submit</i> flow and its child flows, and I'll show you how to make automation as maintainable as the apps we just built.</p>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

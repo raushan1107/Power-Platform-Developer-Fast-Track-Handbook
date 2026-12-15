@@ -14,23 +14,29 @@
 <nav class="sidebar" aria-label="Handbook navigation"></nav>
 <main>
 
-<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D7</div>
-<span class="kicker">Demo D7 · supports Module 05</span>
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Walkthroughs / Walkthrough D7</div>
+<span class="kicker">Walkthrough D7 · supports Module 05</span>
 <h1>PCF Code Component: Contoso.HealthGauge</h1>
-<p class="lead">In Demo D6 Dev taught the platform to talk to the outside world: the Azure Function and the <i>Contoso Asset Risk API</i> connector. Now the pressure comes from the other end, the screen. Marcus opens an asset in <i>AWOM Back Office</i>, sees "Health Score: 48", and asks me the obvious question: "Is that good or bad?" In this demo I build a standard (non-React) field control that turns <code>cu_healthscore</code> into a colour-banded SVG gauge. We walk the manifest and the lifecycle, run it in the test harness, push it to Dev, put it on the Asset form, show it read-only and editable, and then drop the very same control into the canvas app. What we prove: a code component is small, typed, reusable UI with a contract, and it ships through solutions like everything else.</p>
+<p class="lead">In Walkthrough D6 Dev taught the platform to talk to the outside world: the Azure Function and the <i>Contoso Asset Risk API</i> connector. Now the pressure comes from the other end, the screen. Marcus opens an asset in <i>AWOM Back Office</i>, sees "Health Score: 48", and asks the obvious question: "Is that good or bad?" In this walkthrough you build a standard (non-React) field control that turns <code>cu_healthscore</code> into a colour-banded SVG gauge. You walk the manifest and the lifecycle, run it in the test harness, push it to Dev, put it on the Asset form, see it read-only and editable, and then drop the very same control into the canvas app. What you prove: a code component is small, typed, reusable UI with a contract, and it ships through solutions like everything else.</p>
 
 <div class="meta-row">
   <span class="pill">Module: <a href="../modules/05-extensibility.html#s5">05 · Extensibility (PCF)</a></span>
-  <span class="pill">Type: core demo</span>
+  <span class="pill">Path: Essential</span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
+<div class="box mindset">
+  <h3>Why a professional cares</h3>
+  <p>Custom UI is where enterprise projects quietly accumulate risk: a widget that works on one form, breaks on the next release, ignores field security, and cannot be rebuilt because the source sat on one laptop. A PCF control done properly is small, configurable through its manifest, respects what the host tells it, and ships through the same solution pipeline as everything else.</p>
+  <p><b>Take away:</b> only build a code component when no out-of-box control fits, keep it to pixels (the server owns the data), bump the version on every deployment, and keep the source in Git with a real build.</p>
+</div>
+
 <div class="glance">
-  <div><b>Aim</b>Show that a code component is a small, typed, reusable UI component with a contract (the manifest) and a lifecycle, deployed through solutions.</div>
-  <div><b>You will show</b><code>pac pcf init</code> → manifest → <code>index.ts</code> lifecycle → <code>npm start watch</code> → <code>pac pcf push</code> → model-driven form (editable and read-only) → canvas app → ALM build.</div>
+  <div><b>Aim</b>See for yourself that a code component is a small, typed, reusable UI component with a contract (the manifest) and a lifecycle, deployed through solutions.</div>
+  <div><b>You will do</b><code>pac pcf init</code> → manifest → <code>index.ts</code> lifecycle → <code>npm start watch</code> → <code>pac pcf push</code> → model-driven form (editable and read-only) → canvas app → ALM build.</div>
   <div><b>Where you work</b>VS Code + terminal · <code>Contoso-AWOM-Dev</code> · make.powerapps.com (form designer, canvas studio) · Power Platform admin center</div>
   <div><b>Ready-made assets</b><a href="../code/pcf/README.md">pcf/README.md</a> · <a href="../code/pcf/HealthGauge/HealthGauge/ControlManifest.Input.xml">ControlManifest.Input.xml</a> · <a href="../code/pcf/HealthGauge/HealthGauge/index.ts">index.ts</a> · <a href="../code/pcf/HealthGauge/HealthGauge/css/HealthGauge.css">HealthGauge.css</a> · <a href="../code/pcf/HealthGauge/package.json">package.json</a></div>
-  <div><b>Fallback</b>Version 1.0.0 already pushed and on the form before class. Show it live, and show the harness from a screen recording if <code>npm</code> misbehaves.</div>
+  <div><b>Fallback</b>Push version 1.0.0 and put it on the form first (see Before you start). If <code>npm</code> misbehaves later, you still have a working control to explore while you fix the tooling.</div>
 </div>
 
 <!-- ===================================================== -->
@@ -40,47 +46,47 @@
     <rect x="10" y="20" width="122" height="154" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">Why a code</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">component,</text><text x="24" y="116" font-size="12" font-weight="700" class="s-ink">and</text><text x="24" y="132" font-size="12" font-weight="700" class="s-ink">scaffolding</text><path d="M133 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M142 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="146" y="20" width="122" height="154" rx="12" class="s-teal-soft"/><circle cx="170" cy="46" r="14" class="s-teal"/><text x="170" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="192" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="160" y="84" font-size="12" font-weight="700" class="s-ink">The manifest</text><text x="160" y="100" font-size="12" font-weight="700" class="s-ink">and the</text><text x="160" y="116" font-size="12" font-weight="700" class="s-ink">lifecycle</text><path d="M268 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M277 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="281" y="20" width="122" height="154" rx="12" class="s-blue-soft"/><circle cx="305" cy="46" r="14" class="s-blue"/><text x="305" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="327" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="295" y="84" font-size="12" font-weight="700" class="s-ink">Test harness</text><path d="M404 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M413 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="417" y="20" width="122" height="154" rx="12" class="s-amber-soft"/><circle cx="441" cy="46" r="14" class="s-amber"/><text x="441" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="463" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="431" y="84" font-size="12" font-weight="700" class="s-ink">Push to Dev</text><text x="431" y="100" font-size="12" font-weight="700" class="s-ink">and add to</text><text x="431" y="116" font-size="12" font-weight="700" class="s-ink">the Asset</text><text x="431" y="132" font-size="12" font-weight="700" class="s-ink">form</text><path d="M540 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M549 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="553" y="20" width="122" height="154" rx="12" class="s-brand-soft"/><circle cx="577" cy="46" r="14" class="s-brand"/><text x="577" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="599" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="567" y="84" font-size="12" font-weight="700" class="s-ink">The same</text><text x="567" y="100" font-size="12" font-weight="700" class="s-ink">control in</text><text x="567" y="116" font-size="12" font-weight="700" class="s-ink">the canvas</text><text x="567" y="132" font-size="12" font-weight="700" class="s-ink">app</text><path d="M675 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M684 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="688" y="20" width="122" height="154" rx="12" class="s-teal-soft"/><circle cx="712" cy="46" r="14" class="s-teal"/><text x="712" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">F</text><text x="734" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="702" y="84" font-size="12" font-weight="700" class="s-ink">How it really</text><text x="702" y="100" font-size="12" font-weight="700" class="s-ink">ships: the</text><text x="702" y="116" font-size="12" font-weight="700" class="s-ink">solution</text><text x="702" y="132" font-size="12" font-weight="700" class="s-ink">build</text>
   </svg>
   </div>
-  <figcaption><b>Demo route · D7.</b> 6 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+  <figcaption><b>Walkthrough route · D7.</b> 6 parts, each building on the last. Every part below opens with what you are doing and why, then the steps to perform, what you should see, and why it matters.</figcaption>
 </figure>
-<h2 id="s1"><span class="num">D7.1</span>Before class</h2>
-<p>I do all of this the day before. PCF demos fail on tooling, not on ideas, so I make sure the tooling is boring by the time the room arrives.</p>
+<h2 id="s1"><span class="num">D7.1</span>Before you start</h2>
+<p>Set all of this up before you begin. PCF work fails on tooling, not on ideas, so make the tooling boring first.</p>
 <ol class="steps">
   <li><p><b>Tools.</b> Node.js LTS, .NET SDK (for the solution build), Power Platform CLI, VS Code with the Power Platform Tools extension. <code>pac auth create --name awom-dev --environment https://&lt;org&gt;.crm.dynamics.com</code>.</p></li>
-  <li><p><b>Restore packages before class.</b> Copy <code>handbook/code/pcf/HealthGauge</code> to a short path (for example <code>C:\demo\HealthGauge</code>), then run <code>npm install</code> and <code>npm run build</code> there. Do not rely on venue Wi-Fi for <code>npm install</code>.</p></li>
+  <li><p><b>Restore packages first.</b> Copy <code>handbook/code/pcf/HealthGauge</code> to a short path (for example <code>C:\demo\HealthGauge</code>), then run <code>npm install</code> and <code>npm run build</code> there. Do this on a reliable network so the first build is not waiting on downloads.</p></li>
   <li><p><b>Canvas code components on.</b> Power Platform admin center → <span class="ui">Environments</span> → <code>Contoso-AWOM-Dev</code> → <span class="ui">Settings</span> → <span class="ui">Product</span> → <span class="ui">Features</span> → <i>Allow publishing of canvas apps with code components</i> = <b>On</b> → <span class="ui">Save</span>.</p></li>
-  <li><p><b>Data.</b> Seed assets from Demo D2 have health scores (82, 48, 77, 91 …). Make sure at least one asset is in each band: ≥ 60 Good, 40–59 Warning, &lt; 40 Critical. Edit one asset to 25 if needed.</p></li>
-  <li><p><b>Fallback push.</b> Run <code>pac pcf push --publisher-prefix cu</code> once with version <code>1.0.0</code>, add the control to the Asset form (Part D steps) and publish. In class you will bump to <code>1.0.1</code> and push again, so the live push is an update, not a first install.</p></li>
+  <li><p><b>Data.</b> Seed assets from Walkthrough D2 have health scores (82, 48, 77, 91 …). Make sure at least one asset is in each band: ≥ 60 Good, 40–59 Warning, &lt; 40 Critical. Edit one asset to 25 if needed.</p></li>
+  <li><p><b>Fallback push.</b> Run <code>pac pcf push --publisher-prefix cu</code> once with version <code>1.0.0</code>, add the control to the Asset form (Part D steps) and publish. During the walkthrough you will bump to <code>1.0.1</code> and push again, so your push in Part D is an update, not a first install.</p></li>
   <li><p><b>Canvas app.</b> <i>AWOM Field Inspector</i> (or a blank phone app) with gallery <code>galAssets</code> on <code>Assets</code>, and an empty area on <code>scrAssetDetail</code> for the gauge.</p></li>
-  <li><p><b>Screen layout.</b> VS Code on the left, browser on the right. Terminal font large. Close Teams notifications.</p></li>
+  <li><p><b>Workspace layout.</b> VS Code on one side, browser on the other, so you can watch code and result together.</p></li>
 </ol>
 
 <!-- ===================================================== -->
-<h2 id="s2"><span class="num">D7.2</span>The demo, step by step</h2>
+<h2 id="s2"><span class="num">D7.2</span>The walkthrough, step by step</h2>
 
 <div class="demo-part"><span class="k">Part A</span>Why a code component, and scaffolding</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Last demo, Dev connected us to the Asset Risk API, so the data side of AWOM is getting rich. But data is only useful if people can read it. Marcus, our planner, told me a number like 48 means nothing at a glance. He wants a gauge with bands: green, amber, red. I looked for a platform control that does that on a model-driven form and there isn't one. So this is a justified step up the extensibility ladder: a small TypeScript component that we can reuse in both apps. Let me show you how little it takes to start."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>In Walkthrough D6, Dev connected AWOM to the Asset Risk API, so the data side is getting rich. But data is only useful if people can read it. Marcus, the planner, says a number like 48 means nothing at a glance. He wants a gauge with bands: green, amber, red. There is no platform control that does that on a model-driven form. So this is a justified step up the extensibility ladder: a small TypeScript component you can reuse in both apps. Notice how little it takes to start.</p></div>
 <ol class="steps">
-  <li>Show the command you would run in an empty folder (do not run it; the project is ready):
+  <li>Look at the command you would run in an empty folder (you do not need to run it; the project is ready):
 <div class="code" data-title="PowerShell · scaffold"><pre><code>pac pcf init --namespace Contoso --name HealthGauge --template field --run-npm-install
 # React (virtual) variant would be:  ... --template field --framework react</code></pre></div>
-  Say: "One command gives you a working project. The <code>field</code> template means the control binds to a single column. If I wanted React, I'd add the framework flag."</li>
-  <li>VS Code → open <code>C:\demo\HealthGauge</code>. Point out: <code>HealthGauge.pcfproj</code> (MSBuild project), <code>package.json</code> (<code>pcf-scripts</code>), <code>HealthGauge/ControlManifest.Input.xml</code>, <code>HealthGauge/index.ts</code>, <code>css/</code>, <code>strings/</code>, <code>generated/ManifestTypes.d.ts</code>.
-  Say: "Every file has one job. Contract, behaviour, look, text, build. Keep that map in your head for the rest of the demo."</li>
+  One command gives you a working project. The <code>field</code> template means the control binds to a single column. If you wanted React, you would add the framework flag.</li>
+  <li>VS Code → open <code>C:\demo\HealthGauge</code>. Find each of these: <code>HealthGauge.pcfproj</code> (MSBuild project), <code>package.json</code> (<code>pcf-scripts</code>), <code>HealthGauge/ControlManifest.Input.xml</code>, <code>HealthGauge/index.ts</code>, <code>css/</code>, <code>strings/</code>, <code>generated/ManifestTypes.d.ts</code>.
+  Every file has one job: contract, behaviour, look, text, build. Keep that map in your head for the rest of the walkthrough.</li>
 </ol>
-<div class="expect">Learners can map each file to a role: contract (manifest), behaviour (index.ts), look (css), text (resx), build (package.json, pcfproj).</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Code components sit near the top of the ladder from Module 05: configure first, then low-code, then code. We only climbed because no out-of-box control met Marcus's need. If you have built SharePoint Framework web parts or custom Maximo widgets, this project layout will feel familiar: a manifest that describes the component to the host, and code the host calls. The difference is that the platform, not your page, owns when the code runs.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Before we write anything: what would make you say 'no, this does not need PCF'?" (A conditional colour on a view, a business rule, a canvas component, an out-of-box control. If one of those works, take it.)</p></div>
+<div class="expect">You can map each file to a role: contract (manifest), behaviour (index.ts), look (css), text (resx), build (package.json, pcfproj).</div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Code components sit near the top of the ladder from Module 05: configure first, then low-code, then code. We only climbed because no out-of-box control met Marcus's need. If you have built SharePoint Framework web parts or custom Maximo widgets, this project layout will feel familiar: a manifest that describes the component to the host, and code the host calls. The difference is that the platform, not your page, owns when the code runs.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Before you write anything: what would make you say "no, this does not need PCF"?</p><details><summary>Hint</summary><p>A conditional colour on a view, a business rule, a canvas component, an out-of-box control. If one of those works, take it.</p></details></div>
 
 <div class="demo-part"><span class="k">Part B</span>The manifest and the lifecycle</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"We have the project skeleton. Now let's open the two files that matter. The manifest is the component's public interface, like props on a React component or parameters on a SharePoint web part. The TypeScript class implements four lifecycle methods, and here's the thing: you don't call them, the host does. Once you accept that, PCF stops being mysterious."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>You have the project skeleton. Now open the two files that matter. The manifest is the component's public interface, like props on a React component or parameters on a SharePoint web part. The TypeScript class implements four lifecycle methods, and here's the thing: you don't call them, the host does. Once you accept that, PCF stops being mysterious.</p></div>
 <ol class="steps">
-  <li>Open <code>ControlManifest.Input.xml</code>. Highlight:
+  <li>Open <code>ControlManifest.Input.xml</code>. Look closely at:
 <div class="code" data-title="ControlManifest.Input.xml"><pre><code>&lt;control namespace="Contoso" constructor="HealthGauge" version="1.0.0" control-type="standard" …&gt;
   &lt;property name="healthScore" of-type="Whole.None" usage="bound" required="true" /&gt;
   &lt;property name="warningThreshold" of-type="Whole.None" usage="input" default-value="60" /&gt;
   &lt;property name="criticalThreshold" of-type="Whole.None" usage="input" default-value="40" /&gt;
   &lt;property name="allowEdit" of-type="Enum" usage="input" default-value="yes"&gt; … &lt;/property&gt;</code></pre></div>
-  Say: "<i>bound</i> = two-way with the column; <i>input</i> = maker configuration; <code>version</code> must increase on every deployment. Remember that last one, it comes back in Part D."</li>
+  <i>bound</i> = two-way with the column; <i>input</i> = maker configuration; <code>version</code> must increase on every deployment. Remember that last one, it comes back in Part D.</li>
   <li>Open <code>index.ts</code> and walk the four methods, top to bottom:
     <ul>
       <li><code>init</code>: builds the SVG (two arcs and a text), the band label and a range slider once; wires events; <code>context.mode.trackContainerResize(true)</code>.</li>
@@ -88,19 +94,19 @@
       <li><code>onSliderChange</code> → <code>notifyOutputChanged()</code> → host calls <code>getOutputs()</code> → <code>{ healthScore: 72 }</code>.</li>
       <li><code>destroy</code>: removes the listeners.</li>
     </ul></li>
-  <li>Point at the drawing trick: one SVG path with <code>pathLength="100"</code>, so <code>stroke-dasharray="72 100"</code> draws 72% of the arc. "No chart library, zero dependencies, a few kilobytes."</li>
+  <li>Notice the drawing trick: one SVG path with <code>pathLength="100"</code>, so <code>stroke-dasharray="72 100"</code> draws 72% of the arc. No chart library, zero dependencies, a few kilobytes.</li>
   <li>Open <code>css/HealthGauge.css</code>: every selector starts with <code>.cu-healthgauge</code>; <code>prefers-reduced-motion</code> and <code>forced-colors</code> blocks.
-  Say: "Scoped CSS so we never break the form around us, and accessibility built in from day one, not bolted on later."</li>
+  Scoped CSS means you never break the form around you, and accessibility is built in from the start, not bolted on later.</li>
 </ol>
-<div class="callout trainer"><div class="label">Explain why</div><p>The manifest is a contract between the maker and the developer. Marcus's admin can change thresholds without asking Dev for a new build, because they are <i>input</i> properties. The lifecycle is the same idea you know from any plug-in host: the platform calls <code>init</code> once, <code>updateView</code> whenever anything changes, and <code>destroy</code> on the way out. If you have written Maximo automation scripts that fire on events you don't control, you already have the right mental model.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Why does <code>updateView</code> update existing elements instead of rebuilding the gauge?" (It runs on every change, including resizes and every keystroke elsewhere on the form. Rebuilding the DOM each time is slow, flickers and loses focus for keyboard users.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>The manifest is a contract between the maker and the developer. Marcus's admin can change thresholds without asking Dev for a new build, because they are <i>input</i> properties. The lifecycle is the same idea you know from any plug-in host: the platform calls <code>init</code> once, <code>updateView</code> whenever anything changes, and <code>destroy</code> on the way out. If you have written Maximo automation scripts that fire on events you don't control, you already have the right mental model.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Why does <code>updateView</code> update existing elements instead of rebuilding the gauge?</p><details><summary>Hint</summary><p>It runs on every change, including resizes and every keystroke elsewhere on the form. Rebuilding the DOM each time is slow, flickers and loses focus for keyboard users.</p></details></div>
 
 <div class="demo-part"><span class="k">Part C</span>Test harness</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"We've read the contract and the code. Before I touch Dataverse, I want to see it run. The test harness gives me a fast loop on my own machine: change a value, see the gauge, change the CSS, see it again. This is where you spend most of your development life."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>You've read the contract and the code. Before you touch Dataverse, see it run. The test harness gives you a fast loop on your own machine: change a value, see the gauge, change the CSS, see it again. This is where you spend most of your development life.</p></div>
 <ol class="steps">
   <li>Terminal in <code>C:\demo\HealthGauge</code>: <code>npm start watch</code>. The browser opens on <code>http://localhost:8181</code>.</li>
   <li>Right pane <b>Data Inputs</b>: set <i>healthScore</i> to <code>82</code> (green, Good), <code>48</code> (amber, Warning), <code>25</code> (red, Critical), then clear it (grey, "–", No score).</li>
-  <li>Change <i>warningThreshold</i> to <code>85</code>: 82 becomes Warning. Say: "Configuration without code changes. That's the input property from Part B doing its job."</li>
+  <li>Change <i>warningThreshold</i> to <code>85</code>: 82 becomes Warning. Configuration without code changes: that's the input property from Part B doing its job.</li>
   <li>Drag the slider: the arc previews while dragging; on release the harness shows the new output value.</li>
   <li>Set <i>allowEdit</i> to <code>no</code>: the slider disappears.</li>
   <li>Change the container width in the harness (for example 200 px): the gauge scales.</li>
@@ -109,37 +115,37 @@
 <div class="expect">The gauge redraws instantly for each value and band; output updates when the slider is released; the page reloads after the CSS edit without restarting the command.</div>
 <div class="shot"><b>Screenshot slot · Test harness with Data Inputs pane</b>Replace with your tenant screenshot: http://localhost:8181 (npm start watch) showing Contoso.HealthGauge at value 48 and the Data Inputs pane</div>
 <div class="callout tip"><div class="label">Tip</div><p>The harness does not simulate everything: there is no real form, no column security, and Web API calls are not available. That is why we still test on a real form in Part D.</p></div>
-<div class="callout trainer"><div class="label">Explain why</div><p>A fast feedback loop is the difference between a developer who experiments and one who guesses. Every band, every threshold, the read-only switch and the resize behaviour got tested here without a single import. Think of it as the unit-test bench for UI: cheap, local, repeatable. But it is a simulation, so it can lie by omission. That's exactly why the next step is a real form.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>A fast feedback loop is the difference between a developer who experiments and one who guesses. Every band, every threshold, the read-only switch and the resize behaviour got tested here without a single import. Think of it as the unit-test bench for UI: cheap, local, repeatable. But it is a simulation, so it can lie by omission. That's exactly why the next step is a real form.</p></div>
 
 <div class="demo-part"><span class="k">Part D</span>Push to Dev and add to the Asset form</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"The gauge behaves in the harness. Now let's put it where Marcus will actually see it: the Asset form in <i>AWOM Back Office</i>. <code>pac pcf push</code> is my inner loop: build, wrap in a temporary solution, import into Dev. It is not how we ship to Test and Prod; that comes in Part F. Watch the very first thing I do: bump the version."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>The gauge behaves in the harness. Now put it where Marcus will actually see it: the Asset form in <i>AWOM Back Office</i>. <code>pac pcf push</code> is your inner loop: build, wrap in a temporary solution, import into Dev. It is not how you ship to Test and Prod; that comes in Part F. Notice the very first thing you do: bump the version.</p></div>
 <ol class="steps">
   <li>Stop the harness (<kbd>Ctrl</kbd>+<kbd>C</kbd>). In the manifest change <code>version="1.0.0"</code> to <code>version="1.0.1"</code>. Save.</li>
   <li>Terminal:
 <div class="code" data-title="PowerShell · push to Dev"><pre><code>pac auth list                       # confirm awom-dev is active (*)
 pac pcf push --publisher-prefix cu</code></pre></div>
-  While it runs, explain: it builds, creates/updates solution <code>PowerAppsTools_cu</code>, imports and publishes.</li>
+  While it runs, follow what it does: it builds, creates/updates solution <code>PowerAppsTools_cu</code>, imports and publishes.</li>
   <li>make.powerapps.com → <span class="ui">Solutions</span> → <i>ContosoAWOM</i> → <span class="ui">Tables</span> → <i>Asset</i> → <span class="ui">Forms</span> → <i>Information</i> (main form).</li>
   <li>Select the <i>Health Score</i> field on the canvas → right pane <span class="ui">Components</span> → <span class="ui">+ Component</span>. If the gauge is not listed, choose <span class="ui">Get more components</span> → select <i>Contoso Health Gauge</i> → <span class="ui">Add</span>.</li>
   <li>Select <i>Contoso Health Gauge</i>: <i>healthScore</i> is bound to <i>Health Score</i>; leave thresholds 60 / 40; tick <span class="ui">Web</span>, <span class="ui">Mobile</span> and <span class="ui">Tablet</span> → <span class="ui">Done</span>.</li>
   <li><span class="ui">Save and publish</span>. Open <i>AWOM Back Office</i> → <i>Assets</i> → <i>Raw Water Intake Pump P2</i> (score 48).</li>
   <li>Drag the slider to 70 and release: the form shows unsaved changes. <span class="ui">Save</span>. Open the asset in a view: Health Score = 70.</li>
   <li><b>Read-only:</b> deactivate the record (<span class="ui">Deactivate</span>) or open it as a user whose role has Read only: the slider disappears and only the gauge remains.
-  Say: "The control didn't decide this on its own. The platform told it the field is disabled, and it listened."</li>
+  The control didn't decide this on its own. The platform told it the field is disabled, and it listened.</li>
 </ol>
 <div class="expect">The gauge replaces the number on the form in the right colour; editing via the slider dirties the form and saves through the normal save; on an inactive record or for a read-only user the control is display-only.</div>
 <div class="shot"><b>Screenshot slot · Asset form with the gauge</b>Replace with your tenant screenshot: AWOM Back Office → Assets → Raw Water Intake Pump P2 (Information form, Health Score shown as Contoso Health Gauge)</div>
 <div class="shot"><b>Screenshot slot · Form designer component properties</b>Replace with your tenant screenshot: make.powerapps.com → Solutions → ContosoAWOM → Tables → Asset → Forms → Information → Health Score → Components → Contoso Health Gauge</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Notice what the control did <i>not</i> do: it never saved anything itself. It told the host "my value changed", the form became dirty, and the normal save, with its plug-ins, business rules and auditing, did the rest. Server owns data, control owns pixels. That's why the validation plug-in from Demo D5 still protects this record even with a fancy slider on top. It also explains the read-only behaviour: security lives on the server, and a well-built control simply respects what the host tells it.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"If I had forgotten to bump the version, what would you see?" (The old bundle, because the platform and browser cache by version. This is the most common "my change is not showing" support ticket for PCF.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Notice what the control did <i>not</i> do: it never saved anything itself. It told the host "my value changed", the form became dirty, and the normal save, with its plug-ins, business rules and auditing, did the rest. Server owns data, control owns pixels. That's why the validation plug-in from Walkthrough D5 still protects this record even with a fancy slider on top. It also explains the read-only behaviour: security lives on the server, and a well-built control simply respects what the host tells it.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>If you had forgotten to bump the version, what would you see?</p><details><summary>Hint</summary><p>The old bundle, because the platform and browser cache by version. This is the most common "my change is not showing" support ticket for PCF.</p></details></div>
 
 <div class="demo-part"><span class="k">Part E</span>The same control in the canvas app</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Marcus is happy on the Back Office form. But Priya, out in the North region, uses the <i>AWOM Field Inspector</i> phone app, and she'd like the same at-a-glance gauge when she opens an asset. Do we build it twice? No. The control we just put on the form goes straight into the canvas app."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>Marcus is happy on the Back Office form. But Priya, out in the North region, uses the <i>AWOM Field Inspector</i> phone app, and she'd like the same at-a-glance gauge when she opens an asset. Do you build it twice? No. The control you just put on the form goes straight into the canvas app.</p></div>
 <ol class="steps">
   <li>Open <i>AWOM Field Inspector</i> in Studio → <span class="ui">Insert</span> → <span class="ui">Get more components</span> → <span class="ui">Code</span> tab → <i>Contoso Health Gauge</i> → <span class="ui">Import</span>.</li>
   <li><span class="ui">Insert</span> → <span class="ui">Code components</span> → <i>Contoso Health Gauge</i>. Rename it <code>cmpHealthGauge</code>.</li>
   <li>Properties: <code>healthScore</code> = <code>galAssets.Selected.'Health Score'</code>; <code>allowEdit</code> = <code>"no"</code> (technicians view, planners edit).
-  Say: "Same <code>allowEdit</code> input we tested in the harness. Priya views, Marcus edits."</li>
+  This is the same <code>allowEdit</code> input you tested in the harness. Priya views, Marcus edits.</li>
   <li>Preview and select different assets: the gauge follows the selection.</li>
   <li>Optional editable variant: set <code>allowEdit</code> to <code>"yes"</code> and add a save button:
 <div class="code" data-title="Power Fx · btnSaveHealth.OnSelect"><pre><code>Patch(Assets, galAssets.Selected, { 'Health Score': cmpHealthGauge.healthScore });
@@ -148,23 +154,23 @@ Notify("Health score saved", NotificationType.Success)</code></pre></div></li>
 <div class="expect">The same component renders in the canvas app, bound to a formula instead of a form field. With <code>allowEdit = "no"</code> it is display-only.</div>
 <div class="shot"><b>Screenshot slot · Canvas app with code component</b>Replace with your tenant screenshot: make.powerapps.com → AWOM Field Inspector → Edit → scrAssetDetail with cmpHealthGauge selected and the healthScore property in the formula bar</div>
 
-<div class="callout trainer"><div class="label">Explain why</div><p>This is reuse in the sense Module 01 talks about: one component, one source, two very different hosts. On the form the binding came from a column; in the canvas app it came from a formula. The control doesn't care, because it only knows its manifest. Think of it the way you think of a reusable Nintex workflow action: build once, configure per use.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>This is reuse in the sense Module 01 talks about: one component, one source, two very different hosts. On the form the binding came from a column; in the canvas app it came from a formula. The control doesn't care, because it only knows its manifest. Think of it the way you think of a reusable Nintex workflow action: build once, configure per use.</p></div>
 
 <div class="demo-part"><span class="k">Part F</span>How it really ships: the solution build</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"So the gauge is on the form and in the phone app. Here's the uncomfortable truth: everything I did today lives in a throw-away solution in Dev called <code>PowerAppsTools_cu</code>. For Test and Prod the control is built from source on a build agent, inside our solution, and imported as managed by the pipeline. Let me show you what that looks like."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>So the gauge is on the form and in the phone app. Here's the uncomfortable truth: everything you have done so far lives in a throw-away solution in Dev called <code>PowerAppsTools_cu</code>. For Test and Prod the control is built from source on a build agent, inside your solution, and imported as managed by the pipeline. Here is what that looks like.</p></div>
 <ol class="steps">
-  <li>Show the commands (run them live if the room is with you; otherwise just walk through them):
+  <li>Run these commands (or, if you prefer, read through them and run them later when you set up your pipeline):
 <div class="code" data-title="PowerShell · solution build"><pre><code>cd C:\demo
 mkdir ContosoAWOM_Controls; cd ContosoAWOM_Controls
 pac solution init --publisher-name contosoutilities --publisher-prefix cu
 pac solution add-reference --path ..\HealthGauge
 dotnet build -c Release
 # bin\Release\ContosoAWOM_Controls.zip  (set SolutionPackageType in the .cdsproj for Managed/Both)</code></pre></div></li>
-  <li>Alternative most teams use: add the pushed control to the real solution (<i>ContosoAWOM</i> → <span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span> → <span class="ui">Custom control</span>), keep the TypeScript in Git, and let the pipeline export, unpack and deploy the solution (<a href="demo-10-alm-pipelines.html">Demo D10</a>, <a href="demo-11-github-actions.html">Demo D11</a>).</li>
+  <li>Alternative most teams use: add the pushed control to the real solution (<i>ContosoAWOM</i> → <span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span> → <span class="ui">Custom control</span>), keep the TypeScript in Git, and let the pipeline export, unpack and deploy the solution (<a href="demo-10-alm-pipelines.html">Walkthrough D10</a>, <a href="demo-11-github-actions.html">Walkthrough D11</a>).</li>
 </ol>
-<div class="expect">Learners can explain why <code>PowerAppsTools_cu</code> is never deployed, and where the control's source of truth is (Git).</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>A pattern I see again and again: a control that works perfectly in Dev and that nobody can rebuild six months later, because the source sat on one laptop. Treat a PCF control like any other code: it lives in Git, a build produces the artefact, and the pipeline deploys it. That handover is exactly where the story goes next.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"In your organisation, who would own the build for this control: the makers, the pro developers, or the platform team?"</p></div>
+<div class="expect">You can explain why <code>PowerAppsTools_cu</code> is never deployed, and where the control's source of truth is (Git).</div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>A common failure pattern: a control that works perfectly in Dev and that nobody can rebuild six months later, because the source sat on one laptop. Treat a PCF control like any other code: it lives in Git, a build produces the artefact, and the pipeline deploys it. That handover is exactly where the story goes next.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>In your organisation, who would own the build for this control: the makers, the pro developers, or the platform team?</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s3"><span class="num">D7.3</span>If something goes wrong</h2>
@@ -180,33 +186,33 @@ dotnet build -c Release
 </table></div>
 
 <!-- ===================================================== -->
-<h2 id="s4"><span class="num">D7.4</span>Debrief: connect back to the concepts</h2>
-<p>Let's step back. We started with Marcus squinting at "48" and asking whether that was good or bad. We ended with a gauge that answers him in colour on the Back Office form, the same gauge in Priya's phone app, and a clear path to ship it properly. Here is what that journey taught us.</p>
+<h2 id="s4"><span class="num">D7.4</span>Connect it back to the concepts</h2>
+<p>Let's step back. You started with Marcus squinting at "48" and asking whether that was good or bad. You ended with a gauge that answers him in colour on the Back Office form, the same gauge in Priya's phone app, and a clear path to ship it properly. Here is what that journey taught us.</p>
 <ul>
-  <li><b>Ladder step 4 (Module 05 §05.1):</b> we climbed only because no out-of-box control met the need. A yes/no toggle would not justify PCF.</li>
+  <li><b>Ladder step 4 (Module 05 §05.1):</b> you climbed only because no out-of-box control met the need. A yes/no toggle would not justify PCF.</li>
   <li><b>Contract first:</b> the manifest is the interface. Bound vs input properties are the same idea as two-way bound props vs configuration props.</li>
   <li><b>Server owns data, control owns pixels:</b> the value saved through the form; security and disabled state were respected because the control read <code>isControlDisabled</code> and <code>security.editable</code>.</li>
   <li><b>Reuse (Module 01):</b> one component served a model-driven form and a canvas app.</li>
   <li><b>ALM (Module 07):</b> push is for Dev; the solution build from Git is the deployable artefact.</li>
 </ul>
-<div class="callout trainer"><div class="label">Discussion questions</div>
+<div class="callout trainer"><div class="label">Think it through</div>
 <ol>
   <li>Maximo's work centres use custom widgets for asset condition. Which of those would you rebuild as PCF controls, and which would you replace with an out-of-box view, chart or Power BI tile?</li>
   <li>Your support team will own this control. What do they need: source repository, build pipeline, a test plan for the harness, an accessibility check? Who approves a version bump?</li>
 </ol></div>
-<p>So the front end now tells a clear story. In Demo D8 we go back behind the scenes: when Marcus changes a work order's status, Maximo needs to hear about it, reliably, even when Maximo is down. That's a job for Azure Service Bus.</p>
+<p>So the front end now tells a clear story. In Walkthrough D8 you go back behind the scenes: when Marcus changes a work order's status, Maximo needs to hear about it, reliably, even when Maximo is down. That's a job for Azure Service Bus.</p>
 
 <!-- ===================================================== -->
 <h2 id="s5"><span class="num">D7.5</span>Clean-up</h2>
 <ul>
-  <li>Keep the control on the Asset form if later demos use the Back Office app; otherwise remove the component binding from the field and publish.</li>
+  <li>Keep the control on the Asset form if later walkthroughs use the Back Office app; otherwise remove the component binding from the field and publish.</li>
   <li>Delete the temporary solution <code>PowerAppsTools_cu</code> only after removing the control from forms and apps (dependencies block deletion).</li>
   <li>Stop <code>npm start watch</code>; delete <code>C:\demo\ContosoAWOM_Controls</code> if you created it.</li>
   <li>Reset any asset health scores you changed (Raw Water Intake Pump P2 back to 48).</li>
 </ul>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

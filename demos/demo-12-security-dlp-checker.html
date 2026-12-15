@@ -14,23 +14,29 @@
 <nav class="sidebar" aria-label="Handbook navigation"></nav>
 <main>
 
-<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D12</div>
-<span class="kicker">Demo D12 · supports Module 08</span>
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Walkthroughs / Walkthrough D12</div>
+<span class="kicker">Walkthrough D12 · supports Module 08</span>
 <h1>Security, DLP &amp; Solution Checker</h1>
-<p class="lead">In Demo D11 we learned to ship AWOM safely: reviewed in Git, built once, approved before Prod. Now Sam asks the harder question: is what we ship safe in itself? Priya in the North region should see North assets, not the whole company. She should never see Elena's cost figures. Nobody should be able to wire Contoso's work orders to a random web hook. And every release should prove its own quality. This is the last demo in the story, and it brings everything together. One demo, four guardrails. We build the AWOM security roles and assign them through an Entra ID group team, hide the estimated cost with column security, watch a data policy stop a flow, then prove quality with Solution Checker and an automated Playwright UI test. What we prove: security, governance and quality are platform features you configure and test, not paperwork.</p>
+<p class="lead">In Walkthrough D11 you learned to ship AWOM safely: reviewed in Git, built once, approved before Prod. Now Sam asks the harder question: is what you ship safe in itself? Priya in the North region should see North assets, not the whole company. She should never see Elena's cost figures. Nobody should be able to wire Contoso's work orders to a random web hook. And every release should prove its own quality. This is the last walkthrough in the story, and it brings everything together. One walkthrough, four guardrails. You build the AWOM security roles and assign them through an Entra ID group team, hide the estimated cost with column security, watch a data policy stop a flow, then prove quality with Solution Checker and an automated Playwright UI test. What you prove: security, governance and quality are platform features you configure and test, not paperwork.</p>
 
 <div class="meta-row">
   <span class="pill">Module: <a href="../modules/08-security-governance.html">08 · Security, governance &amp; quality</a></span>
-  <span class="pill">Type: extended demo (3-day depth)</span>
+  <span class="pill">Path: Deep dive</span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
+<div class="box mindset">
+  <h3>Why a professional cares</h3>
+  <p>Security and governance findings usually surface late: an audit discovers users who can see cost data they shouldn't, a leaver still has access because roles were assigned by hand, or a flow has been quietly sending business data to an external endpoint. Fixing those after go-live means rework, incident reports and lost trust. Configured, tested guardrails catch them before they ship.</p>
+  <p><b>Take away:</b> assign roles to Entra-backed teams, never individuals; protect sensitive columns with column security; let data policies govern where data may go; and back every security setting and release with an automated check or test.</p>
+</div>
+
 <div class="glance">
-  <div><b>Aim</b>Show that security, governance and quality are configured, testable platform features, not paperwork.</div>
-  <div><b>You will show</b>Role copied from Basic User; Entra group team; column security on <code>cu_estimatedcost</code>; DLP "Contoso Baseline" blocking a flow; Solution Checker (portal + PAC); Playwright UI test and plug-in unit tests.</div>
+  <div><b>Aim</b>See for yourself that security, governance and quality are configured, testable platform features, not paperwork.</div>
+  <div><b>You will do</b>Role copied from Basic User; Entra group team; column security on <code>cu_estimatedcost</code>; DLP "Contoso Baseline" blocking a flow; Solution Checker (portal + PAC); Playwright UI test and plug-in unit tests.</div>
   <div><b>Where you work</b><code>Contoso-AWOM-Dev</code> · admin.powerplatform.microsoft.com · make.powerapps.com · make.powerautomate.com · VS Code terminal (PAC CLI)</div>
   <div><b>Ready-made assets</b><a href="../code/security/awom-role-matrix.csv">role matrix CSV</a> · <a href="../code/security/awom-role-matrix.md">security design</a> · <a href="../code/security/dlp-contoso-baseline.json">DLP spec</a> · <a href="../code/testing/playwright/awom.spec.ts">awom.spec.ts</a> · <a href="../code/testing/README.md">plug-in tests</a></div>
-  <div><b>Fallback</b>Pre-built roles and policy already in place; show the suspended flow, the saved checker results (CSV/SARIF) and the recorded Playwright report from the dry run.</div>
+  <div><b>Fallback</b>If something is slow or misbehaves, use what you saved while setting up: the pre-built roles, the saved checker results (CSV/SARIF) and the Playwright HTML report from your first full run.</div>
 </div>
 
 <!-- ===================================================== -->
@@ -40,27 +46,27 @@
     <rect x="10" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">Create the AWOM</text><text x="24" y="100" font-size="12" font-weight="700" class="s-ink">Field Technician</text><text x="24" y="116" font-size="12" font-weight="700" class="s-ink">role</text><path d="M160 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M169 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="173" y="20" width="149" height="154" rx="12" class="s-teal-soft"/><circle cx="197" cy="46" r="14" class="s-teal"/><text x="197" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="219" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="187" y="84" font-size="12" font-weight="700" class="s-ink">Entra group team</text><text x="187" y="100" font-size="12" font-weight="700" class="s-ink">+ column security</text><path d="M323 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M332 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="336" y="20" width="149" height="154" rx="12" class="s-blue-soft"/><circle cx="360" cy="46" r="14" class="s-blue"/><text x="360" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="382" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="350" y="84" font-size="12" font-weight="700" class="s-ink">DLP policy</text><text x="350" y="100" font-size="12" font-weight="700" class="s-ink">&quot;Contoso</text><text x="350" y="116" font-size="12" font-weight="700" class="s-ink">Baseline&quot; blocks</text><text x="350" y="132" font-size="12" font-weight="700" class="s-ink">a flow</text><path d="M485 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M494 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="498" y="20" width="149" height="154" rx="12" class="s-amber-soft"/><circle cx="522" cy="46" r="14" class="s-amber"/><text x="522" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="544" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="512" y="84" font-size="12" font-weight="700" class="s-ink">Solution Checker:</text><text x="512" y="100" font-size="12" font-weight="700" class="s-ink">portal and PAC</text><text x="512" y="116" font-size="12" font-weight="700" class="s-ink">CLI</text><path d="M648 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M657 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="661" y="20" width="149" height="154" rx="12" class="s-brand-soft"/><circle cx="685" cy="46" r="14" class="s-brand"/><text x="685" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="707" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="675" y="84" font-size="12" font-weight="700" class="s-ink">Automated UI and</text><text x="675" y="100" font-size="12" font-weight="700" class="s-ink">unit tests</text>
   </svg>
   </div>
-  <figcaption><b>Demo route · D12.</b> 5 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+  <figcaption><b>Walkthrough route · D12.</b> 5 parts, each building on the last. Every part below opens with what you are doing and why, then the steps to perform, what you should see, and why it matters.</figcaption>
 </figure>
-<h2 id="s1"><span class="num">D12.1</span>Before class</h2>
-<p>Security demos are only convincing if you can sign in as someone with less power than you. So the most important prep item is Priya: a real, licensed test user. Do a full dry run as her.</p>
+<h2 id="s1"><span class="num">D12.1</span>Before you start</h2>
+<p>Security testing only proves something if you can sign in as someone with less power than you. So the most important setup item is Priya: a real, licensed test user. Check that you can sign in as her before you begin.</p>
 <ol class="steps">
   <li><p><b>Entra ID groups and a test user.</b> In entra.microsoft.com → <span class="ui">Groups</span> → <span class="ui">New group</span>, create security groups <code>sg-awom-north</code>, <code>sg-awom-south</code>, <code>sg-awom-planners</code>, <code>sg-awom-approvers</code>. Create (or reuse) a licensed test user <i>Priya</i> and add her to <code>sg-awom-north</code>. Give her a Power Apps Premium licence (or trial): the Developer Plan does not cover running apps in Managed Environments.</p></li>
   <li><p><b>Business units.</b> Admin center → Environments → <code>Contoso-AWOM-Dev</code> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Business units</span> → <span class="ui">New</span>: <i>North Region</i> and <i>South Region</i>, parent <i>Contoso Utilities</i> (rename the root BU if needed).</p></li>
-  <li><p><b>Solution and data.</b> Confirm the <code>ContosoAWOM</code> solution (single demo solution; in production this is <code>ContosoAWOM_Core</code>) contains the five tables and seed data from Demo D2. Reassign 3–4 North assets to the team you will create in Part B, or plan to do it live.</p></li>
-  <li><p><b>Pre-build the backup copies.</b> Build <i>AWOM Planner</i>, <i>AWOM Approver</i> and <i>AWOM Administrator</i> in advance from <a href="../code/security/awom-role-matrix.csv">awom-role-matrix.csv</a>. You build only <i>AWOM Field Technician</i> live.</p></li>
-  <li><p><b>Demo flow that DLP will break.</b> In <code>Contoso-AWOM-Dev</code>, create a solution cloud flow <b>DEMO | Notify Webhook on WO Create</b>: trigger Dataverse <i>When a row is added</i> (<code>cu_workorder</code>) → action <i>HTTP</i> POST to <code>https://example.org/hook</code>. Turn it on. It is compliant <i>before</i> the policy exists.</p></li>
-  <li><p><b>Scope safety.</b> If this is a shared tenant, decide now to scope the demo policy to <b>"Add multiple environments" → Contoso-AWOM-Dev</b> only. Never apply a demo policy to all environments of a real tenant.</p></li>
-  <li><p><b>Solution Checker baseline.</b> Run Solution Checker once before class (results are cached on the solution) and export the zip for the PAC run: <code>pac solution export --name ContosoAWOM --path .\out\ContosoAWOM.zip</code>.</p></li>
-  <li><p><b>Playwright UI tests.</b> Install Node.js LTS (<a href="../setup.html">setup</a>). Clone <code>microsoft/power-platform-playwright-samples</code>, install it as its README describes, and create the stored sign-in for Priya. Copy <a href="../code/testing/playwright/awom.spec.ts">awom.spec.ts</a> into <code>packages/e2e-tests/tests/awom/</code> and check control names. Do one full dry run and keep the HTML report as fallback.</p></li>
-  <li><p><b>Browser tabs.</b> Admin center (Dev env), make.powerapps.com (ContosoAWOM solution), make.powerautomate.com (the DEMO flow), VS Code terminal in <code>code/testing</code>.</p></li>
+  <li><p><b>Solution and data.</b> Confirm the <code>ContosoAWOM</code> solution (a single solution for this walkthrough; in production this is <code>ContosoAWOM_Core</code>) contains the five tables and seed data from Walkthrough D2. You will assign 3–4 North assets to the team you create in Part B.</p></li>
+  <li><p><b>Build the other roles first.</b> Build <i>AWOM Planner</i>, <i>AWOM Approver</i> and <i>AWOM Administrator</i> in advance from <a href="../code/security/awom-role-matrix.csv">awom-role-matrix.csv</a>. In Part A you build <i>AWOM Field Technician</i> step by step.</p></li>
+  <li><p><b>A flow that DLP will break.</b> In <code>Contoso-AWOM-Dev</code>, create a solution cloud flow <b>DEMO | Notify Webhook on WO Create</b>: trigger Dataverse <i>When a row is added</i> (<code>cu_workorder</code>) → action <i>HTTP</i> POST to <code>https://example.org/hook</code>. Turn it on. It is compliant <i>before</i> the policy exists.</p></li>
+  <li><p><b>Scope safety.</b> If this is a shared tenant, decide now to scope your test policy to <b>"Add multiple environments" → Contoso-AWOM-Dev</b> only. Never apply a test policy to all environments of a real tenant.</p></li>
+  <li><p><b>Solution Checker baseline.</b> Run Solution Checker once in advance (results are cached on the solution) and export the zip for the PAC run: <code>pac solution export --name ContosoAWOM --path .\out\ContosoAWOM.zip</code>.</p></li>
+  <li><p><b>Playwright UI tests.</b> Install Node.js LTS (<a href="../setup.html">setup</a>). Clone <code>microsoft/power-platform-playwright-samples</code>, install it as its README describes, and create the stored sign-in for Priya. Copy <a href="../code/testing/playwright/awom.spec.ts">awom.spec.ts</a> into <code>packages/e2e-tests/tests/awom/</code> and check control names. Do one full run and keep the HTML report as fallback.</p></li>
+  <li><p><b>Browser tabs.</b> Admin center (Dev env), make.powerapps.com (ContosoAWOM solution), make.powerautomate.com (the <i>DEMO | Notify Webhook on WO Create</i> flow), VS Code terminal in <code>code/testing</code>.</p></li>
 </ol>
 
 <!-- ===================================================== -->
-<h2 id="s2"><span class="num">D12.2</span>The demo, step by step</h2>
+<h2 id="s2"><span class="num">D12.2</span>The walkthrough, step by step</h2>
 
 <div class="demo-part"><span class="k">Part A</span>Create the AWOM Field Technician role</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"In D11 a service principal deployed our roles to Test and Prod. Today let's look at what's inside one. Priya needs to do her job in the field and nothing more. A security role is a matrix of privileges and access levels. We never start from an empty role, because users need dozens of system privileges just to open an app. We copy Basic User, then trim and add."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>In D11 a service principal deployed your roles to Test and Prod. Now look at what's inside one. Priya needs to do her job in the field and nothing more. A security role is a matrix of privileges and access levels. You never start from an empty role, because users need dozens of system privileges just to open an app. Copy Basic User, then trim and add.</p></div>
 <ol class="steps">
   <li>Admin center → <span class="ui">Environments</span> → <code>Contoso-AWOM-Dev</code> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Security roles</span>.</li>
   <li>Select <span class="ui">Basic User</span> → <span class="ui">Copy</span>. Name: <b>AWOM Field Technician</b>. Business unit: the root BU. <span class="ui">Copy</span>.</li>
@@ -73,15 +79,15 @@
     </ul></li>
   <li><span class="ui">Settings</span> (role) → <b>Member's privilege inheritance</b> = <i>Direct User (Basic) access level and Team privileges</i>. <span class="ui">Save</span>.</li>
   <li>make.powerapps.com → <span class="ui">Solutions</span> → <code>ContosoAWOM</code> → <span class="ui">Add existing</span> → <span class="ui">Security</span> → <span class="ui">Security role</span> → select the four AWOM roles.
-  Say: "Roles are solution components, so they travel through the pipeline we built in D10 and D11."</li>
+  Roles are solution components, so they travel through the pipeline you built in D10 and D11.</li>
 </ol>
 <div class="expect">The role shows the <code>cu_</code> tables with User / Business Unit / Organization levels, and the four AWOM roles appear in the solution's <i>Security roles</i> list.</div>
 <div class="shot"><b>Screenshot slot · Security role editor with cu_ tables filtered</b>Replace with your tenant screenshot: admin.powerplatform.microsoft.com → Environments → Contoso-AWOM-Dev → Settings → Users + permissions → Security roles → AWOM Field Technician</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Each row in that matrix answers two questions: <i>what</i> can you do (create, read, write…) and <i>how far</i> does it reach (your own rows, your business unit, the whole organisation). Priya creates her own inspections, reads her region's assets, and reads locations everywhere. That's least privilege expressed in a grid. If you've configured Maximo security groups with site restrictions, you already think this way; Dataverse just makes the reach explicit per table.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Why Business Unit, not Organization, for Asset Read?" (Answer: technicians see their own region's assets because regional owner teams own them. Organization would show every region.) Ask how Maximo did the same thing: site-level security on the asset.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Each row in that matrix answers two questions: <i>what</i> can you do (create, read, write…) and <i>how far</i> does it reach (your own rows, your business unit, the whole organisation). Priya creates her own inspections, reads her region's assets, and reads locations everywhere. That's least privilege expressed in a grid. If you've configured Maximo security groups with site restrictions, you already think this way; Dataverse just makes the reach explicit per table.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Why Business Unit, not Organization, for Asset Read? And how does Maximo achieve the same thing?</p><details><summary>Hint</summary><p>Technicians see their own region's assets because regional owner teams own them. Organization would show every region. Maximo does the same with site-level security on the asset.</p></details></div>
 
 <div class="demo-part"><span class="k">Part B</span>Entra group team + column security</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"We have a role. Now, how does it reach Priya? Not by me clicking her name. We never assign roles to individuals in production. We assign them to a team linked to an Entra ID group, so joiners, movers and leavers are handled by IT. And for sensitive columns, like the estimated cost Elena approves, we add one more layer: column security. Then we sign in as Priya and see the result."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>You have a role. Now, how does it reach Priya? Not by you clicking her name. In production you never assign roles to individuals. You assign them to a team linked to an Entra ID group, so joiners, movers and leavers are handled by IT. And for sensitive columns, like the estimated cost Elena approves, you add one more layer: column security. Then you sign in as Priya and see the result.</p></div>
 <ol class="steps">
   <li>Admin center → <code>Contoso-AWOM-Dev</code> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Teams</span> → <span class="ui">Create team</span>.
     <ul><li>Team name <b>AWOM North</b> · Business unit <b>North Region</b> · Team type <b>Microsoft Entra ID Security Group</b> · Group name <code>sg-awom-north</code> · Membership type <b>Members and guests</b>.</li></ul></li>
@@ -91,14 +97,14 @@
   <li>In the solution: <span class="ui">New</span> → <span class="ui">Security</span> → <span class="ui">Column security profile</span> → Name <b>AWOM Cost Visibility</b>. Open it → <span class="ui">Column permissions</span> → <code>cu_estimatedcost</code> → Read / Create / Update = <b>Allowed</b>. Add team <b>AWOM Planners</b> (pre-built) as a member.</li>
   <li>Open an InPrivate window, sign in as Priya, open AWOM Back Office (or Field Inspector).</li>
 </ol>
-<div class="expect">Priya sees only the North assets assigned to AWOM North. On a work order, Estimated Cost shows a lock icon and no value. As the instructor (System Administrator) you still see the cost.</div>
+<div class="expect">Priya sees only the North assets assigned to AWOM North. On a work order, Estimated Cost shows a lock icon and no value. Signed in as yourself (System Administrator) you still see the cost.</div>
 <div class="shot"><b>Screenshot slot · Work order form as Priya with locked Estimated Cost</b>Replace with your tenant screenshot: AWOM Back Office → Work Orders → WO-000001 (signed in as Priya, InPrivate window)</div>
-<div class="callout trap"><div class="label">Common trap during the demo</div><p>Priya sees nothing at all. Team membership for Entra group teams syncs when the user signs in (and on certain background syncs). Have Priya sign out and back in, and confirm she is in <code>sg-awom-north</code>. If still empty, check the assets are owned by the AWOM North team.</p></div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Three layers just worked together. The Entra group decided Priya is in the North team; the team's role decided what she can do; ownership by the North team decided which rows she can reach; and column security hid one value even on rows she <i>can</i> see. When Priya moves to the South region, IT changes one group membership and everything follows. No ticket to the Power Platform team, no forgotten access.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Which columns in your own systems would you protect with column security rather than with a separate table or a hidden field on the form?"</p></div>
+<div class="callout trap"><div class="label">Common trap at this step</div><p>Priya sees nothing at all. Team membership for Entra group teams syncs when the user signs in (and on certain background syncs). Have Priya sign out and back in, and confirm she is in <code>sg-awom-north</code>. If still empty, check the assets are owned by the AWOM North team.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Three layers just worked together. The Entra group decided Priya is in the North team; the team's role decided what she can do; ownership by the North team decided which rows she can reach; and column security hid one value even on rows she <i>can</i> see. When Priya moves to the South region, IT changes one group membership and everything follows. No ticket to the Power Platform team, no forgotten access.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Which columns in your own systems would you protect with column security rather than with a separate table or a hidden field on the form?</p></div>
 
 <div class="demo-part"><span class="k">Part C</span>DLP policy "Contoso Baseline" blocks a flow</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Priya now sees the right rows and not the cost. But data that you can see, you can also send somewhere. So far we've controlled <i>who</i>. Now we control <i>where</i>. Security roles decide who sees rows. Data policies decide where data may <i>go</i>. An app or flow can only combine connectors from one group, and Blocked connectors cannot be used at all. Before class I built a flow that sends new work orders to a web hook. Watch what happens to it."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>Priya now sees the right rows and not the cost. But data that you can see, you can also send somewhere. So far you've controlled <i>who</i>. Now you control <i>where</i>. Security roles decide who sees rows. Data policies decide where data may <i>go</i>. An app or flow can only combine connectors from one group, and Blocked connectors cannot be used at all. In Before you start you built a flow that sends new work orders to a web hook. Watch what happens to it.</p></div>
 
 <figure class="mockup">
   <div class="bar"><i></i><i></i><i></i><span>admin.powerplatform.microsoft.com · Data policies · New policy · Prebuilt connectors</span></div>
@@ -141,21 +147,20 @@
 <ol class="steps">
   <li>Admin center → <span class="ui">Security</span> → <span class="ui">Data and privacy</span> → <span class="ui">Data policy</span> (older UI: <span class="ui">Policies</span> → <span class="ui">Data policies</span>) → <span class="ui">New policy</span>. Name: <b>Contoso Baseline</b> → <span class="ui">Next</span>.</li>
   <li><b>Prebuilt connectors:</b> select Microsoft Dataverse, Office 365 Outlook, Microsoft Teams, Approvals, SharePoint, Office 365 Users → <span class="ui">Move to Business</span>. Search "Twitter" / "X", Facebook, Dropbox, Gmail → <span class="ui">Block</span>. Leave HTTP in Non-business.</li>
-  <li>(Optional) On HTTP → <span class="ui">Configure connector</span> → <span class="ui">Connector endpoints</span>: show the ordered allow/deny list. Do not change it live.</li>
-  <li><b>Custom connectors:</b> add pattern <code>https://func-contoso-awom-*.azurewebsites.net</code> → Business; leave <code>*</code> as Non-business (spec says Blocked; explain the difference).</li>
-  <li><b>Scope:</b> <span class="ui">Add multiple environments</span> → <code>Contoso-AWOM-Dev</code> (demo-safe; in the real design it is all environments) → <span class="ui">Next</span> → <span class="ui">Create policy</span>.</li>
+  <li>(Optional) On HTTP → <span class="ui">Configure connector</span> → <span class="ui">Connector endpoints</span>: look at the ordered allow/deny list. Do not change it here.</li>
+  <li><b>Custom connectors:</b> add pattern <code>https://func-contoso-awom-*.azurewebsites.net</code> → Business; leave <code>*</code> as Non-business (the spec says Blocked; think about the difference).</li>
+  <li><b>Scope:</b> <span class="ui">Add multiple environments</span> → <code>Contoso-AWOM-Dev</code> (safe for practice; in the real design it is all environments) → <span class="ui">Next</span> → <span class="ui">Create policy</span>.</li>
   <li>make.powerautomate.com → <span class="ui">New flow</span> → <span class="ui">Automated cloud flow</span>: Dataverse <i>When a row is added</i> + <i>HTTP</i> action. <span class="ui">Save</span>.</li>
   <li>Open the pre-built flow <b>DEMO | Notify Webhook on WO Create</b> and refresh its details page.</li>
 </ol>
-<div class="expect">Saving the new flow fails with a data policy error naming <i>Contoso Baseline</i> and the conflicting connectors (Business vs Non-business). The pre-built flow shows as suspended / turned off with a policy violation message (background evaluation can take a few minutes; that is why it was built before class).</div>
+<div class="expect">Saving the new flow fails with a data policy error naming <i>Contoso Baseline</i> and the conflicting connectors (Business vs Non-business). The pre-built flow shows as suspended / turned off with a policy violation message (background evaluation can take a few minutes; that is why you built it in advance).</div>
 <div class="shot"><b>Screenshot slot · Flow save blocked by data policy</b>Replace with your tenant screenshot: make.powerautomate.com → My flows → New automated cloud flow → Save (error banner naming Contoso Baseline)</div>
 <div class="shot"><b>Screenshot slot · Suspended flow details</b>Replace with your tenant screenshot: make.powerautomate.com → Solutions → ContosoAWOM → Cloud flows → DEMO | Notify Webhook on WO Create → Details</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>A data policy is governance at platform level. Nobody reviewed that flow, nobody had to: one policy protected every flow in the environment, including one built before the policy existed. Think of it as a firewall rule for connectors. The Business group is "may share data with each other"; Non-business is "may share with each other, but never with Business"; Blocked is "not here at all". That's how Sam keeps thousands of makers productive without reviewing every flow by hand.</p></div>
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a well-meant automation that moved business data somewhere it should not have gone, and how it was discovered.]</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Production has 300 flows. You need to move SharePoint from Business to Non-business. What do you do before you click Save?" (Answer: impact analysis via admin center Inventory or admin PowerShell / Power Platform API, notify owners, change window, rollback plan.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>A data policy is governance at platform level. Nobody reviewed that flow, nobody had to: one policy protected every flow in the environment, including one built before the policy existed. Think of it as a firewall rule for connectors. The Business group is "may share data with each other"; Non-business is "may share with each other, but never with Business"; Blocked is "not here at all". That's how Sam keeps thousands of makers productive without reviewing every flow by hand.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Production has 300 flows. You need to move SharePoint from Business to Non-business. What do you do before you click Save?</p><details><summary>Hint</summary><p>Impact analysis via admin center Inventory or admin PowerShell / Power Platform API, notify owners, change window, rollback plan.</p></details></div>
 
 <div class="demo-part"><span class="k">Part D</span>Solution Checker: portal and PAC CLI</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Roles, teams, column security, data policies: those protect the data. The last two guardrails protect the <i>quality</i> of what we build. Remember the checker step in the D11 release workflow? Let's look at it properly. Solution Checker is static analysis by Microsoft's rule set. The same engine runs in the portal, from the command line, in our pipeline, and at import time in a Managed Environment. So a developer sees exactly what the gate will see."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>Roles, teams, column security, data policies: those protect the data. The last two guardrails protect the <i>quality</i> of what you build. Remember the checker step in the D11 release workflow? Now look at it properly. Solution Checker is static analysis by Microsoft's rule set. The same engine runs in the portal, from the command line, in your pipeline, and at import time in a Managed Environment. So a developer sees exactly what the gate will see.</p></div>
 <ol class="steps">
   <li>make.powerapps.com → <span class="ui">Solutions</span> → select <code>ContosoAWOM</code> → <span class="ui">Solution checker</span> → <span class="ui">Run</span>. While it runs (a few minutes), switch to the terminal.</li>
   <li>In VS Code terminal:
@@ -163,28 +168,28 @@
 pac solution export --name ContosoAWOM --path .\out\ContosoAWOM.zip --managed false --overwrite
 pac solution check --path .\out\ContosoAWOM.zip --outputDirectory .\out\checker --geo Europe</code></pre></div>
   </li>
-  <li>Back in the portal: <span class="ui">Solution checker</span> → <span class="ui">View results</span>. Sort by <b>Severity</b>. Open one issue (for example <code>meta-avoid-reg-no-attribute</code> on the plug-in step, or <code>app-use-delayoutput-text-input</code> on the Field Inspector) and its guidance link. Show <span class="ui">Download results</span> (Excel report).</li>
-  <li>Admin center → <code>Contoso-AWOM-Prod</code> → <span class="ui">Edit Managed Environments</span>: show <b>Solution checker enforcement</b> = <i>Block</i> (do not change it).</li>
+  <li>Back in the portal: <span class="ui">Solution checker</span> → <span class="ui">View results</span>. Sort by <b>Severity</b>. Open one issue (for example <code>meta-avoid-reg-no-attribute</code> on the plug-in step, or <code>app-use-delayoutput-text-input</code> on the Field Inspector) and its guidance link. Try <span class="ui">Download results</span> (Excel report).</li>
+  <li>Admin center → <code>Contoso-AWOM-Prod</code> → <span class="ui">Edit Managed Environments</span>: check <b>Solution checker enforcement</b> = <i>Block</i> (do not change it).</li>
 </ol>
 <div class="expect">The portal lists issues by severity and category with links to rule guidance; the PAC run finishes with a summary count and a results file in <code>.\out\checker</code>. Prod shows enforcement set to Block.</div>
 <div class="shot"><b>Screenshot slot · Solution checker results grid</b>Replace with your tenant screenshot: make.powerapps.com → Solutions → ContosoAWOM → Solution checker → View results</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>One rule set, four places: portal, CLI, pipeline, import into Prod. That consistency is what makes it fair. Dev can't be surprised at release time by something he couldn't see on his own machine, and Prod's <i>Block</i> setting means nobody can bypass it with a manual import. It's the same idea as code analysis in any .NET build: catch it early, enforce it late.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>One rule set, four places: portal, CLI, pipeline, import into Prod. That consistency is what makes it fair. Dev can't be surprised at release time by something he couldn't see on his own machine, and Prod's <i>Block</i> setting means nobody can bypass it with a manual import. It's the same idea as code analysis in any .NET build: catch it early, enforce it late.</p></div>
 
 <div class="demo-part"><span class="k">Part E</span>Automated UI and unit tests</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"The checker reads the code. But does the app actually do what Priya needs? Let's close the loop with tests. Requirement R-07 now has a regression test. It is a Playwright test in TypeScript, using Microsoft's Power Platform Playwright samples. It drives a real browser as Priya, and the same command runs in our pipeline after every deployment to Test. If you heard of Test Engine: Microsoft deprecated it in April 2026 and points here instead."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>The checker reads the code. But does the app actually do what Priya needs? Close the loop with tests. Requirement R-07 now has a regression test. It is a Playwright test in TypeScript, using Microsoft's Power Platform Playwright samples. It drives a real browser as Priya, and the same command runs in your pipeline after every deployment to Test. If you have heard of Test Engine: Microsoft deprecated it in April 2026 and points here instead.</p></div>
 <ol class="steps">
-  <li>Show <a href="../code/testing/playwright/awom.spec.ts">awom.spec.ts</a> in VS Code. Point at <code>AppProvider.launch</code>, the control names in <b>TC03</b>, the <code>expect</code> lines, and <b>TC04</b> (column security, model-driven).</li>
+  <li>Open <a href="../code/testing/playwright/awom.spec.ts">awom.spec.ts</a> in VS Code. Find <code>AppProvider.launch</code>, the control names in <b>TC03</b>, the <code>expect</code> lines, and <b>TC04</b> (column security, model-driven).</li>
   <li>Run (from <code>packages/e2e-tests</code> in your clone of the samples repo):
 <div class="code" data-title="PowerShell · power-platform-playwright-samples/packages/e2e-tests"><pre><code>npx playwright test tests/awom --headed
 npx playwright show-report</code></pre></div></li>
-  <li>Let the browser drive the app. When it ends, open the HTML report; open TC03 and show the trace (each step, screenshot and timing).</li>
-  <li>Show <code>WorkOrderValidationTests.cs</code> and run <code>dotnet test</code> in <code>Contoso.AWOM.Plugins.Tests</code>: four green tests in seconds. Ask which test is cheaper to run on every commit.</li>
-  <li>(Optional) Show the legacy <a href="../code/testing/testPlan.fx.yaml">testPlan.fx.yaml</a> next to the spec: same test cases, different tool. Do not run it.</li>
+  <li>Let the browser drive the app. When it ends, open the HTML report; open TC03 and look at the trace (each step, screenshot and timing).</li>
+  <li>Open <code>WorkOrderValidationTests.cs</code> and run <code>dotnet test</code> in <code>Contoso.AWOM.Plugins.Tests</code>: four green tests in seconds. Ask yourself which test is cheaper to run on every commit.</li>
+  <li>(Optional) Compare the legacy <a href="../code/testing/testPlan.fx.yaml">testPlan.fx.yaml</a> with the spec: same test cases, different tool. Do not run it.</li>
 </ol>
 <div class="expect">A Chromium window opens signed in as Priya, opens the Field Inspector, records a <i>Fail</i> inspection and submits a work order; then opens Back Office and confirms the cost is empty. The terminal reports 3 passed tests and the HTML report shows traces. <code>dotnet test</code> reports the plug-in tests passed.</div>
 <div class="shot"><b>Screenshot slot · Playwright HTML report with TC03 trace</b>Replace with your tenant screenshot: browser → Playwright report (npx playwright show-report) → TC03 → Trace</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Notice what TC04 tested: the column security we configured in Part B. A security setting with a test behind it stays fixed; a security setting without one quietly regresses the day someone edits a team. Unit tests on the plug-in from D5 are cheap enough to run on every commit; UI tests are slower, so they run after each deployment to Test. Together they turn "I think it works" into evidence.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"If you could automate only one test for AWOM before go-live, which one would it be, and why?"</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Notice what TC04 tested: the column security you configured in Part B. A security setting with a test behind it stays fixed; a security setting without one quietly regresses the day someone edits a team. Unit tests on the plug-in from D5 are cheap enough to run on every commit; UI tests are slower, so they run after each deployment to Test. Together they turn "I think it works" into evidence.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>If you could automate only one test for AWOM before go-live, which one would it be, and why?</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s3"><span class="num">D12.3</span>If something goes wrong</h2>
@@ -192,43 +197,43 @@ npx playwright show-report</code></pre></div></li>
 <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
 <tr><td>Priya sees an empty asset list</td><td>Team membership not synced; assets owned by a user/team in another BU; role missing Read</td><td>Sign out/in; check group membership; reassign assets to AWOM North; check the role's Asset Read level</td></tr>
 <tr><td>Priya cannot open the app at all</td><td>App not shared (canvas) or role not associated with the app (model-driven); environment security group excludes her</td><td>Share the app / add the role to the app; add her to the environment's security group</td></tr>
-<tr><td>Estimated Cost still visible to Priya</td><td>Column security not enabled on the column, or Priya is in a team that has the profile, or she is a System Administrator</td><td>Enable column security; check profile members; demo with a non-admin user</td></tr>
+<tr><td>Estimated Cost still visible to Priya</td><td>Column security not enabled on the column, or Priya is in a team that has the profile, or she is a System Administrator</td><td>Enable column security; check profile members; test with a non-admin user</td></tr>
 <tr><td>New flow saves without a DLP error</td><td>Policy not yet applied (propagation delay); scope does not include the environment; HTTP moved to Business</td><td>Wait 1–2 minutes and retry; check policy scope and groups</td></tr>
-<tr><td>Pre-built flow not suspended</td><td>Background evaluation still running</td><td>Show the save-time error instead; show a screenshot from the dry run</td></tr>
-<tr><td>Solution checker stuck "Running"</td><td>Service queue / large solution</td><td>Show the previous run's results (cached) and the PAC output</td></tr>
+<tr><td>Pre-built flow not suspended</td><td>Background evaluation still running</td><td>Rely on the save-time error for now; check the flow again after a few minutes</td></tr>
+<tr><td>Solution checker stuck "Running"</td><td>Service queue / large solution</td><td>Use the previous run's results (cached) and the PAC output</td></tr>
 <tr><td><code>pac solution check</code> authentication or geo error</td><td>Wrong auth profile, or <code>--geo</code> not valid for your tenant</td><td><code>pac auth select</code>; try the geo of your tenant (for example <code>UnitedStates</code>, <code>Europe</code>)</td></tr>
-<tr><td>Playwright test cannot find a control</td><td>Control renamed in the app, or the app has not finished loading</td><td>Fix the name in the spec; pass the control name to <code>waitForLoad</code>; fall back to the dry-run report</td></tr>
-<tr><td>Playwright test lands on a sign-in page</td><td>Stored sign-in (storage state) expired or MFA required</td><td>Re-run the samples repo sign-in step for Priya before class; show the dry-run report</td></tr>
+<tr><td>Playwright test cannot find a control</td><td>Control renamed in the app, or the app has not finished loading</td><td>Fix the name in the spec; pass the control name to <code>waitForLoad</code>; compare with the report from your first run</td></tr>
+<tr><td>Playwright test lands on a sign-in page</td><td>Stored sign-in (storage state) expired or MFA required</td><td>Re-run the samples repo sign-in step for Priya, then run the tests again</td></tr>
 </table></div>
 
 <!-- ===================================================== -->
-<h2 id="s4"><span class="num">D12.4</span>Debrief: connect back to the concepts</h2>
-<p>Let's replay it. We built a role that gives Priya exactly what she needs, delivered it through an Entra group so IT owns membership, hid the cost with column security, and saw a data policy stop a flow that would have sent work orders to an outside web hook. Then we proved quality twice: static analysis with Solution Checker, and real behaviour with Playwright and unit tests. Four guardrails, all configured, all testable.</p>
+<h2 id="s4"><span class="num">D12.4</span>Connect it back to the concepts</h2>
+<p>Let's replay it. You built a role that gives Priya exactly what she needs, delivered it through an Entra group so IT owns membership, hid the cost with column security, and saw a data policy stop a flow that would have sent work orders to an outside web hook. Then you proved quality twice: static analysis with Solution Checker, and real behaviour with Playwright and unit tests. Four guardrails, all configured, all testable.</p>
 <ul>
-  <li><b>Layers (Figure 8.1).</b> We touched layers 3, 4, 6 and 7 live: role, BU/team, column security, DLP. Entra ID and the environment security group sat underneath all of it.</li>
+  <li><b>Layers (Figure 8.1).</b> You configured layers 3, 4, 6 and 7 yourself: role, BU/team, column security, DLP. Entra ID and the environment security group sat underneath all of it.</li>
   <li><b>Least privilege + loose coupling.</b> Roles are assigned to Entra-backed teams, so security follows the identity system, not individual admin clicks.</li>
   <li><b>Solution-aware security.</b> Roles and column security profiles are in the solution and travel through ALM (Module 07); team and role <i>assignments</i> do not.</li>
-  <li><b>Governance at platform level.</b> One data policy protected every flow in the environment, including one built before the policy existed. Mention that advanced connector policies (allow-list, per environment group) are the next-generation model for certified connectors; classic policies still govern custom and HTTP connectors (Module 08).</li>
+  <li><b>Governance at platform level.</b> One data policy protected every flow in the environment, including one built before the policy existed. Note that advanced connector policies (allow-list, per environment group) are the next-generation model for certified connectors; classic policies still govern custom and HTTP connectors (Module 08).</li>
   <li><b>Quality is automated.</b> The checker, the Playwright tests and the unit tests are the same tools the pipeline uses (Module 07 · D10/D11).</li>
 </ul>
-<div class="callout trainer"><div class="label">Discussion questions for the learner</div>
+<div class="callout trainer"><div class="label">Think it through</div>
 <ol>
   <li>In Maximo, site and organisation security restrict which assets a technician sees. How would you map Contoso's four regions and a central planning team if regions were later split into districts? BUs, modern BU, or teams?</li>
   <li>Your support team inherits 200 existing flows when the Contoso Baseline policy goes live. What process, tooling and communication would you use so no business-critical flow is suspended by surprise?</li>
 </ol></div>
-<p>And that closes the AWOM story. Across twelve demos we went from a requirement on a whiteboard to a secured, tested, governed solution that Priya, Marcus and Elena use every day, that Dev can change with confidence, and that Sam can defend in front of an auditor. That is the job of a Power Platform developer.</p>
+<p>And that closes the AWOM story. Across twelve walkthroughs you went from a requirement on a whiteboard to a secured, tested, governed solution that Priya, Marcus and Elena use every day, that Dev can change with confidence, and that Sam can defend in front of an auditor. That is the job of a Power Platform developer.</p>
 
 <!-- ===================================================== -->
 <h2 id="s5"><span class="num">D12.5</span>Clean-up</h2>
 <ul>
-  <li>Admin center → Data policies → <b>Contoso Baseline</b> → delete it, or keep it scoped to <code>Contoso-AWOM-Dev</code> only. Never leave a demo policy on all environments.</li>
-  <li>Delete the unsaved/test flow and <b>DEMO | Notify Webhook on WO Create</b> (or keep it off for the next delivery).</li>
-  <li>Keep the roles, team and column security profile: later demos and the ALM pipeline expect them.</li>
+  <li>Admin center → Data policies → <b>Contoso Baseline</b> → delete it, or keep it scoped to <code>Contoso-AWOM-Dev</code> only. Never leave a test policy on all environments.</li>
+  <li>Delete the unsaved/test flow and <b>DEMO | Notify Webhook on WO Create</b> (or keep it off if you want to repeat the walkthrough).</li>
+  <li>Keep the roles, team and column security profile: the ALM pipeline expects them.</li>
   <li>Delete local Playwright reports, traces and stored sign-in files (<code>.playwright-ms-auth</code>) if they show tenant data; never commit them.</li>
 </ul>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

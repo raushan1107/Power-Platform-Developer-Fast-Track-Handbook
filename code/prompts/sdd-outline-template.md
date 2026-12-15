@@ -7,7 +7,7 @@
 | Reviewers | Lead Developer, Platform Admin (CoE), Integration Lead, Security, Ops Manager |
 | Status | Draft |
 
-> Fill the *italic* prompts. Sections marked **[D1]** are drafted live in Demo D1 from requirement R-07.
+> Fill the *italic* prompts. Sections marked **[D1]** are drafted in walkthrough D1 from requirement R-07.
 
 ## 1. Context and scope
 * Business problem: *why AWOM, what Maximo stays responsible for.*

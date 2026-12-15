@@ -17,11 +17,11 @@
 <div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 05</div>
 <span class="kicker">Module 05 · Extensibility</span>
 <h1>Extensibility with Custom Connectors, PCF, and Azure Services</h1>
-<p class="lead">Low-code runs out somewhere. Every project I have seen reaches that point: an API nobody has wrapped, a control the platform does not ship, a workload that needs queues, retries and private networks. In this module I want to show you how to cross that line on purpose. You choose the lowest step that works, you build the pro-code piece as a clean component with a contract, and you ship it through the same solutions and pipelines as everything else.</p>
+<p class="lead">Low-code runs out somewhere. Almost every enterprise project reaches that point: an API nobody has wrapped, a control the platform does not ship, a workload that needs queues, retries and private networks. In this module I want to show you how to cross that line on purpose. You choose the lowest step that works, you build the pro-code piece as a clean component with a contract, and you ship it through the same solutions and pipelines as everything else.</p>
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demos: <a href="../demos/demo-06-custom-connector-azure-function.html">D6 · Connector + Function</a> · <a href="../demos/demo-07-pcf-control.html">D7 · PCF</a> · <a href="../demos/demo-08-service-bus-integration.html">D8 · Service Bus</a></span>
+  <span class="pill">Walkthroughs: <a href="../demos/demo-06-custom-connector-azure-function.html">D6 · Connector + Function</a> · <a href="../demos/demo-07-pcf-control.html">D7 · PCF</a> · <a href="../demos/demo-08-service-bus-integration.html">D8 · Service Bus</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
@@ -35,6 +35,23 @@
 <div class="box why">
   <h3>Why should you care?</h3>
   <p>Every enterprise Power Platform estate meets a system that has no standard connector. You have probably met it already: an Oracle Fusion endpoint, an on-premises Maximo, a home-grown .NET Core API. For Contoso it is IBM Maximo and the in-house asset risk model. You can wire the call into one canvas app with a hard-coded URL and a key in a formula. Or you can publish one governed, reusable, versioned connector that every app, flow and Copilot agent uses, backed by an Azure Function you can test, monitor and scale. The second option costs one extra day. Trust me, it also saves you the "who has the key?" incident six months later.</p>
+</div>
+
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>The pain rarely shows up on the day the integration is built. It shows up later as support tickets: an API key pasted into five apps that all break when it rotates, a flow that silently drops records while the ERP or Maximo is down for maintenance, a custom control that nobody can rebuild because the source lives on one developer's laptop, or a connector edited by hand in Prod that no longer matches Dev. Each one is a design shortcut that turned into rework, an outage or an audit finding.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>"There is no connector, so I'll call the API from the app with an HTTP action and a key in a variable. If the target system is down, the user can just try again. I'll write a PCF control because it looks nicer."</div>
+    <div><b>Architect mindset</b>"Which is the lowest rung of the ladder that meets the requirement? If I must write code, it becomes a component with a contract (OpenAPI, manifest, message schema), an identity instead of a secret, environment variables for every endpoint, a queue wherever delivery must survive an outage, and it ships in the solution like everything else."</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Is there a certified connector, a configuration option or an existing API in the estate that already does this, before anyone writes code?</li>
+    <li>Does the caller need an answer now (synchronous, under two minutes) or must the target system be told reliably, even if it is down for hours (asynchronous, queued, idempotent)?</li>
+    <li>Whose identity calls the backend: the signed-in user (for per-user auditing) or a managed identity or service principal, and where do any remaining secrets live?</li>
+    <li>How does this component move from Dev to Test to Prod without anyone editing it in place: which environment variables and connection references does it need?</li>
+    <li>Who owns, patches and monitors this code in three years, and what happens to every app and flow that depends on it when its contract changes?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -95,7 +112,7 @@
     </g>
   </svg>
   </div>
-  <figcaption><b>Figure 5.1 · The extensibility ladder.</b> Climb only when a lower step cannot meet a functional or non-functional requirement. The grey label above each step is who usually owns it. Steps 3 to 6 are this module; plug-ins and custom APIs (step 5) are covered in <a href="04-automate-dataverse-best-practices.html">Module 04</a> and <a href="../demos/demo-05-dataverse-plugin.html">Demo D5</a>.</figcaption>
+  <figcaption><b>Figure 5.1 · The extensibility ladder.</b> Climb only when a lower step cannot meet a functional or non-functional requirement. The grey label above each step is who usually owns it. Steps 3 to 6 are this module; plug-ins and custom APIs (step 5) are covered in <a href="04-automate-dataverse-best-practices.html">Module 04</a> and <a href="../demos/demo-05-dataverse-plugin.html">Walkthrough D5</a>.</figcaption>
 </figure>
 
 <h3>Signals that justify climbing</h3>
@@ -115,7 +132,7 @@
 <div class="callout plain"><div class="label">In plain words</div>
 <p>Climbing the ladder is not "more advanced = better". A PCF control you did not need is a TypeScript project someone must maintain for years. A custom connector you did not need is a duplicate of a certified connector that Microsoft would have maintained for you.</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>If you come from .NET, you already think this way. A custom connector is the platform's <em>typed HTTP client</em> (like a generated NSwag or Refit client). A PCF control is a <em>custom UI component</em> with a declared props contract. An Azure Function is a small Web API project with a different host. Service Bus is the same broker you would use between microservices. What changes is that the platform owns the hosting, the identity plumbing and the deployment unit (the solution).</p></div>
 
 <!-- ===================================================== -->
@@ -328,7 +345,7 @@
 <h3>On-behalf-of (OBO): passing the user further down</h3>
 <p>Sometimes the user's identity needs to travel further than one hop. Picture the risk API needing to read Maximo data that is itself protected by Entra ID, and Contoso wanting Maximo to see Marcus, not a service account. The on-behalf-of flow is what your <em>API</em> does with the user's token when it must call another protected API (Microsoft Graph, Dataverse, or Maximo behind Entra ID) as the same user. The Function receives the bearer token, exchanges it at Entra ID for a token for the downstream resource (<code>Microsoft.Identity.Web</code> does this with <code>ITokenAcquisition</code>), and calls on. The user's permissions apply end to end. The connector's Security tab also has an "Enable on-behalf-of login" option for specific Entra ID scenarios; read the current Learn guidance before ticking it, because it changes how tokens are acquired.</p>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>"Users must only see data they are allowed to see in the backend system" → OAuth 2.0 with Microsoft Entra ID (delegated, per-user connections), not an API key. "Minimise effort, internal API, service-level access" → API key or APIM subscription key. "Connector must call different URLs in Dev/Test/Prod" → environment variable for the host (policy) in a solution, not separate connectors.</p></div>
 
 <!-- ===================================================== -->
@@ -336,13 +353,13 @@
 
 <!-- ===================================================== -->
 <h2 id="s4"><span class="num">05.4</span>Build, test and ship a custom connector</h2>
-<p>A pattern I see again and again: the connector works beautifully in Dev, and then someone imports the solution into Test, opens the connector and "just fixes the URL". From that moment it is no longer the same component in each environment. In this section I'll show you how Dev builds the <i>Contoso Asset Risk API</i> connector so that never has to happen.</p>
+<p>A very common pattern: the connector works beautifully in Dev, and then someone imports the solution into Test, opens the connector and "just fixes the URL". From that moment it is no longer the same component in each environment. In this section I'll show you how Dev builds the <i>Contoso Asset Risk API</i> connector so that never has to happen.</p>
 
 <h3>Five ways to create the definition</h3>
 <div class="table-wrap"><table>
 <tr><th>Start from</th><th>Where</th><th>When it fits</th></tr>
 <tr><td><b>Blank</b></td><td>Solutions → New → Automation → Custom connector → <i>Create from blank</i></td><td>Small API, no spec. Use <i>Import from sample</i> per operation to infer schemas from a sample request/response.</td></tr>
-<tr><td><b>OpenAPI file or URL</b></td><td>… → <i>Import an OpenAPI file</i> / <i>Import an OpenAPI from URL</i></td><td>Your API publishes Swagger 2.0. Best for code-first APIs. Demo D6 uses this.</td></tr>
+<tr><td><b>OpenAPI file or URL</b></td><td>… → <i>Import an OpenAPI file</i> / <i>Import an OpenAPI from URL</i></td><td>Your API publishes Swagger 2.0. Best for code-first APIs. Walkthrough D6 uses this.</td></tr>
 <tr><td><b>Postman collection</b></td><td>… → <i>Import a Postman collection</i> (v1 format)</td><td>The team tests with Postman already. Review the generated schemas carefully.</td></tr>
 <tr><td><b>Azure API Management</b></td><td>Azure portal → API Management → APIs → API → <span class="ui">Create a Power Connector</span></td><td>APIM is your front door. The connector is generated with APIM's host and subscription-key security.</td></tr>
 <tr><td><b>GitHub / CLI</b></td><td><code>pac connector create</code> or <code>paconn create</code> from definition files</td><td>Connector as code in source control, CI-built (independent publisher connectors use this route)</td></tr>
@@ -694,7 +711,7 @@ dotnet build -c Release       # minified bundle; set SolutionPackageType in .cds
 
 <h3>Azure Functions: your API behind the connector</h3>
 <p>Let's start with the piece that sits behind Marcus's connector. An Azure Function is the natural backend for a custom connector: small, event-driven, pay-per-use, and written in the language your team already knows. Contoso's Function App <code>func-contoso-awom-dev</code> uses the <b>.NET isolated worker model</b> with ASP.NET Core integration.</p>
-<div class="callout trainer"><div class="label">From the trainer · the .NET Core / Web API bridge</div>
+<div class="callout trainer"><div class="label">From the field · the .NET Core / Web API bridge</div>
 <p>With ASP.NET Core integration, an HTTP-triggered function looks almost exactly like a controller action. <code>Program.cs</code> uses the same host builder, dependency injection, <code>IHttpClientFactory</code>, <code>ILogger&lt;T&gt;</code> and configuration you use in a Web API. <code>[HttpTrigger(..., Route = "assets/{assetId}/risk")]</code> is your <code>[HttpGet("assets/{assetId}/risk")]</code>. You return <code>IActionResult</code>. The differences are the host (Functions runtime instead of Kestrel-only hosting), the scale model, and the trigger and binding attributes for non-HTTP events like Service Bus.</p></div>
 
 <div class="code" data-title="code/azure-function/AssetRiskFunctions.cs (excerpt)"><pre><code>[Function("GetAssetRisk")]
@@ -717,7 +734,7 @@ public IActionResult GetAssetRisk(
 
 <div class="table-wrap"><table>
 <tr><th>Decision</th><th>Options</th><th>Guidance</th></tr>
-<tr><td>Worker model</td><td>Isolated worker vs in-process</td><td>Isolated. The in-process model reaches end of support in November 2026. Target a supported .NET LTS (the course code uses .NET 8 to match the case study; new production work should move to the current LTS).</td></tr>
+<tr><td>Worker model</td><td>Isolated worker vs in-process</td><td>Isolated. The in-process model reaches end of support in November 2026. Target a supported .NET LTS (the handbook code uses .NET 8 to match the case study; new production work should move to the current LTS).</td></tr>
 <tr><td>Hosting plan</td><td>Flex Consumption, Premium, Dedicated (App Service), Container Apps</td><td>Flex Consumption for most APIs (scale to zero, VNet integration, always-ready instances optional). Premium when you need no cold start and long runs. Dedicated if you already run an App Service plan.</td></tr>
 <tr><td>Caller authentication</td><td>Function keys; App Service Authentication (Easy Auth) with Entra ID; APIM in front</td><td>Keys for dev and service-to-service with one caller. Easy Auth with Entra ID for production user-facing APIs. APIM when there are many consumers.</td></tr>
 <tr><td>Outbound authentication</td><td>Connection strings / keys; managed identity</td><td>Managed identity to Key Vault, Service Bus, Storage and Dataverse. No secrets in app settings.</td></tr>
@@ -1020,10 +1037,8 @@ public async Task ProcessWorkOrderEvent(
 <div class="callout imagine"><div class="label">Imagine this · the next Maximo maintenance window</div>
 <p>Sunday 02:00. Maximo is down for its weekly two-hour maintenance window. Elena approves three emergency work orders from her phone. Each save completes at once. Three messages wait in <code>workorder-events</code>; the Function retries and, if the outage outlasts the retry budget, the messages land in the dead-letter queue and the on-call engineer gets an alert. At 04:05 Sam resubmits them from Service Bus Explorer. Maximo has all three by 04:06, and each Dataverse record shows its Maximo number. Nobody re-keyed anything.</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer · Maximo and Nintex bridges</div>
+<div class="callout trainer"><div class="label">From the field · Maximo and Nintex bridges</div>
 <p>If you have integrated Maximo before, Path B is the Maximo Integration Framework (MIF) idea from the other side: an outbound publish channel with a JMS queue and an error queue you reprocess from the Message Reprocessing app. Here the queue is Service Bus and the reprocessing tool is the dead-letter queue. If you come from Nintex, think of the custom connector as a reusable Xtension that every workflow can use, but deployed and governed with the solution instead of uploaded per tenant.</p></div>
-
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about an integration (Maximo, Oracle Fusion or a custom Web API) where a queue, a dead-letter process or proper identity-based security made, or would have made, the difference during an outage.]</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s8"><span class="num">05.8</span>Self-check</h2>
@@ -1051,13 +1066,13 @@ public async Task ProcessWorkOrderEvent(
 </div>
 
 <div class="callout tip"><div class="label">Practise it in</div>
-<p><a href="../demos/demo-06-custom-connector-azure-function.html">Demo D6 · Custom connector + Azure Function</a> builds Path A live. <a href="../demos/demo-07-pcf-control.html">Demo D7 · PCF code component</a> takes <code>Contoso.HealthGauge</code> from <code>pac pcf init</code> to a form and a canvas app. <a href="../demos/demo-08-service-bus-integration.html">Demo D8 · Azure Service Bus integration</a> builds Path B, including a dead-letter. All code is in <a href="../assets.html">Ready-made assets</a> (<code>code/azure-function</code>, <code>code/custom-connector</code>, <code>code/pcf</code>, <code>code/servicebus</code>).</p></div>
+<p><a href="../demos/demo-06-custom-connector-azure-function.html">Walkthrough D6 · Custom connector + Azure Function</a> has you build Path A in your own developer environment. <a href="../demos/demo-07-pcf-control.html">Walkthrough D7 · PCF code component</a> takes <code>Contoso.HealthGauge</code> from <code>pac pcf init</code> to a form and a canvas app. <a href="../demos/demo-08-service-bus-integration.html">Walkthrough D8 · Azure Service Bus integration</a> builds Path B, including a dead-letter. All code is in <a href="../assets.html">Ready-made assets</a> (<code>code/azure-function</code>, <code>code/custom-connector</code>, <code>code/pcf</code>, <code>code/servicebus</code>).</p></div>
 
 <div class="callout plain"><div class="label">Where we go next</div>
 <p>Step back and look at what Dev has built. Marcus gets a risk score through one governed connector. Priya sees a gauge she can read in sunlight. Sam's weekend outages now end with a resubmit, not a day of re-keying. Everything works, for one region, in a pilot. But Contoso has around 3,000 staff in four regions, and the operations director wants AWOM rolled out to all of them. Sam's next question is the one every architect eventually hears: "Will it still be fast when everyone is on it?" In the next module, we take AWOM to scale: delegation, Dataverse service protection limits, API request limits, caching and monitoring the whole thing in production.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

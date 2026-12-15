@@ -27,7 +27,7 @@ valid `App.Formulas` value.
 * Data sources added to the app: Assets, Locations, Inspections, Work Orders, Integration Logs, Users,
   Environment Variable Definitions, Environment Variable Values.
 * User-defined functions are generally available in current studio versions. Behaviour UDFs (with `{ }`)
-  and some component property kinds may still sit behind *Settings → Updates*; check before class.
+  and some component property kinds may still sit behind *Settings → Updates*; check before you start.
 
 ## Prerequisites
 

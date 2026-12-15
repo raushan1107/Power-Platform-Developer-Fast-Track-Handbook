@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ready-made demo assets</title>
+<title>Ready-made code &amp; prompts</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/site.css">
@@ -13,20 +13,20 @@
 <div class="layout">
 <nav class="sidebar" aria-label="Handbook navigation"></nav>
 <main>
-<div class="crumbs"><a href="index.html">Handbook</a> / Part III · Keep / Ready-made assets</div>
+<div class="crumbs"><a href="index.html">Handbook</a> / Part III · Keep / Ready-made code &amp; prompts</div>
 <span class="kicker">Part III · Keep</span>
-<h1>Ready-made demo assets</h1>
-<p class="lead">Every prompt, script, schema, code project and pipeline the demos use, in one place. Open any file to read it, copy it with one click, or open the raw file to download it.</p>
+<h1>Ready-made code &amp; prompts</h1>
+<p class="lead">Every prompt, script, schema, code project and pipeline the walkthroughs use, in one place. Open any file to read it, copy it with one click, or open the raw file to download it.</p>
 <div class="box why"><h3>How to use this page</h3>
-<ul><li>Files live under <code>handbook/code/&lt;area&gt;/</code>. Copy the whole folder into your own repo when you rebuild a demo.</li>
+<ul><li>Files live under <code>handbook/code/&lt;area&gt;/</code>. Copy the whole folder into your own repo when you rebuild a walkthrough.</li>
 <li>Each area starts with a <b>README.md</b> that lists prerequisites, order of steps and the values you must change (tenant, environment URL, keys).</li>
 <li>All names follow the <a href="case-study.html">Contoso Utilities case study</a>: publisher prefix <code>cu</code>, choice values from 415,200,000, solution <code>ContosoAWOM</code>.</li>
 <li>Secrets are never stored in these files. Sample settings use placeholders such as <code>&lt;tenant-id&gt;</code>.</li></ul></div>
-<div class="callout trap"><div class="label">Before you run anything</div><p>These assets are for training and demonstration in a <b>non-production</b> tenant. Review each script, sign in with a demo account, and check limits and product behaviour on Microsoft Learn at the time you deliver.</p></div>
+<div class="callout trap"><div class="label">Before you run anything</div><p>These assets are for learning and practice in a <b>non-production</b> tenant. Review each script, sign in with a practice account, and check limits and product behaviour on Microsoft Learn before you rely on them.</p></div>
 <div class="cards"><a class="card" href="#prompts"><span class="k">D1</span><h3>Copilot prompts & design templates</h3><p>5 files · code/prompts/</p></a><a class="card" href="#data"><span class="k">D2</span><h3>Dataverse schema & seed data</h3><p>7 files · code/data/</p></a><a class="card" href="#powerfx"><span class="k">D3</span><h3>Power Fx: apps, components, commands</h3><p>7 files · code/powerfx/</p></a><a class="card" href="#flows"><span class="k">D4</span><h3>Cloud flows & expressions</h3><p>6 files · code/flows/</p></a><a class="card" href="#plugin"><span class="k">D5</span><h3>Dataverse plug-in (C#)</h3><p>5 files · code/plugin/</p></a><a class="card" href="#azure-function"><span class="k">D6 · D8</span><h3>Azure Function App (.NET isolated)</h3><p>15 files · code/azure-function/</p></a><a class="card" href="#custom-connector"><span class="k">D6</span><h3>Custom connector: Contoso Asset Risk API</h3><p>5 files · code/custom-connector/</p></a><a class="card" href="#pcf"><span class="k">D7</span><h3>PCF code component: Contoso.HealthGauge</h3><p>10 files · code/pcf/</p></a><a class="card" href="#servicebus"><span class="k">D8</span><h3>Azure Service Bus integration</h3><p>3 files · code/servicebus/</p></a><a class="card" href="#performance"><span class="k">D9</span><h3>Delegation, queries & monitoring</h3><p>6 files · code/performance/</p></a><a class="card" href="#alm"><span class="k">D10</span><h3>ALM: PAC CLI scripts & deployment settings</h3><p>5 files · code/alm/</p></a><a class="card" href="#github"><span class="k">D11</span><h3>GitHub Actions workflows</h3><p>3 files · code/github/</p></a><a class="card" href="#azure-devops"><span class="k">D11</span><h3>Azure DevOps pipelines</h3><p>3 files · code/azure-devops/</p></a><a class="card" href="#security"><span class="k">D12</span><h3>Security roles & DLP</h3><p>4 files · code/security/</p></a><a class="card" href="#testing"><span class="k">D12</span><h3>Testing: Test Engine & unit tests</h3><p>6 files · code/testing/</p></a></div>
 <p class="pill" style="display:inline-block">15 areas · 90 files</p>
 <h2 id="prompts"><span class="num">A.1</span>Copilot prompts & design templates</h2>
-<div class="meta-row"><span class="pill">Folder: code/prompts/</span><span class="pill">Demo: <a href="demos/demo-01-requirements-to-design.html">D1</a></span><span class="pill">Module: <a href="modules/01-design-principles.html">01</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/prompts/</span><span class="pill">Walkthrough: <a href="demos/demo-01-requirements-to-design.html">D1</a></span><span class="pill">Module: <a href="modules/01-design-principles.html">01</a></span></div>
 <p>Prompts for Power Apps Plan designer / Microsoft 365 Copilot, a critique prompt, ADR generation and an SDD outline.</p>
 <details class="answer"><summary><code>code/prompts/README.md</code> <span class="pill">Markdown</span> <span class="pill">22 lines</span></summary>
 <p><a href="code/prompts/README.md">Open raw file</a></p>
@@ -128,9 +128,9 @@ Then list anything in the draft that relies on a feature you are not certain exi
 Be specific to the tables and personas in the draft. No generic advice.
 ```
 
-## Instructor notes
+## Notes: judge the critique yourself
 
-Push the learner to judge the critique as well. Typical good findings:
+Don&#x27;t accept the critique as written; judge it as well. Typical good findings:
 
 | Finding | Principle |
 |---|---|
@@ -187,7 +187,7 @@ OUTPUT (use headings exactly)
 Keep it under 900 words. Do not invent product features; flag anything you are unsure of.
 ```
 
-## What good output looks like (for the instructor)
+## What good output looks like (check your result against this)
 
 * Two apps (canvas for Priya, model-driven for Marcus and Elena) rather than one.
 * `cu_workorder` → `cu_asset` lookup; `cu_inspection` → `cu_asset` lookup; ideally a parental relationship for inspections.
@@ -195,7 +195,7 @@ Keep it under 900 words. Do not invent product features; flag anything you are u
 * Approval threshold in an environment variable; enforcement on the server.
 * An asynchronous Maximo integration (queue) because of the maintenance window.
 
-Expect at least two of these to be missing or wrong. That gap is the teaching point of Demo D1.
+Expect at least two of these to be missing or wrong. That gap is the point of walkthrough D1: AI drafts quickly, but you still own the decisions.
 </code></pre></div></details><details class="answer"><summary><code>code/prompts/sdd-outline-template.md</code> <span class="pill">Markdown</span> <span class="pill">83 lines</span></summary>
 <p><a href="code/prompts/sdd-outline-template.md">Open raw file</a></p>
 <div class="code" data-title="code/prompts/sdd-outline-template.md"><pre><code># Solution Design Document — Asset &amp; Work Order Management (AWOM)
@@ -207,7 +207,7 @@ Expect at least two of these to be missing or wrong. That gap is the teaching po
 | Reviewers | Lead Developer, Platform Admin (CoE), Integration Lead, Security, Ops Manager |
 | Status | Draft |
 
-&gt; Fill the *italic* prompts. Sections marked **[D1]** are drafted live in Demo D1 from requirement R-07.
+&gt; Fill the *italic* prompts. Sections marked **[D1]** are drafted in walkthrough D1 from requirement R-07.
 
 ## 1. Context and scope
 * Business problem: *why AWOM, what Maximo stays responsible for.*
@@ -282,7 +282,7 @@ Expect at least two of these to be missing or wrong. That gap is the teaching po
 * Environment variables: cu_ApprovalThreshold, cu_AssetRiskApiHost, cu_MaximoBaseUrl, cu_ApprovalsTeamEmail, cu_AssetRiskApiKey.
 * Connection references: cu_CR_Dataverse, cu_CR_Outlook, cu_CR_Approvals, cu_CR_Teams, cu_CR_AssetRiskApi.
 </code></pre></div></details><h2 id="data"><span class="num">A.2</span>Dataverse schema & seed data</h2>
-<div class="meta-row"><span class="pill">Folder: code/data/</span><span class="pill">Demo: <a href="demos/demo-02-dataverse-model-environments.html">D2</a></span><span class="pill">Module: <a href="modules/02-solution-architecture.html">02</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/data/</span><span class="pill">Walkthrough: <a href="demos/demo-02-dataverse-model-environments.html">D2</a></span><span class="pill">Module: <a href="modules/02-solution-architecture.html">02</a></span></div>
 <p>Seed CSVs for locations, assets, inspections and work orders, plus PowerShell to create the schema and import data.</p>
 <details class="answer"><summary><code>code/data/README.md</code> <span class="pill">Markdown</span> <span class="pill">50 lines</span></summary>
 <p><a href="code/data/README.md">Open raw file</a></p>
@@ -979,7 +979,7 @@ Oil sample and DGA on SGT1,MX-100120,Low,Cancelled,450.00,false,2026-12-05,,,Can
 Replace Kirkby LP2 motor starter,MX-100106,High,Draft,3900.00,false,2027-01-05,,,Starter damaged by overload trips. Pair with pump replacement.
 Install vibration sensor on Intake Pump P2,MX-100102,Medium,Submitted,5600.00,true,2027-01-12,,,Continuous monitoring requested after repeated vibration findings.
 </code></pre></div></details><h2 id="powerfx"><span class="num">A.3</span>Power Fx: apps, components, commands</h2>
-<div class="meta-row"><span class="pill">Folder: code/powerfx/</span><span class="pill">Demo: <a href="demos/demo-03-canvas-components-powerfx.html">D3</a></span><span class="pill">Module: <a href="modules/03-power-apps-best-practices.html">03</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/powerfx/</span><span class="pill">Walkthrough: <a href="demos/demo-03-canvas-components-powerfx.html">D3</a></span><span class="pill">Module: <a href="modules/03-power-apps-best-practices.html">03</a></span></div>
 <p>App.Formulas, the AWOM UI Kit component formulas, screen formulas, error handling and model-driven command bar formulas.</p>
 <details class="answer"><summary><code>code/powerfx/README.md</code> <span class="pill">Markdown</span> <span class="pill">34 lines</span></summary>
 <p><a href="code/powerfx/README.md">Open raw file</a></p>
@@ -1012,7 +1012,7 @@ valid `App.Formulas` value.
 * Data sources added to the app: Assets, Locations, Inspections, Work Orders, Integration Logs, Users,
   Environment Variable Definitions, Environment Variable Values.
 * User-defined functions are generally available in current studio versions. Behaviour UDFs (with `{ }`)
-  and some component property kinds may still sit behind *Settings → Updates*; check before class.
+  and some component property kinds may still sit behind *Settings → Updates*; check before you start.
 
 ## Prerequisites
 
@@ -1743,8 +1743,8 @@ If(IsBlank(gblLastWorkOrder.&#x27;Estimated Cost&#x27;), &quot;&quot;, Text(gblL
 //     })
 // };
 </code></pre></div></details><h2 id="flows"><span class="num">A.4</span>Cloud flows & expressions</h2>
-<div class="meta-row"><span class="pill">Folder: code/flows/</span><span class="pill">Demo: <a href="demos/demo-04-modular-flows-error-handling.html">D4</a></span><span class="pill">Module: <a href="modules/04-automate-dataverse-best-practices.html">04</a></span></div>
-<p>Parent/child flow definitions, child-flow contracts and every expression used in the error-handling demo.</p>
+<div class="meta-row"><span class="pill">Folder: code/flows/</span><span class="pill">Walkthrough: <a href="demos/demo-04-modular-flows-error-handling.html">D4</a></span><span class="pill">Module: <a href="modules/04-automate-dataverse-best-practices.html">04</a></span></div>
+<p>Parent/child flow definitions, child-flow contracts and every expression used in the error-handling walkthrough.</p>
 <details class="answer"><summary><code>code/flows/README.md</code> <span class="pill">Markdown</span> <span class="pill">50 lines</span></summary>
 <p><a href="code/flows/README.md">Open raw file</a></p>
 <div class="code" data-title="code/flows/README.md"><pre><code># code/flows — modular cloud flows with error handling (Demo D4, Module 04)
@@ -1796,7 +1796,7 @@ The classic *Manually trigger a flow* trigger names its inputs `text`, `text_1`,
 3. For both children: open the flow&#x27;s details page → **Run only users** → **Edit** → for every connection choose the embedded connection (**not** &quot;Provided by run-only user&quot;). A child flow cannot prompt for connections.
 4. Build the parent **WO \| Approval on Submit** in the same solution.
 
-See `../../demos/demo-04-modular-flows-error-handling.html` for the full instructor script.
+See `../../demos/demo-04-modular-flows-error-handling.html` for the full step-by-step walkthrough.
 </code></pre></div></details><details class="answer"><summary><code>code/flows/child-log-error.schema.json</code> <span class="pill">JSON</span> <span class="pill">96 lines</span></summary>
 <p><a href="code/flows/child-log-error.schema.json">Open raw file</a></p>
 <div class="code" data-title="code/flows/child-log-error.schema.json"><pre><code>{
@@ -2556,7 +2556,7 @@ In code view the same setting is a `retryPolicy` object, for example:
   &quot;schemaVersion&quot;: &quot;1.0.0.0&quot;
 }
 </code></pre></div></details><h2 id="plugin"><span class="num">A.5</span>Dataverse plug-in (C#)</h2>
-<div class="meta-row"><span class="pill">Folder: code/plugin/</span><span class="pill">Demo: <a href="demos/demo-05-dataverse-plugin.html">D5</a></span><span class="pill">Module: <a href="modules/04-automate-dataverse-best-practices.html">04</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/plugin/</span><span class="pill">Walkthrough: <a href="demos/demo-05-dataverse-plugin.html">D5</a></span><span class="pill">Module: <a href="modules/04-automate-dataverse-best-practices.html">04</a></span></div>
 <p>WorkOrderValidation plug-in, PluginBase, project file and the low-code Power Fx alternative.</p>
 <details class="answer"><summary><code>code/plugin/README.md</code> <span class="pill">Markdown</span> <span class="pill">87 lines</span></summary>
 <p><a href="code/plugin/README.md">Open raw file</a></p>
@@ -3157,7 +3157,7 @@ Set(
     Coalesce(NewRecord.&#x27;Estimated Cost&#x27;, 0) &gt; 5000
 )
 </code></pre></div></details><h2 id="azure-function"><span class="num">A.6</span>Azure Function App (.NET isolated)</h2>
-<div class="meta-row"><span class="pill">Folder: code/azure-function/</span><span class="pill">Demo: <a href="demos/demo-06-custom-connector-azure-function.html">D6</a> · <a href="demos/demo-08-service-bus-integration.html">D8</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/azure-function/</span><span class="pill">Walkthrough: <a href="demos/demo-06-custom-connector-azure-function.html">D6</a> · <a href="demos/demo-08-service-bus-integration.html">D8</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
 <p>Risk API, simulated Maximo endpoints and the Service Bus consumer, with deploy scripts.</p>
 <details class="answer"><summary><code>code/azure-function/README.md</code> <span class="pill">Markdown</span> <span class="pill">84 lines</span></summary>
 <p><a href="code/azure-function/README.md">Open raw file</a></p>
@@ -4296,7 +4296,7 @@ echo &quot;Smoke test    : curl -H \&quot;x-functions-key: ${CONNECTOR_KEY}\&quo
   }
 }
 </code></pre></div></details><h2 id="custom-connector"><span class="num">A.7</span>Custom connector: Contoso Asset Risk API</h2>
-<div class="meta-row"><span class="pill">Folder: code/custom-connector/</span><span class="pill">Demo: <a href="demos/demo-06-custom-connector-azure-function.html">D6</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/custom-connector/</span><span class="pill">Walkthrough: <a href="demos/demo-06-custom-connector-azure-function.html">D6</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
 <p>OpenAPI 2.0 definition, connector properties, optional custom code script and CLI settings.</p>
 <details class="answer"><summary><code>code/custom-connector/README.md</code> <span class="pill">Markdown</span> <span class="pill">81 lines</span></summary>
 <p><a href="code/custom-connector/README.md">Open raw file</a></p>
@@ -4863,7 +4863,7 @@ public class Script : ScriptBase
   &quot;powerAppsApiVersion&quot;: &quot;2016-11-01&quot;
 }
 </code></pre></div></details><h2 id="pcf"><span class="num">A.8</span>PCF code component: Contoso.HealthGauge</h2>
-<div class="meta-row"><span class="pill">Folder: code/pcf/</span><span class="pill">Demo: <a href="demos/demo-07-pcf-control.html">D7</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/pcf/</span><span class="pill">Walkthrough: <a href="demos/demo-07-pcf-control.html">D7</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
 <p>Complete standard field control: manifest, TypeScript, CSS, resources and project files.</p>
 <details class="answer"><summary><code>code/pcf/README.md</code> <span class="pill">Markdown</span> <span class="pill">81 lines</span></summary>
 <p><a href="code/pcf/README.md">Open raw file</a></p>
@@ -5454,7 +5454,7 @@ export class HealthGauge implements ComponentFramework.StandardControl&lt;IInput
   }
 }
 </code></pre></div></details><h2 id="servicebus"><span class="num">A.9</span>Azure Service Bus integration</h2>
-<div class="meta-row"><span class="pill">Folder: code/servicebus/</span><span class="pill">Demo: <a href="demos/demo-08-service-bus-integration.html">D8</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/servicebus/</span><span class="pill">Walkthrough: <a href="demos/demo-08-service-bus-integration.html">D8</a></span><span class="pill">Module: <a href="modules/05-extensibility.html">05</a></span></div>
 <p>Az CLI script for namespace and queue, plus a sample Dataverse RemoteExecutionContext message.</p>
 <details class="answer"><summary><code>code/servicebus/README.md</code> <span class="pill">Markdown</span> <span class="pill">38 lines</span></summary>
 <p><a href="code/servicebus/README.md">Open raw file</a></p>
@@ -5772,7 +5772,7 @@ Write-Host &quot;  az servicebus queue authorization-rule keys renew -g $Resourc
   &quot;UserId&quot;: &quot;9e8d7c6b-0000-4a5b-8c9d-0e1f2a3b4c5d&quot;
 }
 </code></pre></div></details><h2 id="performance"><span class="num">A.10</span>Delegation, queries & monitoring</h2>
-<div class="meta-row"><span class="pill">Folder: code/performance/</span><span class="pill">Demo: <a href="demos/demo-09-delegation-limits.html">D9</a></span><span class="pill">Module: <a href="modules/06-scale-performance.html">06</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/performance/</span><span class="pill">Walkthrough: <a href="demos/demo-09-delegation-limits.html">D9</a></span><span class="pill">Module: <a href="modules/06-scale-performance.html">06</a></span></div>
 <p>Delegation patterns, Web API query examples, a 429 retry handler and Application Insights KQL.</p>
 <details class="answer"><summary><code>code/performance/README.md</code> <span class="pill">Markdown</span> <span class="pill">25 lines</span></summary>
 <p><a href="code/performance/README.md">Open raw file</a></p>
@@ -6340,7 +6340,7 @@ for ($i = 1; $i -le $ItemCount; $i++) {
 Invoke-PnPBatch -Batch $batch
 Write-Host &quot;Seeded $ItemCount items. Demo tip: search for &#x27;Valve 0598&#x27; or &#x27;AST-000600&#x27; - both are beyond row 500.&quot; -ForegroundColor Green
 </code></pre></div></details><h2 id="alm"><span class="num">A.11</span>ALM: PAC CLI scripts & deployment settings</h2>
-<div class="meta-row"><span class="pill">Folder: code/alm/</span><span class="pill">Demo: <a href="demos/demo-10-alm-pipelines.html">D10</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/alm/</span><span class="pill">Walkthrough: <a href="demos/demo-10-alm-pipelines.html">D10</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
 <p>PAC CLI script library, service principal setup and deployment settings for Test and Prod.</p>
 <details class="answer"><summary><code>code/alm/README.md</code> <span class="pill">Markdown</span> <span class="pill">47 lines</span></summary>
 <p><a href="code/alm/README.md">Open raw file</a></p>
@@ -6826,7 +6826,7 @@ Write-Host &quot;  GitHub  : secrets POWERPLATFORM_CLIENT_ID=$appId, POWERPLATFO
 Write-Host &#x27;  ADO     : Project settings &gt; Service connections &gt; New &gt; Power Platform (one per environment), using the same app.&#x27;
 Write-Host &#x27;  Verify  : pac auth create --name AWOM-Test-SPN --environment &lt;url&gt; --applicationId &lt;id&gt; --clientSecret &lt;secret&gt; --tenant &lt;tenant&gt;; pac org who&#x27;
 </code></pre></div></details><h2 id="github"><span class="num">A.12</span>GitHub Actions workflows</h2>
-<div class="meta-row"><span class="pill">Folder: code/github/</span><span class="pill">Demo: <a href="demos/demo-11-github-actions.html">D11</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/github/</span><span class="pill">Walkthrough: <a href="demos/demo-11-github-actions.html">D11</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
 <p>Export-and-unpack and build-and-release workflows using microsoft/powerplatform-actions.</p>
 <details class="answer"><summary><code>code/github/README.md</code> <span class="pill">Markdown</span> <span class="pill">38 lines</span></summary>
 <p><a href="code/github/README.md">Open raw file</a></p>
@@ -7200,7 +7200,7 @@ jobs:
           git tag -a &quot;v$VERSION&quot; -m &quot;ContosoAWOM $VERSION deployed to Contoso-AWOM-Prod&quot;
           git push origin &quot;v$VERSION&quot;
 </code></pre></div></details><h2 id="azure-devops"><span class="num">A.13</span>Azure DevOps pipelines</h2>
-<div class="meta-row"><span class="pill">Folder: code/azure-devops/</span><span class="pill">Demo: <a href="demos/demo-11-github-actions.html">D11</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/azure-devops/</span><span class="pill">Walkthrough: <a href="demos/demo-11-github-actions.html">D11</a></span><span class="pill">Module: <a href="modules/07-alm-devops.html">07</a></span></div>
 <p>Equivalent YAML pipelines using Power Platform Build Tools v2 tasks.</p>
 <details class="answer"><summary><code>code/azure-devops/README.md</code> <span class="pill">Markdown</span> <span class="pill">27 lines</span></summary>
 <p><a href="code/azure-devops/README.md">Open raw file</a></p>
@@ -7526,7 +7526,7 @@ stages:
                     AsyncOperation: true
                     MaxAsyncWaitTime: 60
 </code></pre></div></details><h2 id="security"><span class="num">A.14</span>Security roles & DLP</h2>
-<div class="meta-row"><span class="pill">Folder: code/security/</span><span class="pill">Demo: <a href="demos/demo-12-security-dlp-checker.html">D12</a></span><span class="pill">Module: <a href="modules/08-security-governance.html">08</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/security/</span><span class="pill">Walkthrough: <a href="demos/demo-12-security-dlp-checker.html">D12</a></span><span class="pill">Module: <a href="modules/08-security-governance.html">08</a></span></div>
 <p>AWOM role matrix (CSV and Markdown) and the Contoso Baseline DLP policy reference.</p>
 <details class="answer"><summary><code>code/security/README.md</code> <span class="pill">Markdown</span> <span class="pill">26 lines</span></summary>
 <p><a href="code/security/README.md">Open raw file</a></p>
@@ -7762,7 +7762,7 @@ Application users do not consume a user licence and cannot sign in interactively
   &quot;changeProcess&quot;: &quot;Request via CoE intake form &gt; impact analysis (flows/apps using connector) &gt; CAB approval &gt; change applied out of hours&quot;
 }
 </code></pre></div></details><h2 id="testing"><span class="num">A.15</span>Testing: Test Engine & unit tests</h2>
-<div class="meta-row"><span class="pill">Folder: code/testing/</span><span class="pill">Demo: <a href="demos/demo-12-security-dlp-checker.html">D12</a></span><span class="pill">Module: <a href="modules/08-security-governance.html">08</a></span></div>
+<div class="meta-row"><span class="pill">Folder: code/testing/</span><span class="pill">Walkthrough: <a href="demos/demo-12-security-dlp-checker.html">D12</a></span><span class="pill">Module: <a href="modules/08-security-governance.html">08</a></span></div>
 <p>Power Apps Test Engine plan, plug-in unit tests and a Playwright example.</p>
 <details class="answer"><summary><code>code/testing/README.md</code> <span class="pill">Markdown</span> <span class="pill">59 lines</span></summary>
 <p><a href="code/testing/README.md">Open raw file</a></p>
@@ -8240,7 +8240,7 @@ environmentVariables:
       emailKey: user1Email
 </code></pre></div></details>
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

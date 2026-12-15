@@ -14,23 +14,29 @@
 <nav class="sidebar" aria-label="Handbook navigation"></nav>
 <main>
 
-<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Demonstrate / Demo D8</div>
-<span class="kicker">Demo D8 · supports Module 05</span>
+<div class="crumbs"><a href="../index.html">Handbook</a> / Part II · Walkthroughs / Walkthrough D8</div>
+<span class="kicker">Walkthrough D8 · supports Module 05</span>
 <h1>Azure Service Bus Integration: Dataverse → Maximo</h1>
-<p class="lead">In Demo D7 we made the front end speak clearly: Marcus sees a gauge, not a number. Now we go behind the screen. When Elena approves a work order, Maximo has to hear about it. Every time, exactly once in effect, even when Maximo is down for its weekly maintenance window. If you've ever supported an integration that "usually works", you know the 2 a.m. ticket I'm talking about. In this demo I build the reliable path for approved work orders. Create a Service Bus queue, register a Dataverse service endpoint and an asynchronous step on <code>cu_workorder</code>, catch a message in flight with Service Bus Explorer, let the Function deliver it to (simulated) Maximo and write the number back, then break Maximo on purpose and watch the dead-letter queue do its job. What we prove: the user's save never depends on Maximo being up.</p>
+<p class="lead">In Walkthrough D7 you made the front end speak clearly: Marcus sees a gauge, not a number. Now you go behind the screen. When Elena approves a work order, Maximo has to hear about it. Every time, exactly once in effect, even when Maximo is down for its weekly maintenance window. If you've ever supported an integration that "usually works", you know the 2 a.m. ticket this is about. In this walkthrough you build the reliable path for approved work orders. Create a Service Bus queue, register a Dataverse service endpoint and an asynchronous step on <code>cu_workorder</code>, catch a message in flight with Service Bus Explorer, let the Function deliver it to (simulated) Maximo and write the number back, then break Maximo on purpose and watch the dead-letter queue do its job. What you prove: the user's save never depends on Maximo being up.</p>
 
 <div class="meta-row">
   <span class="pill">Module: <a href="../modules/05-extensibility.html#s6">05 · Extensibility (Azure services)</a></span>
-  <span class="pill">Type: extended demo</span>
+  <span class="pill">Path: Deep dive</span>
   <span class="pill">Case: Contoso Utilities AWOM · ADR-0003</span>
 </div>
 
+<div class="box mindset">
+  <h3>Why a professional cares</h3>
+  <p>Integrations with systems like Maximo or an ERP rarely fail on the happy path. They fail during the target's maintenance window, under rate limits, or when the same message arrives twice, and the result is lost or duplicated work orders and a weekend of manual re-keying. A durable queue with retries, dead-lettering and an idempotent consumer turns those outages into a non-event for users.</p>
+  <p><b>Take away:</b> when the target is outage-prone and the data must not be lost, decouple with a queue, post asynchronously after commit, make the consumer idempotent, and give every dead-lettered message an owner and a runbook.</p>
+</div>
+
 <div class="glance">
-  <div><b>Aim</b>Show asynchronous, buffered, at-least-once integration from Dataverse, and why it survives a Maximo outage when a direct call does not.</div>
-  <div><b>You will show</b>Queue <code>workorder-events</code> → service endpoint (SAS, JSON) → step on Update of <code>cu_status</code> (async, post image) → peek message → Function consumes → Maximo WONUM written back → retry and dead-letter → resubmit.</div>
+  <div><b>Aim</b>See asynchronous, buffered, at-least-once integration from Dataverse in action, and why it survives a Maximo outage when a direct call does not.</div>
+  <div><b>You will do</b>Queue <code>workorder-events</code> → service endpoint (SAS, JSON) → step on Update of <code>cu_status</code> (async, post image) → peek message → Function consumes → Maximo WONUM written back → retry and dead-letter → resubmit.</div>
   <div><b>Where you work</b>portal.azure.com (Service Bus, Function App, App Insights) · Plug-in Registration Tool (<code>pac tool prt</code>) · <i>AWOM Back Office</i> · terminal</div>
   <div><b>Ready-made assets</b><a href="../code/servicebus/create-servicebus.ps1">create-servicebus.ps1</a> · <a href="../code/servicebus/sample-message.json">sample-message.json</a> · <a href="../code/servicebus/README.md">servicebus/README.md</a> · <a href="../code/azure-function/ServiceBusProcessor.cs">ServiceBusProcessor.cs</a> · <a href="../code/azure-function/RemoteExecutionContextParser.cs">RemoteExecutionContextParser.cs</a></div>
-  <div><b>Fallback</b>Endpoint and step pre-registered; a message pre-parked in the dead-letter queue; App Insights query saved. Send <code>sample-message.json</code> from Service Bus Explorer if Dataverse does not post.</div>
+  <div><b>Fallback</b>If Dataverse does not post, send <code>sample-message.json</code> from Service Bus Explorer so you can still follow the consumer side. Save the App Insights query so you can rerun it quickly.</div>
 </div>
 
 <!-- ===================================================== -->
@@ -40,29 +46,29 @@
     <rect x="10" y="20" width="122" height="170" rx="12" class="s-brand-soft"/><circle cx="34" cy="46" r="14" class="s-brand"/><text x="34" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">A</text><text x="56" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="24" y="84" font-size="12" font-weight="700" class="s-ink">The queue</text><path d="M133 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M142 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="146" y="20" width="122" height="170" rx="12" class="s-teal-soft"/><circle cx="170" cy="46" r="14" class="s-teal"/><text x="170" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">B</text><text x="192" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="160" y="84" font-size="12" font-weight="700" class="s-ink">Register the</text><text x="160" y="100" font-size="12" font-weight="700" class="s-ink">service</text><text x="160" y="116" font-size="12" font-weight="700" class="s-ink">endpoint</text><path d="M268 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M277 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="281" y="20" width="122" height="170" rx="12" class="s-blue-soft"/><circle cx="305" cy="46" r="14" class="s-blue"/><text x="305" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">C</text><text x="327" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="295" y="84" font-size="12" font-weight="700" class="s-ink">Register the</text><text x="295" y="100" font-size="12" font-weight="700" class="s-ink">step and the</text><text x="295" y="116" font-size="12" font-weight="700" class="s-ink">image</text><path d="M404 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M413 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="417" y="20" width="122" height="170" rx="12" class="s-amber-soft"/><circle cx="441" cy="46" r="14" class="s-amber"/><text x="441" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">D</text><text x="463" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="431" y="84" font-size="12" font-weight="700" class="s-ink">Catch a</text><text x="431" y="100" font-size="12" font-weight="700" class="s-ink">message in</text><text x="431" y="116" font-size="12" font-weight="700" class="s-ink">flight</text><path d="M540 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M549 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="553" y="20" width="122" height="170" rx="12" class="s-brand-soft"/><circle cx="577" cy="46" r="14" class="s-brand"/><text x="577" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">E</text><text x="599" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="567" y="84" font-size="12" font-weight="700" class="s-ink">The Function</text><text x="567" y="100" font-size="12" font-weight="700" class="s-ink">delivers it</text><path d="M675 84 l11 0" class="s-ink-st" stroke-width="2"/><path d="M684 79 l5 5 l-5 5" fill="none" class="s-ink-st" stroke-width="2"/><rect x="688" y="20" width="122" height="170" rx="12" class="s-teal-soft"/><circle cx="712" cy="46" r="14" class="s-teal"/><text x="712" y="51" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">F</text><text x="734" y="51" font-size="12" font-weight="700" class="s-ink3"></text><text x="702" y="84" font-size="12" font-weight="700" class="s-ink">Break Maximo:</text><text x="702" y="100" font-size="12" font-weight="700" class="s-ink">retries and</text><text x="702" y="116" font-size="12" font-weight="700" class="s-ink">the</text><text x="702" y="132" font-size="12" font-weight="700" class="s-ink">dead-letter</text><text x="702" y="148" font-size="12" font-weight="700" class="s-ink">queue</text>
   </svg>
   </div>
-  <figcaption><b>Demo route · D8.</b> 6 parts, each building on the last. Every part below opens with “Set the scene”, then the steps to perform, what the audience should see, and why it matters.</figcaption>
+  <figcaption><b>Walkthrough route · D8.</b> 6 parts, each building on the last. Every part below opens with what you are doing and why, then the steps to perform, what you should see, and why it matters.</figcaption>
 </figure>
-<h2 id="s1"><span class="num">D8.1</span>Before class</h2>
-<p>This demo touches Azure, Dataverse and a desktop tool, so I do a full dry run the day before. The Function App from D6 is reused, which saves a lot of setup.</p>
+<h2 id="s1"><span class="num">D8.1</span>Before you start</h2>
+<p>This walkthrough touches Azure, Dataverse and a desktop tool, so set everything up and check each piece before you begin. The Function App from D6 is reused, which saves a lot of setup.</p>
 <ol class="steps">
-  <li><p><b>Function App from D6.</b> <code>func-contoso-awom-dev</code> deployed with <code>code/azure-function/deploy.ps1</code>. If D6 was skipped, run it now.</p></li>
-  <li><p><b>Service Bus.</b> From <code>handbook/code/servicebus</code>: <code>./create-servicebus.ps1 -Location westeurope</code>. It creates <code>sb-contoso-awom-dev</code> (Standard), queue <code>workorder-events</code> (MaxDeliveryCount 3, lock 30 s, TTL 7 days), Send-only rule <code>dataverse-send</code>, and roles (you: Data Owner; Function identity: Data Receiver). Save the printed connection string in a password manager, not in a slide.</p></li>
+  <li><p><b>Function App from D6.</b> <code>func-contoso-awom-dev</code> deployed with <code>code/azure-function/deploy.ps1</code>. If you skipped Walkthrough D6, run it now.</p></li>
+  <li><p><b>Service Bus.</b> From <code>handbook/code/servicebus</code>: <code>./create-servicebus.ps1 -Location westeurope</code>. It creates <code>sb-contoso-awom-dev</code> (Standard), queue <code>workorder-events</code> (MaxDeliveryCount 3, lock 30 s, TTL 7 days), Send-only rule <code>dataverse-send</code>, and roles (you: Data Owner; Function identity: Data Receiver). Save the printed connection string in a password manager, not in a document or screenshot.</p></li>
   <li><p><b>Re-run the Function deploy once</b> if the queue did not exist when you first deployed, so the role assignment is created: <code>../azure-function/deploy.ps1 -SkipKeyVault</code>.</p></li>
   <li><p><b>Dataverse write-back (optional but strong).</b> Power Platform admin center → <code>Contoso-AWOM-Dev</code> → <span class="ui">Settings</span> → <span class="ui">Users + permissions</span> → <span class="ui">Application users</span> → <span class="ui">New app user</span> → <span class="ui">Add an app</span> → search the Function App's managed identity (<i>func-contoso-awom-dev</i>) → business unit <i>Contoso Utilities</i> → role <i>AWOM Administrator</i> (or a dedicated integration role with Write on Work Order). Then set app setting <code>DataverseUrl=https://&lt;org&gt;.crm.dynamics.com</code>.</p></li>
   <li><p><b>Plug-in Registration Tool.</b> <code>pac tool prt</code> launches (and installs if needed) the tool. Sign in once to <code>Contoso-AWOM-Dev</code> so the connection is remembered.</p></li>
   <li><p><b>Turn off the D6 flow.</b> <i>INT | Push WO to Maximo</i> off, so only the Service Bus path processes approvals.</p></li>
   <li><p><b>Data.</b> Two work orders in <i>Submitted</i>: <i>Replace mechanical seal on Intake Pump P2</i> and one titled <i>[FAIL] Replace gasket on Valve V7</i>.</p></li>
-  <li><p><b>Fallback.</b> Do a full dry run. Leave the endpoint and step registered but <i>disabled</i> (right-click the step → <span class="ui">Disable</span>), so you can either register live or simply enable. Park one message in the dead-letter queue.</p></li>
+  <li><p><b>Coming back later?</b> If you repeat this walkthrough, you can leave the endpoint and step registered but <i>disabled</i> (right-click the step → <span class="ui">Disable</span>), so you can either register again or simply enable.</p></li>
   <li><p><b>Tabs.</b> Azure portal on the queue's <span class="ui">Service Bus Explorer</span>; Function App → <i>ProcessWorkOrderEvent</i> → <span class="ui">Invocations</span>/<span class="ui">Logs</span>; PRT; Back Office app.</p></li>
 </ol>
 
 <!-- ===================================================== -->
-<h2 id="s2"><span class="num">D8.2</span>The demo, step by step</h2>
-<p>Before I click anything, I put this picture up. It's the whole demo on one line: four pieces, left to right, and we'll build or use each one in turn.</p>
+<h2 id="s2"><span class="num">D8.2</span>The walkthrough, step by step</h2>
+<p>Before you click anything, study this picture. It's the whole walkthrough on one line: four pieces, left to right, and you'll build or use each one in turn.</p>
 
 <figure class="fig">
   <div class="canvas">
-  <svg viewBox="0 0 820 170" role="img" aria-label="What we register in this demo">
+  <svg viewBox="0 0 820 170" role="img" aria-label="What we register in this walkthrough">
     <defs><marker id="d8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="s-ink2"/></marker></defs>
     <g font-size="12">
       <rect x="10" y="30" width="170" height="100" rx="10" class="s-teal-soft"/>
@@ -93,22 +99,22 @@
     <text x="410" y="158" text-anchor="middle" class="s-ink3" font-size="11.5">Registered in Dataverse (PRT) on the left · Azure resources on the right</text>
   </svg>
   </div>
-  <figcaption><b>Figure D8.1 · The four pieces built or used in this demo.</b> Dataverse knows only the endpoint and a Send-only key. The consumer is invisible to Dataverse: that is the loose coupling.</figcaption>
+  <figcaption><b>Figure D8.1 · The four pieces built or used in this walkthrough.</b> Dataverse knows only the endpoint and a Send-only key. The consumer is invisible to Dataverse: that is the loose coupling.</figcaption>
 </figure>
 
 <div class="demo-part"><span class="k">Part A</span>The queue</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"In D6 we pushed work orders to Maximo with a flow calling our connector. That's fine on a good day. But remember ADR-0003: Maximo has a weekly two-hour outage and rate limits. If Elena approves a work order at the wrong moment, a direct call simply fails. So we put a durable queue between Dataverse and Maximo, so neither has to be up at the same time as the other. Let me show you the queue first, because everything else hangs off it."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>In D6 you pushed work orders to Maximo with a flow calling your connector. That's fine on a good day. But remember ADR-0003: Maximo has a weekly two-hour outage and rate limits. If Elena approves a work order at the wrong moment, a direct call simply fails. So you put a durable queue between Dataverse and Maximo, so neither has to be up at the same time as the other. Start with the queue, because everything else hangs off it.</p></div>
 <ol class="steps">
-  <li>VS Code → <code>create-servicebus.ps1</code>. Point at <code>--max-delivery-count 3</code>, <code>--lock-duration PT30S</code>, <code>--default-message-time-to-live P7D</code>, <code>--enable-dead-lettering-on-message-expiration true</code>, and the <code>dataverse-send</code> rule with <code>--rights Send</code>.
-  Say: "Three tries, then park it. Keep it for a week. And Dataverse gets a key that can only send."</li>
-  <li>Portal → <span class="ui">Service Bus</span> → <code>sb-contoso-awom-dev</code> → <span class="ui">Queues</span> → <code>workorder-events</code>. Show <span class="ui">Overview</span> counts (Active, Dead-letter) and <span class="ui">Settings</span> → <span class="ui">Shared access policies</span> → <code>dataverse-send</code> (Send only).</li>
+  <li>VS Code → <code>create-servicebus.ps1</code>. Find <code>--max-delivery-count 3</code>, <code>--lock-duration PT30S</code>, <code>--default-message-time-to-live P7D</code>, <code>--enable-dead-lettering-on-message-expiration true</code>, and the <code>dataverse-send</code> rule with <code>--rights Send</code>.
+  In plain words: three tries, then park it. Keep it for a week. And Dataverse gets a key that can only send.</li>
+  <li>Portal → <span class="ui">Service Bus</span> → <code>sb-contoso-awom-dev</code> → <span class="ui">Queues</span> → <code>workorder-events</code>. Check the <span class="ui">Overview</span> counts (Active, Dead-letter) and <span class="ui">Settings</span> → <span class="ui">Shared access policies</span> → <code>dataverse-send</code> (Send only).</li>
 </ol>
 <div class="expect">Queue exists with 0 active and 0 dead-letter messages; one queue-scoped policy with only the Send claim.</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>A queue is a promise: "I'll hold this until someone can take it." Think of the old pattern of dropping files into an FTP folder for Maximo or Oracle Fusion to pick up overnight. Same idea, but transactional, monitored and with retries built in. The settings we just looked at are the business rules of that promise: how many retries, how long to keep a message, and who can write to it.</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Why a Send-only key scoped to one queue, and not the namespace RootManageSharedAccessKey?" (Least privilege. If the key leaks from Dataverse, an attacker can only add messages to this queue; they cannot read, delete or manage anything.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>A queue is a promise: "I'll hold this until someone can take it." Think of the old pattern of dropping files into an FTP folder for Maximo or Oracle Fusion to pick up overnight. Same idea, but transactional, monitored and with retries built in. The settings you just looked at are the business rules of that promise: how many retries, how long to keep a message, and who can write to it.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Why a Send-only key scoped to one queue, and not the namespace RootManageSharedAccessKey?</p><details><summary>Hint</summary><p>Least privilege. If the key leaks from Dataverse, an attacker can only add messages to this queue; they cannot read, delete or manage anything.</p></details></div>
 
 <div class="demo-part"><span class="k">Part B</span>Register the service endpoint</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"We have a queue waiting. Now Dataverse needs to know it exists. That's the service endpoint: a registration that says 'here is a queue, here is the key that lets you write to it'. We do it with the same Plug-in Registration Tool Dev used for the validation plug-in in D5."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>You have a queue waiting. Now Dataverse needs to know it exists. That's the service endpoint: a registration that says "here is a queue, here is the key that lets you write to it". You do it with the same Plug-in Registration Tool Dev used for the validation plug-in in D5.</p></div>
 <ol class="steps">
   <li>Terminal: <code>pac tool prt</code>. <span class="ui">Create New Connection</span> → <i>Office 365</i> → sign in → select <code>Contoso-AWOM-Dev</code> → <span class="ui">Login</span>.</li>
   <li><span class="ui">Register</span> → <span class="ui">Register New Service Endpoint</span>. Paste the <code>dataverse-send</code> connection string → <span class="ui">Next</span>.</li>
@@ -120,15 +126,15 @@
       <li>Message Format: <b>JSON</b> · User Information Sent: <b>UserId</b></li>
       <li>Authorization Type: <b>SASKey</b> · SAS Key Name: <code>dataverse-send</code> · SAS Key: (filled)</li>
     </ul></li>
-  <li><span class="ui">Save</span>. Say: "That's it. No code. Dataverse now knows where to post, and nothing more."</li>
+  <li><span class="ui">Save</span>. That's it. No code. Dataverse now knows where to post, and nothing more.</li>
 </ol>
 <div class="expect">The endpoint appears in the PRT tree under <i>Registered Plugins &amp; Custom Workflow Activities</i> as a service endpoint node.</div>
 <div class="shot"><b>Screenshot slot · Service Endpoint Registration dialog</b>Replace with your tenant screenshot: Plug-in Registration Tool → Register → Register New Service Endpoint (Queue, JSON, SASKey)</div>
 <div class="callout tip"><div class="label">Tip · message format</div><p>Pick <b>JSON</b>. <i>.NETBinary</i> needs the .NET Framework Dataverse SDK to deserialise, which does not fit a .NET 8 isolated Function. <i>XML</i> works but is heavier.</p></div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Look at the figure again: Dataverse knows only the endpoint and a Send-only key. It has no idea that an Azure Function, or Maximo, exists on the other side. That's loose coupling in practice. Tomorrow we could swap the consumer, add a second one, or move Maximo to a new version, and Dataverse would not change at all.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Look at the figure again: Dataverse knows only the endpoint and a Send-only key. It has no idea that an Azure Function, or Maximo, exists on the other side. That's loose coupling in practice. Tomorrow you could swap the consumer, add a second one, or move Maximo to a new version, and Dataverse would not change at all.</p></div>
 
 <div class="demo-part"><span class="k">Part C</span>Register the step and the image</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Dataverse knows <i>where</i> to post. Now we tell it <i>when</i>. And this is my favourite bit for anyone who sat through D5: this is a plug-in step without plug-in code. Same message, same stage, same filtering attributes. Dataverse just sends the context to the queue instead of running our assembly."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>Dataverse knows <i>where</i> to post. Now you tell it <i>when</i>. If you worked through D5, this is the satisfying bit: this is a plug-in step without plug-in code. Same message, same stage, same filtering attributes. Dataverse just sends the context to the queue instead of running your assembly.</p></div>
 <ol class="steps">
   <li>Right-click the endpoint → <span class="ui">Register New Step</span>:
     <ul>
@@ -140,20 +146,20 @@
     <span class="ui">Register New Step</span>.</li>
   <li>Right-click the step → <span class="ui">Register New Image</span>: Image Type <b>Post Image</b>, Name and Entity Alias <code>PostImage</code>, Parameters: <code>cu_wonumber, cu_title, cu_description, cu_status, cu_priority, cu_estimatedcost, cu_assetid, cu_maximowonum</code> → <span class="ui">Register Image</span>.</li>
   <li>Optional: a <b>Pre Image</b> <code>PreImage</code> with <code>cu_status</code>, so the consumer sees "from Submitted to Approved".</li>
-  <li>ALM note (say it, do not click): add the service endpoint and its step to the solution (<span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span>). The SAS key is environment-specific; plan to set it in each target environment after import (PRT, or a pipeline step that updates the <code>serviceendpoint</code> row).</li>
+  <li>ALM note (read it, no clicks needed now): add the service endpoint and its step to the solution (<span class="ui">Add existing</span> → <span class="ui">More</span> → <span class="ui">Developer</span>). The SAS key is environment-specific; plan to set it in each target environment after import (PRT, or a pipeline step that updates the <code>serviceendpoint</code> row).</li>
 </ol>
 <div class="expect">Under the endpoint: a step <i>(Step) Update of cu_workorder</i> and its <i>PostImage</i> image.</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Asynchronous and PostOperation are the two choices that make this safe. PostOperation means the message is only sent after the save has committed, so we never tell Maximo about a work order that was rolled back. Asynchronous means the user never waits for Azure. The post image is a gift to the consumer: it carries the columns Maximo needs, so the Function doesn't have to call back into Dataverse to ask "what's the title again?".</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"Why filter on <code>cu_status</code> only?" (Otherwise every edit to any column posts a message, and the Function's own write-back of <code>cu_maximowonum</code> would post another one: a loop of pointless messages.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Asynchronous and PostOperation are the two choices that make this safe. PostOperation means the message is only sent after the save has committed, so you never tell Maximo about a work order that was rolled back. Asynchronous means the user never waits for Azure. The post image is a gift to the consumer: it carries the columns Maximo needs, so the Function doesn't have to call back into Dataverse to ask "what's the title again?".</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>Why filter on <code>cu_status</code> only?</p><details><summary>Hint</summary><p>Otherwise every edit to any column posts a message, and the Function's own write-back of <code>cu_maximowonum</code> would post another one: a loop of pointless messages.</p></details></div>
 
 <div class="demo-part"><span class="k">Part D</span>Catch a message in flight</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"Queue, endpoint, step. All wired. Now let's make it real. Elena is going to approve a work order, and I want you to see the message that Dataverse sends, before anyone consumes it. So I'm going to pause the consumer first."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>Queue, endpoint, step. All wired. Now make it real. You will approve a work order as Elena would, and see the message that Dataverse sends before anyone consumes it. So pause the consumer first.</p></div>
 <ol class="steps">
-  <li>Portal → Function App → <span class="ui">Functions</span> → <i>ProcessWorkOrderEvent</i> → <span class="ui">Disable</span>. Say: "I pause the consumer so we can look at the message."</li>
-  <li><i>AWOM Back Office</i> → <i>Work Orders</i> → <i>Replace mechanical seal on Intake Pump P2</i> → set Status to <b>Approved</b> → <span class="ui">Save</span>. Point out: the save is instant. Say: "Elena didn't wait for Azure, or for Maximo. She's already on to the next one."</li>
+  <li>Portal → Function App → <span class="ui">Functions</span> → <i>ProcessWorkOrderEvent</i> → <span class="ui">Disable</span>. You pause the consumer so you can look at the message.</li>
+  <li><i>AWOM Back Office</i> → <i>Work Orders</i> → <i>Replace mechanical seal on Intake Pump P2</i> → set Status to <b>Approved</b> → <span class="ui">Save</span>. Notice: the save is instant. Elena doesn't wait for Azure, or for Maximo. She's already on to the next one.</li>
   <li>Portal → queue <code>workorder-events</code> → <span class="ui">Service Bus Explorer</span> → authentication <i>Microsoft Entra ID</i> (or SAS) → <span class="ui">Peek from start</span>. Within a few seconds one message appears.</li>
-  <li>Select it. Show the <b>Message body</b> and point out: <code>MessageName: "Update"</code>, <code>PrimaryEntityName: "cu_workorder"</code>, <code>InputParameters</code> → <code>Target</code> with only the changed columns, <code>PostEntityImages</code> → <code>PostImage</code> with the title and asset reference, values like <code>{"__type":"OptionSetValue:…","Value":415200002}</code>, and <code>Depth</code>.</li>
-  <li>Show <b>Message properties</b>: Dataverse adds custom properties such as <code>http://schemas.microsoft.com/xrm/2011/Claims/Organization</code> and the entity and request names.</li>
+  <li>Select it. Open the <b>Message body</b> and find: <code>MessageName: "Update"</code>, <code>PrimaryEntityName: "cu_workorder"</code>, <code>InputParameters</code> → <code>Target</code> with only the changed columns, <code>PostEntityImages</code> → <code>PostImage</code> with the title and asset reference, values like <code>{"__type":"OptionSetValue:…","Value":415200002}</code>, and <code>Depth</code>.</li>
+  <li>Open <b>Message properties</b>: Dataverse adds custom properties such as <code>http://schemas.microsoft.com/xrm/2011/Claims/Organization</code> and the entity and request names.</li>
 </ol>
 <div class="expect">Active message count = 1. The body is a JSON <code>RemoteExecutionContext</code> shaped like <a href="../code/servicebus/sample-message.json">sample-message.json</a>.</div>
 <div class="shot"><b>Screenshot slot · Service Bus Explorer peek</b>Replace with your tenant screenshot: portal.azure.com → sb-contoso-awom-dev → Queues → workorder-events → Service Bus Explorer → Peek from start → message body</div>
@@ -176,17 +182,17 @@
   <dt>Stage 40</dt><dd>PostOperation. The message is sent after the transaction commits, by the async service.</dd>
   <dt>CorrelationId</dt><dd>Log it in the Function and in <code>cu_integrationlog</code> so one ID traces the event end to end.</dd>
 </dl>
-<div class="callout trainer"><div class="label">Explain why</div><p>This is the moment the abstraction becomes concrete. The message is just the plug-in execution context you met in D5, serialised as JSON. Everything a plug-in developer knows (Target, images, Depth, stage) applies to the consumer too. And the CorrelationId is the thread you'll pull on the day support asks "what happened to WO-000123?".</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>This is the moment the abstraction becomes concrete. The message is just the plug-in execution context you met in D5, serialised as JSON. Everything a plug-in developer knows (Target, images, Depth, stage) applies to the consumer too. And the CorrelationId is the thread you'll pull on the day support asks "what happened to WO-000123?".</p></div>
 
 <div class="demo-part"><span class="k">Part E</span>The Function delivers it</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"The message is sitting in the queue, safe. Now let's wake up the consumer. This is the same Function App Dev deployed in D6; it already has a <code>ProcessWorkOrderEvent</code> trigger waiting for exactly this queue."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>The message is sitting in the queue, safe. Now wake up the consumer. This is the same Function App Dev deployed in D6; it already has a <code>ProcessWorkOrderEvent</code> trigger waiting for exactly this queue.</p></div>
 <ol class="steps">
-  <li>VS Code → <code>ServiceBusProcessor.cs</code>: show the trigger attribute (<code>%WorkOrderQueueName%</code>, identity-based <code>ServiceBusConnection</code>, <code>AutoCompleteMessages = false</code>) and the settlement rules in the header comment.</li>
+  <li>VS Code → <code>ServiceBusProcessor.cs</code>: read the trigger attribute (<code>%WorkOrderQueueName%</code>, identity-based <code>ServiceBusConnection</code>, <code>AutoCompleteMessages = false</code>) and the settlement rules in the header comment.</li>
   <li>Portal → <i>ProcessWorkOrderEvent</i> → <span class="ui">Enable</span>. Open <span class="ui">Logs</span> (live stream) or <span class="ui">Invocations</span>.</li>
   <li>Watch the log line: <i>WO WO-000… status 415200001 → 415200002 … → Maximo MXWO-1001 (Created)</i> and <i>Wrote MXWO-1001 back</i>.</li>
   <li>Service Bus Explorer → refresh: Active count back to 0.</li>
-  <li>Back Office → refresh the work order: <i>Maximo WO Number</i> = <code>MXWO-1001</code>. Say: "The loop is closed. Elena can see the Maximo number without leaving AWOM."</li>
-  <li>Prove idempotency: in Service Bus Explorer → <span class="ui">Send messages</span> → paste the body you peeked (or <a href="../code/servicebus/sample-message.json">sample-message.json</a> with the real work order ID). The log says it already has a Maximo number (or that Maximo returned <code>duplicate: true</code>). Say: "Service Bus delivers at least once, so one day you <i>will</i> get the same message twice. The consumer has to shrug it off."</li>
+  <li>Back Office → refresh the work order: <i>Maximo WO Number</i> = <code>MXWO-1001</code>. The loop is closed. Elena can see the Maximo number without leaving AWOM.</li>
+  <li>Prove idempotency: in Service Bus Explorer → <span class="ui">Send messages</span> → paste the body you peeked (or <a href="../code/servicebus/sample-message.json">sample-message.json</a> with the real work order ID). The log says it already has a Maximo number (or that Maximo returned <code>duplicate: true</code>). Service Bus delivers at least once, so sooner or later you <i>will</i> get the same message twice. The consumer has to shrug it off.</li>
 </ol>
 <div class="expect">The message is consumed within seconds of enabling the Function; the Dataverse row shows the Maximo number; a duplicate message causes no second Maximo work order.</div>
 <div class="shot"><b>Screenshot slot · Function log stream</b>Replace with your tenant screenshot: portal.azure.com → func-contoso-awom-dev → Functions → ProcessWorkOrderEvent → Logs (or Application Insights → Transaction search)</div>
@@ -195,10 +201,10 @@
 | where operation_Name == "ProcessWorkOrderEvent"
 | project timestamp, severityLevel, message, customDimensions.DeliveryCount
 | order by timestamp desc</code></pre></div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Notice <code>AutoCompleteMessages = false</code>. The Function decides when a message is done, not the runtime. It completes only after Maximo has answered and the number is written back. That's the difference between "we sent it" and "it arrived". And because the Function uses its managed identity for both Service Bus and Dataverse, there is no secret in its configuration to leak or rotate.</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Notice <code>AutoCompleteMessages = false</code>. The Function decides when a message is done, not the runtime. It completes only after Maximo has answered and the number is written back. That's the difference between "we sent it" and "it arrived". And because the Function uses its managed identity for both Service Bus and Dataverse, there is no secret in its configuration to leak or rotate.</p></div>
 
 <div class="demo-part"><span class="k">Part F</span>Break Maximo: retries and the dead-letter queue</div>
-<div class="callout say"><div class="label">Set the scene</div><p>"So far everything worked, and that proves very little. Anyone can build an integration that works on a sunny day. Now the interesting part. It is Sunday 02:00 and Maximo is in its maintenance window. Let's see what our queue does when the other side isn't there."</p></div>
+<div class="callout say"><div class="label">What we're doing and why</div><p>So far everything worked, and that proves very little. Anyone can build an integration that works on a sunny day. Now the interesting part. It is Sunday 02:00 and Maximo is in its maintenance window. See what your queue does when the other side isn't there.</p></div>
 <ol class="steps">
   <li>Terminal (or portal → Function App → <span class="ui">Environment variables</span>):
 <div class="code" data-title="PowerShell · simulate the outage"><pre><code>az functionapp config appsettings set -g rg-contoso-awom-dev -n func-contoso-awom-dev `
@@ -211,9 +217,8 @@
 </ol>
 <div class="expect">Retried messages reach the dead-letter queue after three attempts with <code>MaxDeliveryCountExceeded</code>; the poison message arrives there immediately with <code>InvalidMessage</code>; a resubmitted message succeeds once the outage ends. No user ever saw an error in the app.</div>
 <div class="shot"><b>Screenshot slot · Dead-letter message properties</b>Replace with your tenant screenshot: Service Bus Explorer → Dead-letter → message → Properties (DeadLetterReason, DeadLetterErrorDescription, DeliveryCount)</div>
-<div class="callout trainer"><div class="label">Explain why</div><p>Two kinds of failure, two treatments. A 503 from Maximo is <i>transient</i>: wait and try again, and if it keeps failing, park it where a human can see it. Bad JSON is <i>permanent</i>: retrying is pointless, so dead-letter it straight away. If you run an applications support team, you know this distinction is what separates a calm Monday from a weekend of re-keying work orders by hand.</p></div>
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about an integration that lost or duplicated records during a downstream outage, and how it was found.]</p></div>
-<div class="callout plain"><div class="label">Ask the room</div><p>"In production, who notices a dead-lettered message at 02:00, and how?" (An Azure Monitor alert on the queue's dead-letter count, routed to the on-call team; a runbook for resubmission; and a <code>cu_integrationlog</code> entry so the business can see it in Dataverse.)</p></div>
+<div class="callout trainer"><div class="label">Why it matters</div><p>Two kinds of failure, two treatments. A 503 from Maximo is <i>transient</i>: wait and try again, and if it keeps failing, park it where a human can see it. Bad JSON is <i>permanent</i>: retrying is pointless, so dead-letter it straight away. If you run an applications support team, you know this distinction is what separates a calm Monday from a weekend of re-keying work orders by hand.</p></div>
+<div class="callout plain"><div class="label">Pause and think</div><p>In production, who notices a dead-lettered message at 02:00, and how?</p><details><summary>Hint</summary><p>An Azure Monitor alert on the queue's dead-letter count, routed to the on-call team; a runbook for resubmission; and a <code>cu_integrationlog</code> entry so the business can see it in Dataverse.</p></details></div>
 
 <!-- ===================================================== -->
 <h2 id="s3"><span class="num">D8.3</span>If something goes wrong</h2>
@@ -229,33 +234,33 @@
 </table></div>
 
 <!-- ===================================================== -->
-<h2 id="s4"><span class="num">D8.4</span>Debrief: connect back to the concepts</h2>
-<p>Let's replay the story. Elena approved a work order and moved on. Dataverse dropped a message on a queue. Our Function picked it up, created the work order in Maximo and wrote the number back. Then we pulled the plug on Maximo, and nothing was lost: the queue retried, parked what it couldn't deliver, and we resubmitted when Maximo came back. Nobody in the app ever saw an error. Here is what that means.</p>
+<h2 id="s4"><span class="num">D8.4</span>Connect it back to the concepts</h2>
+<p>Let's replay the story. Elena approved a work order and moved on. Dataverse dropped a message on a queue. Your Function picked it up, created the work order in Maximo and wrote the number back. Then you pulled the plug on Maximo, and nothing was lost: the queue retried, parked what it couldn't deliver, and you resubmitted when Maximo came back. Nobody in the app ever saw an error. Here is what that means.</p>
 <ul>
   <li><b>Loose coupling (Module 01, ADR-0003):</b> the user's save never depended on Maximo. Dataverse only knows a queue and a Send key.</li>
-  <li><b>At-least-once (Module 05 §05.6):</b> we sent a duplicate and nothing bad happened, because the consumer and the Maximo call are idempotent.</li>
+  <li><b>At-least-once (Module 05 §05.6):</b> you sent a duplicate and nothing bad happened, because the consumer and the Maximo call are idempotent.</li>
   <li><b>Transient vs permanent failures:</b> 503 → retry then dead-letter; bad JSON → dead-letter immediately. Each has an owner and a runbook.</li>
   <li><b>Identity, not secrets:</b> the Function used its managed identity for Service Bus and Dataverse. The only shared secret is the Send-only SAS key in the endpoint.</li>
   <li><b>Compare with D6:</b> the flow-based push is simpler and fine for low volume; the Service Bus path is the right one for a must-not-lose, outage-prone target.</li>
 </ul>
-<div class="callout trainer"><div class="label">Discussion questions</div>
+<div class="callout trainer"><div class="label">Think it through</div>
 <ol>
   <li>Maximo also needs to send work-order status changes <em>back</em> (for example COMP in Maximo → Completed in Dataverse). Would you use the same queue, a second queue, or a topic? Where does the Maximo Integration Framework publish channel fit?</li>
   <li>If Finance later wants every approved work order for cost accruals, what changes: the Dataverse registration, the Service Bus entity, the Function, or all three?</li>
 </ol></div>
-<p>Our integration is solid now. In Demo D9 we come back to the user's side of the fence, and to a problem that has quietly hurt more canvas apps than any outage: Priya's asset list shows 500 rows when the region has thousands. That's delegation.</p>
+<p>Your integration is solid now. In Walkthrough D9 you come back to the user's side of the fence, and to a problem that has quietly hurt more canvas apps than any outage: Priya's asset list shows 500 rows when the region has thousands. That's delegation.</p>
 
 <!-- ===================================================== -->
 <h2 id="s5"><span class="num">D8.5</span>Clean-up</h2>
 <ul>
   <li>Set <code>SimulateMaximoOutage=false</code>. Purge any remaining dead-letter messages (Service Bus Explorer → Dead-letter → receive and delete).</li>
-  <li>PRT: disable the step (keep it for the next class) or unregister the step, image and endpoint.</li>
-  <li>Rotate the <code>dataverse-send</code> key if the connection string was visible on screen: <code>az servicebus queue authorization-rule keys renew … --key PrimaryKey</code>, then update the endpoint.</li>
-  <li>When the course ends: <code>az group delete --name rg-contoso-awom-dev --yes --no-wait</code>.</li>
+  <li>PRT: disable the step (keep it if you plan to repeat the walkthrough) or unregister the step, image and endpoint.</li>
+  <li>Rotate the <code>dataverse-send</code> key if the connection string was exposed anywhere (shared screen, notes, chat): <code>az servicebus queue authorization-rule keys renew … --key PrimaryKey</code>, then update the endpoint.</li>
+  <li>When you have finished with the Azure resources: <code>az group delete --name rg-contoso-awom-dev --yes --no-wait</code>.</li>
 </ul>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

@@ -43,7 +43,7 @@ OUTPUT (use headings exactly)
 Keep it under 900 words. Do not invent product features; flag anything you are unsure of.
 ```
 
-## What good output looks like (for the instructor)
+## What good output looks like (check your result against this)
 
 * Two apps (canvas for Priya, model-driven for Marcus and Elena) rather than one.
 * `cu_workorder` → `cu_asset` lookup; `cu_inspection` → `cu_asset` lookup; ideally a parental relationship for inspections.
@@ -51,4 +51,4 @@ Keep it under 900 words. Do not invent product features; flag anything you are u
 * Approval threshold in an environment variable; enforcement on the server.
 * An asynchronous Maximo integration (queue) because of the maintenance window.
 
-Expect at least two of these to be missing or wrong. That gap is the teaching point of Demo D1.
+Expect at least two of these to be missing or wrong. That gap is the point of walkthrough D1: AI drafts quickly, but you still own the decisions.

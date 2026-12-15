@@ -2,9 +2,9 @@
 (function () {
   const NAV = [
     { group: "Start here", items: [
-      ["index.html", "", "Home, agenda & how to use"],
+      ["index.html", "", "Home, mindset & learning path"],
       ["case-study.html", "", "Case study: Contoso Utilities"],
-      ["setup.html", "", "Instructor setup & prerequisites"],
+      ["setup.html", "", "Set up your practice environment"],
     ]},
     { group: "Part I · Learn", items: [
       ["modules/01-design-principles.html", "01", "Design principles"],
@@ -16,7 +16,7 @@
       ["modules/07-alm-devops.html", "07", "ALM & DevOps"],
       ["modules/08-security-governance.html", "08", "Security, governance & quality"],
     ]},
-    { group: "Part II · Demonstrate", items: [
+    { group: "Part II · Walkthroughs", items: [
       ["demos/demo-01-requirements-to-design.html", "D1", "Requirement → design"],
       ["demos/demo-02-dataverse-model-environments.html", "D2", "Dataverse model & environments"],
       ["demos/demo-03-canvas-components-powerfx.html", "D3", "Components, Power Fx & model-driven"],
@@ -31,7 +31,7 @@
       ["demos/demo-12-security-dlp-checker.html", "D12", "Security, DLP & Solution Checker"],
     ]},
     { group: "Part III · Keep", items: [
-      ["assets.html", "", "Ready-made demo assets"],
+      ["assets.html", "", "Ready-made code & prompts"],
       ["cheat-sheet.html", "", "Architect's cheat sheet"],
       ["glossary.html", "", "Glossary"],
       ["references.html", "", "References & next steps"],

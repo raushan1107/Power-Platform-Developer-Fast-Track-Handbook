@@ -21,20 +21,35 @@
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demos: <a href="../demos/demo-04-modular-flows-error-handling.html">D4 · Modular flows</a> · <a href="../demos/demo-05-dataverse-plugin.html">D5 · Plug-in</a></span>
+  <span class="pill">Walkthroughs: <a href="../demos/demo-04-modular-flows-error-handling.html">D4 · Modular flows</a> · <a href="../demos/demo-05-dataverse-plugin.html">D5 · Plug-in</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
-  <span class="pill">Handbook: full depth · class: highlights</span>
 </div>
 
-<div class="callout imagine"><div class="label">Picture this · Contoso Utilities, a Tuesday morning</div>
+<div class="callout imagine"><div class="label">Picture this · Contoso Utilities, a busy Tuesday</div>
 <p>Elena, the Ops Manager, opens Outlook and finds three approval requests for the same work order, WO-000123, a pump repair at a North Region site. She approves the first one, rejects the second by mistake, and ignores the third. Meanwhile Marcus, the planner, is confused: he only fixed a typo in the description after Priya submitted the request from the field. Nobody knows which decision counts.</p>
 <p>Sam, the platform admin, starts digging. The flow fires on every save, not just on submit. It has no error handling, so last week's failures simply vanished. And it is owned by a maker who moved to another team, so the connection is about to expire. Dev, the pro developer, looks over Sam's shoulder and adds the last piece: "The approval flag is set by a flow after the save. Half the time it's wrong when the approval starts."</p></div>
 
-<p>This is exactly the kind of problem this module is about. None of it is exotic. In most support teams I have worked with, flows cause more tickets than apps, and the causes repeat: a trigger that fires on every save, a loop that updates the row that triggered it, a failure nobody noticed for three weeks, a flow owned by someone who left.</p>
+<p>This is exactly the kind of problem this module is about. None of it is exotic. In many support teams, flows cause more tickets than apps, and the causes repeat: a trigger that fires on every save, a loop that updates the row that triggered it, a failure nobody noticed for three weeks, a flow owned by someone who left.</p>
 
 <div class="box why">
   <h3>Why should you care?</h3>
   <p>If you have ever been on call for an email approval chain or a Nintex workflow nobody understands any more, you already know the pain. On the Dataverse side it looks a little different: a plug-in that retrieves every column, a rule duplicated in three places, or synchronous code that calls an external API and times out. Here's the good news. Each of these has a known, simple prevention, and I'll walk you through all of them so you can fix Elena's inbox and Sam's Tuesday for good.</p>
+</div>
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>Flows and server-side logic fail quietly and far from the person who built them. A trigger on &ldquo;modified&rdquo; sends three approval requests for one work order. A flow updates the row that triggered it and loops. A failure goes unnoticed for weeks because nobody watches run history, and surfaces as records missing in Maximo or the ERP. A flow owned by someone who changed roles stops when their connection expires. A plug-in that retrieves every column, or calls an external API synchronously, slows every save for every user. Diagnosing any of it means opening flows one by one.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>&ldquo;Trigger on any change, put every step in one flow, test the happy path, run it under my own account. If it fails I'll get an email.&rdquo;</div>
+    <div><b>Architect mindset</b>&ldquo;Design every automation for the operator who will support it: it fires only when it should, it is built from small named parts, every failure is caught, logged with a correlation ID and alerted, it is owned by a service principal rather than a person, and each rule sits in the layer that guarantees it runs.&rdquo;</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Exactly which change should start this flow, and what stops it firing on its own updates or on an integration write-back?</li>
+    <li>If this run fails halfway through, who finds out, how quickly, and which log row tells them why?</li>
+    <li>Is it safe to run twice? What happens when a retry or a duplicate trigger processes the same record again?</li>
+    <li>Who owns this flow and its connections when the maker leaves or changes role?</li>
+    <li>Must this rule hold for every save, from any source? If so, does it belong in the Dataverse pipeline rather than in a flow that runs after the save?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -201,7 +216,7 @@
 </ul>
 
 <h3>The requirements (the three that trip people up)</h3>
-<p>A pattern I see again and again: the child flow works perfectly when you test it on its own, and then the parent fails the moment it calls it. It is almost always one of these three.</p>
+<p>A common pattern: the child flow works perfectly when you test it on its own, and then the parent fails the moment it calls it. It is almost always one of these three.</p>
 <ol>
   <li><b>Both flows must be solution-aware and in the same environment.</b> The <i>Run a Child Flow</i> action only lists flows that are in a solution. For deployment, keep parent and children in the same solution (or the child in a solution deployed first, such as <code>ContosoAWOM_Automation</code>).</li>
   <li><b>The child cannot ask for connections.</b> Open the child → details page → <span class="ui">Run only users</span> → <span class="ui">Edit</span>. For every connection, choose the embedded connection (the connection reference) and <em>not</em> "Provided by run-only user". If you skip this, the parent fails with an error that the child flow uses connections provided by the run-only user.</li>
@@ -318,10 +333,10 @@
 <h3>Scopes as structure</h3>
 <p>If you have used Nintex action sets, a scope will feel familiar: it groups actions. In Power Automate it has three uses: <b>readability</b> (collapse a block with a name), <b>error handling</b> (a scope fails if any action inside it fails, so <i>Configure run after</i> on the next scope gives you try/catch) and <b>result inspection</b> (<code>result('Scope name')</code> returns the status of every top-level action inside it). Keep nesting shallow; two levels is usually enough.</p>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
-<p>Here's a question I like to ask a support team: how would you know which of 40 flows sent a wrong email last Tuesday? If the answer involves opening each flow, the naming standard is not done yet. Flow name, trigger name and the correlation ID in every log row are the minimum.</p></div>
+<div class="callout trainer"><div class="label">From the field</div>
+<p>Here's a question worth asking your own support team: how would you know which of 40 flows sent a wrong email last Tuesday? If the answer involves opening each flow, the naming standard is not done yet. Flow name, trigger name and the correlation ID in every log row are the minimum.</p></div>
 
-<p>Now the flow is tidy and readable. But remember Elena's three approval emails? Tidy does not stop a flow from starting when it shouldn't. That is a trigger problem, and it is the single most common cause of flow tickets I see.</p>
+<p>Now the flow is tidy and readable. But remember Elena's three approval emails? Tidy does not stop a flow from starting when it shouldn't. That is a trigger problem, and it is the single most common cause of flow tickets.</p>
 
 <!-- ===================================================== -->
 <h2 id="s4"><span class="num">04.4</span>Triggers that fire only when they should</h2>
@@ -444,7 +459,7 @@ Microsoft.Dynamics.CRM.In(PropertyName='cu_status',PropertyValues=['415200001','
 <p>Most "Append to array variable inside Apply to each" patterns can be replaced by one <b>Select</b> (map) or <b>Filter array</b> action, which is faster, uses fewer actions (each action counts towards request limits) and is safe in parallel. For example, "emails of all approvers" is <code>Select</code> over the list rows, then <code>join(body('Select_emails'), ';')</code>.</p></div>
 
 <h3>Expressions cheat table</h3>
-<p>You don't need to memorise every function. You need the dozen you will use every week. Workflow Definition Language (WDL) expressions are shared with Azure Logic Apps, so anything you learn here carries straight over if your team also runs Logic Apps. The functions below cover most AWOM needs. The full paste-ready set for Demo D4 is in <a href="../code/flows/expressions.md">code/flows/expressions.md</a>.</p>
+<p>You don't need to memorise every function. You need the dozen you will use every week. Workflow Definition Language (WDL) expressions are shared with Azure Logic Apps, so anything you learn here carries straight over if your team also runs Logic Apps. The functions below cover most AWOM needs. The full paste-ready set for Walkthrough D4 is in <a href="../code/flows/expressions.md">code/flows/expressions.md</a>.</p>
 <div class="table-wrap"><table>
 <tr><th>Need</th><th>Expression</th><th>Note</th></tr>
 <tr><td>Trigger column</td><td><code>triggerOutputs()?['body/cu_title']</code></td><td><code>?[]</code> returns null instead of failing if missing</td></tr>
@@ -484,7 +499,7 @@ Microsoft.Dynamics.CRM.In(PropertyName='cu_status',PropertyValues=['415200001','
   <li><b>Apply to each</b> handles up to 100,000 items per loop on premium plans (lower on seeded licences); <b>Do until</b> defaults to 60 iterations and a one-hour timeout. Set both limits explicitly.</li>
 </ul>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Expect: "a flow must process items in a fixed order" → trigger concurrency 1 / Apply to each sequential. "Reduce flow runs" → trigger conditions or Filter rows. "Flow returns only 5,000 rows" → pagination. "Variable inside a loop gives wrong totals" → concurrency on Apply to each.</p></div>
 
 <!-- ===================================================== -->
@@ -644,8 +659,6 @@ coalesce(
 <div class="callout imagine"><div class="label">Imagine this · the same Sam, a few weeks later</div>
 <p>It is Monday 07:10. Sam gets a Teams alert: "3 Errors in Integration Log since 06:00, source WO | Approval on Submit / Get_Asset_row". He opens the model-driven view <i>Integration Log · Errors today</i>, clicks the run URL in the payload, and sees a 404: the asset was deleted in Maximo and the nightly sync removed it. Total time to diagnosis: four minutes, without opening a single flow in edit mode. Compare that with the Tuesday we started with.</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a flow or integration failure that went unnoticed until a user complained, and what central logging would have changed.]</p></div>
-
 <p>Good error handling means each failure is caught and recorded. But someone still has to <em>see</em> it, and someone still has to own the flow when people change jobs. That is the operational side, and it is where a lot of good builds quietly fall apart.</p>
 
 <!-- ===================================================== -->
@@ -735,11 +748,11 @@ coalesce(
 <tr><td><b>Service principal owner</b></td><td>Deploy with a pipeline that runs as an application user; the flow is owned by the service principal (owner can also be changed in the solution or via API)</td><td>Production flows with no human dependency at all. Check licensing: flows owned by a service principal that use premium connectors need a Process licence (or equivalent) at time of writing</td></tr>
 <tr><td><b>Run-only users</b></td><td>Instant flows only</td><td>Let users run without edit rights</td></tr>
 </table></div>
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>Here's what I'd do on day one. In the admin center, admins can see orphaned flows (owner disabled) and assign new owners; the CoE Starter Kit has an orphaned-object report. Make "no production flow with a single human owner" a release gate, checked in the pipeline review in <a href="07-alm-devops.html">Module 07</a>.</p></div>
 
 <h3>Limits awareness</h3>
-<p>One last thing before we leave Power Automate. Every flow runs inside limits: Power Platform requests per 24 hours per licence, Dataverse service protection limits, action timeouts (synchronous HTTP actions time out after 120 seconds unless they use the asynchronous pattern), message sizes, run duration (30 days) and run history retention. They are covered with numbers and patterns in <a href="06-scale-performance.html">Module 06 · Scale, performance &amp; monitoring</a> and <a href="../demos/demo-09-delegation-limits.html">Demo D9</a>. The design rule here: <b>fewer, smarter actions</b>. Filter at the trigger, use data operations instead of loops, batch where the connector allows it.</p>
+<p>One last thing before we leave Power Automate. Every flow runs inside limits: Power Platform requests per 24 hours per licence, Dataverse service protection limits, action timeouts (synchronous HTTP actions time out after 120 seconds unless they use the asynchronous pattern), message sizes, run duration (30 days) and run history retention. They are covered with numbers and patterns in <a href="06-scale-performance.html">Module 06 · Scale, performance &amp; monitoring</a> and <a href="../demos/demo-09-delegation-limits.html">Walkthrough D9</a>. The design rule here: <b>fewer, smarter actions</b>. Filter at the trigger, use data operations instead of loops, batch where the connector allows it.</p>
 
 <!-- ===================================================== -->
 <p>So the approval flow is now well built, well watched and well owned. But there was one more complaint in our opening scene, and it was Dev's: the approval flag was being set by a flow <em>after</em> the save, so it was sometimes wrong when the approval started. No amount of flow engineering fixes that. It needs logic inside Dataverse itself.</p>
@@ -831,7 +844,7 @@ coalesce(
 <tr><td>"Evaluate WO risk" button in canvas, agent and flow</td><td>Custom API <code>cu_EvaluateWorkOrderRisk</code></td><td>One contract for every caller; security by privilege</td></tr>
 </table></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Keywords decide: "regardless of how data is entered" → server-side (plug-in or Entity-scope business rule). "Without code" + "related table" → not a business rule; consider a low-code plug-in, formula column or flow depending on timing. "Must prevent the save" → synchronous pre-stage logic, never a cloud flow. "Long-running" → async plug-in, flow or Azure.</p></div>
 
 <!-- ===================================================== -->
@@ -964,7 +977,7 @@ coalesce(
 
 <!-- ===================================================== -->
 <h2 id="s10"><span class="num">04.10</span>Plug-in engineering best practices</h2>
-<p>Here's the thing about plug-ins: they run inside every save. A bad plug-in slows every user and every integration, and because it is invisible in the UI, it is usually the last thing anyone suspects. If you have tuned a slow Maximo automation script or a chatty .NET Core service, you'll recognise most of these rules. They come from Microsoft's plug-in guidance and from production experience, and the right-hand column shows how Dev applies each one in <code>WorkOrderValidation</code>.</p>
+<p>Here's the thing about plug-ins: they run inside every save. A bad plug-in slows every user and every integration, and because it is invisible in the UI, it is usually the last thing anyone suspects. If you have tuned a slow Maximo automation script or a chatty .NET Core service, you'll recognise most of these rules. They come from Microsoft's plug-in guidance and from common production failures, and the right-hand column shows how Dev applies each one in <code>WorkOrderValidation</code>.</p>
 
 <div class="table-wrap"><table>
 <tr><th>Rule</th><th>Why</th><th>In <code>WorkOrderValidation</code></th></tr>
@@ -984,7 +997,7 @@ coalesce(
 </table></div>
 
 <h3>The heart of the code</h3>
-<p>Let me show you how those rules look in real code. The full file is in <a href="../code/plugin/WorkOrderValidation.cs">code/plugin/WorkOrderValidation.cs</a>, and I walk through it live in <a href="../demos/demo-05-dataverse-plugin.html">Demo D5</a>. Here is the essential part, the bit that finally fixes Dev's approval-flag problem:</p>
+<p>Let me show you how those rules look in real code. The full file is in <a href="../code/plugin/WorkOrderValidation.cs">code/plugin/WorkOrderValidation.cs</a>, and <a href="../demos/demo-05-dataverse-plugin.html">Walkthrough D5</a> takes you through it step by step. Here is the essential part, the bit that finally fixes Dev's approval-flag problem:</p>
 <div class="code" data-title="code/plugin/WorkOrderValidation.cs (excerpt)"><pre><code>protected override void ExecuteDataversePlugin(ILocalPluginContext localPluginContext)
 {
     var context = localPluginContext.PluginExecutionContext;
@@ -1050,17 +1063,16 @@ coalesce(
             Message: "Work order cannot be saved: the selected asset is Retired." })
 );
 Set(NewRecord.'Approval Required', Coalesce(NewRecord.'Estimated Cost', 0) &gt; 5000)</code></pre></div>
-<div class="callout trainer"><div class="label">From the trainer · low-code or C#?</div>
+<div class="callout trainer"><div class="label">From the field · low-code or C#?</div>
 <p>Low-code plug-ins are a good fit for a team without .NET skills and for modest logic. Choose C# when you need full SDK control, complex queries, rich tracing, unit tests in a CI pipeline, very high volumes, or predictable behaviour across releases. Low-code plug-in capabilities, syntax and support status change quickly; check the current Learn page before committing a production design to them.</p></div>
 
 <!-- ===================================================== -->
-<p>We have covered a lot of ground. Before we close, let me give you something I wish someone had given me when I first moved between platforms: a translation table.</p>
+<p>We have covered a lot of ground. Before we close, here is something that makes moving between platforms much easier: a translation table.</p>
 
 <!-- ===================================================== -->
 <h2 id="s11"><span class="num">04.11</span>Bridging from Nintex and Maximo</h2>
 <p>If you have built Nintex workflows or Maximo automation scripts, you are not starting from zero. Most concepts carry over; the names and the failure modes differ. Use these tables when you are explaining AWOM to a colleague who knows the old world, or when you are mapping an existing Contoso process across.</p>
 
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about migrating a Nintex workflow or Maximo automation script to Power Automate or a plug-in, and which concept translated less cleanly than expected.]</p></div>
 <div class="table-wrap"><table>
 <tr><th>You know (Nintex)</th><th>Power Automate equivalent</th><th>Difference to watch</th></tr>
 <tr><td>Start events (item created/modified, conditional start)</td><td>Automated trigger + Select columns + Filter rows + trigger conditions</td><td>Filtering happens before the run starts; put the condition in the trigger, not in a first-step Condition</td></tr>
@@ -1117,13 +1129,13 @@ Set(NewRecord.'Approval Required', Coalesce(NewRecord.'Estimated Cost', 0) &gt; 
 </div>
 
 <div class="callout tip"><div class="label">Practise it in</div>
-<p><a href="../demos/demo-04-modular-flows-error-handling.html">Demo D4 · Modular flows &amp; error handling</a> builds <code>WO | Approval on Submit</code> with trigger filtering, Try/Catch/Finally, two child flows, a forced failure, a log row and a run URL. <a href="../demos/demo-05-dataverse-plugin.html">Demo D5 · Server-side logic: plug-in</a> builds, registers and debugs <code>WorkOrderValidation</code> and compares it with a low-code plug-in. All files are in <a href="../assets.html#flows">Ready-made assets</a>.</p></div>
+<p><a href="../demos/demo-04-modular-flows-error-handling.html">Walkthrough D4 · Modular flows &amp; error handling</a> has you build <code>WO | Approval on Submit</code> with trigger filtering, Try/Catch/Finally, two child flows, a forced failure, a log row and a run URL. <a href="../demos/demo-05-dataverse-plugin.html">Walkthrough D5 · Server-side logic: plug-in</a> has you build, register and debug <code>WorkOrderValidation</code> and compares it with a low-code plug-in. All files are in <a href="../assets.html#flows">Ready-made assets</a>.</p></div>
 
 <div class="callout plain"><div class="label">Where we go next</div>
 <p>Look at where Contoso is now. Elena gets one approval per submission. Sam gets an alert with a link instead of a mystery. The approval flag is right on every save, because it is set inside the transaction. But Marcus has a new request: before he approves a pump repair, he wants a risk score from the asset analytics team's API, and he wants approved work orders to reach Maximo even when Maximo is down for maintenance. Out-of-the-box connectors cannot do either. In the next module, Dev picks this up: a custom connector for the Contoso Asset Risk API, an Azure Function behind it, a Service Bus queue to Maximo, and a PCF control that shows asset health at a glance.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

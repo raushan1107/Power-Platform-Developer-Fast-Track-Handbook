@@ -21,7 +21,7 @@
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demo: <a href="../demos/demo-02-dataverse-model-environments.html">D2 · Dataverse model &amp; environments</a></span>
+  <span class="pill">Walkthrough: <a href="../demos/demo-02-dataverse-model-environments.html">D2 · Dataverse model &amp; environments</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
   <span class="pill">Builds on: <a href="01-design-principles.html">Module 01</a></span>
 </div>
@@ -30,12 +30,28 @@
   <h3>Why should you care?</h3>
   <p>Here's the thing: some decisions on this platform are one-way doors. A table's ownership type cannot be changed after it is created. A relationship's cascade behaviour decides whether deleting one asset silently deletes 4,000 inspections. An environment created in the wrong geography means a support ticket and a migration. You have probably lived the equivalent elsewhere: a Maximo object structure that everyone now depends on, or an Oracle Fusion integration keyed on the wrong identifier. This module is about recognising the one-way doors and walking through each one deliberately.</p>
 </div>
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>The expensive failures on enterprise projects are rarely bugs. They are early decisions made by accident: a table created user-owned when the business shares work by team, a cascade delete that removes thousands of inspection records with one click, a solution built in the default environment, a premium connector discovered the week before go-live that changes the licence bill for every user. Or two systems both believe they own the asset record and quietly overwrite each other. None of these is fixed with a code change. They cost data migrations, budget conversations and lost trust.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>&ldquo;Use the tool I know best, click <span class="ui">+ New table</span>, accept the defaults, build in whatever environment is open, and work out licensing and environments when we go live.&rdquo;</div>
+    <div><b>Architect mindset</b>&ldquo;Find the one-way doors first (product, licence, table ownership, relationships and keys, system of record, environment and region) and walk through each one deliberately, with its cost and consequence written down, before the first component is built.&rdquo;</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Who is the primary consumer of this requirement, and what shape is it: form-over-data, a task on a phone, a conversation, analysis or a background process?</li>
+    <li>What licence does every user who touches this design need, including premium connectors, Dataverse and external users?</li>
+    <li>For each table, which system is the system of record, what is the business key that matches records across systems, and who owns the row?</li>
+    <li>When a parent record is deleted, reassigned or shared, what happens to its children, and is that what the business expects?</li>
+    <li>Which environment and region does this live in, and how does it get from Dev to Prod without anyone editing production by hand?</li>
+  </ul>
+</div>
 
 <div class="callout imagine"><div class="label">Picture this · Contoso Utilities, the week after the design workshop</div>
-<p>The AWOM design document from Module 01 is signed off, and the room is buzzing. Priya, a field technician in the North region, wants "an app on my phone that works in the pump house basement where there's no signal". Marcus, the planner, wants "a proper list of every work order I can filter, sort and bulk-update, not another phone screen". Elena, the operations manager, wants to approve anything over $5,000 from Teams without logging in to three systems. Sam, the platform admin, asks the quiet question nobody else has asked yet: "Which environment is this going into, and who is paying for the licences?"</p>
-<p>And then Dev, the pro developer, opens the maker portal, clicks <span class="ui">+ New table</span>, and pauses. "Is an asset user-owned or team-owned? Do I delete inspections when the asset is deleted? Is the Maximo asset ID the key, or our own number?" Nobody in the room is sure. Every one of those answers is hard to undo.</p></div>
+<p>The AWOM design document from Module 01 is signed off, and the project team is keen to start. Priya, a field technician in the North region, wants "an app on my phone that works in the pump house basement where there's no signal". Marcus, the planner, wants "a proper list of every work order I can filter, sort and bulk-update, not another phone screen". Elena, the operations manager, wants to approve anything over $5,000 from Teams without logging in to three systems. Sam, the platform admin, asks the quiet question nobody else has asked yet: "Which environment is this going into, and who is paying for the licences?"</p>
+<p>And then Dev, the pro developer, opens the maker portal, clicks <span class="ui">+ New table</span>, and pauses. "Is an asset user-owned or team-owned? Do I delete inspections when the asset is deleted? Is the Maximo asset ID the key, or our own number?" Nobody on the team is sure. Every one of those answers is hard to undo.</p></div>
 
-<p>This is exactly the kind of problem this module is about. Each person in that room is asking a different architecture question: which product, what licence, what data shape, who owns the record, how it talks to Maximo, and where it all lives. I'm going to take them one at a time, in the order you would actually decide them on a real project.</p>
+<p>This is exactly the kind of problem this module is about. Each person on that team is asking a different architecture question: which product, what licence, what data shape, who owns the record, how it talks to Maximo, and where it all lives. I'm going to take them one at a time, in the order you would actually decide them on a real project.</p>
 
 <div class="box objectives">
   <h4>By the end you can</h4>
@@ -55,14 +71,14 @@
 <div class="callout plain"><div class="label">In plain words</div>
 <p>Architecture is choosing where each thing lives. The UI lives in an app. The rules live on the server. The data lives in Dataverse or in Maximo, and one of them is the boss for each kind of record. The solution lives in environments that keep makers, testers and users apart.</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>If you come from Maximo, you already know this module. It is the equivalent of designing your object structures, your integration framework (MIF) endpoints and your DEV/TEST/PROD servers before anyone writes an automation script. If you come from SharePoint and Nintex, it is the moment you decide which list holds what and which site collection it lives in, before the first workflow. The vocabulary is different; the discipline is identical.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s2"><span class="num">02.2</span>Choosing components</h2>
 <p>Let's start with Priya, Marcus and Elena, because they disagreed about what "the app" should be. The truth is they were all right, because they were describing different requirements.</p>
 <p>Here is the idea. Every requirement has a <b>primary consumer</b> (who or what uses it) and a <b>shape</b> (form-over-data, task, conversation, analysis, background process, integration). Those two facts select the component far more reliably than feature lists do.</p>
-<p>You have seen what happens when a team skips this step. A pattern I see again and again: one tool gets picked because the team already knows it, and then every requirement is bent to fit. The SharePoint list that became a "system" with 60 columns. The Nintex form that grew into a back-office application nobody can maintain. The email approval chain that lives in somebody's inbox. None of those were bad tools; they were the wrong shape for the requirement.</p>
+<p>You have seen what happens when a team skips this step. A common pattern: one tool gets picked because the team already knows it, and then every requirement is bent to fit. The SharePoint list that became a "system" with 60 columns. The Nintex form that grew into a back-office application nobody can maintain. The email approval chain that lives in somebody's inbox. None of those were bad tools; they were the wrong shape for the requirement.</p>
 <p>At Contoso, Priya's need is a mobile <i>task</i>; Marcus's is <i>form-over-data at volume</i>; Elena's is a <i>human decision that waits</i>. On the platform, that means three different components. Start with the decision tree, then check each requirement against the comparison tables below it.</p>
 
 <figure class="fig">
@@ -144,7 +160,7 @@
 </table></div>
 
 <h3>Canvas vs model-driven vs Power Pages</h3>
-<p>The question I get asked most in class is "canvas or model-driven?" So let's put the three app types side by side. Read the last row first: it maps each one to something you have probably already built.</p>
+<p>The question that comes up most often is "canvas or model-driven?" So let's put the three app types side by side. Read the last row first: it maps each one to something you have probably already built.</p>
 <div class="table-wrap"><table>
 <tr><th>Dimension</th><th>Canvas app</th><th>Model-driven app</th><th>Power Pages</th></tr>
 <tr><td>Design model</td><td>Pixel/container layout you control; Power Fx everywhere</td><td>Metadata: tables, forms, views, sitemap; layout generated</td><td>Web pages, templates, Liquid, forms/lists bound to Dataverse</td></tr>
@@ -171,7 +187,7 @@
 <tr><td>Heavy compute, high throughput, durable messaging, external APIs at scale</td><td>Azure Functions, Service Bus, Logic Apps, API Management</td><td>Azure</td><td>Cost, pro-code skills, separate monitoring</td></tr>
 </table></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>"Must run regardless of how data enters Dataverse" → server-side (plug-in or entity-scope business rule). "Must not block the user, may take minutes" → asynchronous (cloud flow or async plug-in). "Least effort, no code" → business rule or formula column. "External users" → Power Pages. "High volume, decoupled, retry" → Service Bus.</p></div>
 
 <!-- ===================================================== -->
@@ -200,9 +216,6 @@
 
 <div class="callout plain"><div class="label">In plain words</div>
 <p>Standard connectors in Microsoft 365 are "free with Office". Dataverse, premium and custom connectors cost money per user, per app or per use. External users are paid for by capacity. AI is paid for by consumption.</p></div>
-
-<div class="callout trainer"><div class="label">From the trainer · your story here</div>
-<p>[Optional: add a real example from your own projects about a licensing assumption that changed a design late, for example a "standard" app that turned premium once Dataverse or a custom connector was added.]</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s4"><span class="num">02.4</span>Dataverse data modelling</h2>
@@ -504,7 +517,7 @@
   <figcaption><b>Figure 2.5 · AWOM entity relationship diagram.</b> Location 1:N Asset (Restrict), Asset 1:N Work Order (Restrict), Asset 1:N Inspection (Parental). The dashed amber lines are external keys to Maximo: <code>cu_maximoassetid</code> is an alternate key; <code>cu_maximowonum</code> is a reference written back after Maximo accepts the WO.</figcaption>
 </figure>
 
-<div class="callout trainer"><div class="label">From the trainer · why Location → Asset is Restrict</div>
+<div class="callout trainer"><div class="label">From the field · why Location → Asset is Restrict</div>
 <p>The spec only says "Location 1:N Asset". I chose Restrict delete: deleting a site that still has assets is almost always a mistake, and an asset with a blank location breaks regional reporting. If Contoso later merges sites, a data fix moves assets first, then deletes the empty location. Record this as an ADR; reasonable architects choose differently.</p></div>
 
 <figure class="mockup">
@@ -542,7 +555,7 @@
       <rect x="638" y="284" width="80" height="30" rx="5" class="s-bg s-line" stroke-width="1"/><text x="678" y="304" text-anchor="middle" class="s-ink">Cancel</text>
     </g>
   </svg>
-  <figcaption>Mockup · creating the Asset lookup on Work Order. Set the schema name explicitly (<code>cu_AssetId</code>) and choose the behaviour under Advanced options. Demo D2 does this live.</figcaption>
+  <figcaption>Mockup · creating the Asset lookup on Work Order. Set the schema name explicitly (<code>cu_AssetId</code>) and choose the behaviour under Advanced options. Walkthrough D2 does this step by step.</figcaption>
 </figure>
 
 <details class="tryit">
@@ -690,7 +703,7 @@
 </figure>
 
 <h3>Pattern selection table</h3>
-<p>Here is the same set of patterns as a reference you can bring to a design review. The column I'd ask you to read most carefully is the last one, failure handling. In my experience that is the column people leave blank, and it is the one your support team will care about most.</p>
+<p>Here is the same set of patterns as a reference you can bring to a design review. The column I'd ask you to read most carefully is the last one, failure handling. It is the column people most often leave blank, and it is the one your support team will care about most.</p>
 <div class="table-wrap"><table>
 <tr><th>Pattern</th><th>Power Platform building blocks</th><th>Choose when</th><th>Avoid when</th><th>Failure handling</th></tr>
 <tr><td><b>Sync request/response</b></td><td>Custom connector (OpenAPI) → Azure Function/APIM; standard connectors; HTTP in flows; plug-in calling an API (sparingly)</td><td>The user needs the answer now; low volume; target is reliable and fast</td><td>Target has outages or slow responses; high volume; plug-in in a transaction calling a slow API</td><td>Caller handles errors immediately (IfError in Power Fx, Try/Catch scopes in flows)</td></tr>
@@ -704,7 +717,7 @@
 <p>Pointing Power BI import refreshes at large Dataverse tables through the transactional endpoint competes with your users for API capacity and hits service protection limits (at time of writing, per user per web server: 6,000 requests in 5 minutes, 20 minutes combined execution time, 52 concurrent requests; verify on Learn). For the <i>Asset Health</i> report, use Link to Fabric (or Synapse Link) and report from the lake. Module 06 covers limits in depth.</p></div>
 
 <div class="callout tip"><div class="label">Tip · webhook vs Service Bus service endpoint</div>
-<p>A <b>webhook</b> step posts the execution context to an HTTPS endpoint; if the endpoint is down, async retries are limited and the system job eventually fails. A <b>Service Bus</b> service endpoint puts the message into a durable queue first, so the consumer can be down for hours. For Maximo, with its weekly 2-hour window, the queue is the right choice (ADR-0003 in Module 01, built in <a href="../demos/demo-08-service-bus-integration.html">Demo D8</a>).</p></div>
+<p>A <b>webhook</b> step posts the execution context to an HTTPS endpoint; if the endpoint is down, async retries are limited and the system job eventually fails. A <b>Service Bus</b> service endpoint puts the message into a durable queue first, so the consumer can be down for hours. For Maximo, with its weekly 2-hour window, the queue is the right choice (ADR-0003 in Module 01, built in <a href="../demos/demo-08-service-bus-integration.html">Walkthrough D8</a>).</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s7"><span class="num">02.7</span>Environment strategy</h2>
@@ -806,7 +819,7 @@
 <p><b>Environment groups</b> (PPAC → Manage → <span class="ui">Environment groups</span>) group Managed Environments so you can apply <b>rules</b> once to all members: sharing controls, solution checker enforcement, maker welcome content, usage insights, backup retention, generative AI settings and more. Contoso creates group <i>AWOM</i> with Test, UAT and Prod. When the Asset team spins up a second project, its environments join their own group with different rules. This scales governance without per-environment clicking.</p>
 
 <h3>Pipelines host</h3>
-<p>Power Platform pipelines store their configuration (pipelines, stages, run history, artifacts) in a <b>host environment</b>. The default is a platform-managed host; for enterprise control, create a <b>custom host</b> (<code>Contoso-Pipelines-Host</code>) with the Power Platform Pipelines app installed. Then admins own who can deploy, can enable delegated deployments under a service principal, and can extend pipelines with approvals using cloud flows (gated extensions). Module 07 and <a href="../demos/demo-10-alm-pipelines.html">Demo D10</a> build this.</p>
+<p>Power Platform pipelines store their configuration (pipelines, stages, run history, artifacts) in a <b>host environment</b>. The default is a platform-managed host; for enterprise control, create a <b>custom host</b> (<code>Contoso-Pipelines-Host</code>) with the Power Platform Pipelines app installed. Then admins own who can deploy, can enable delegated deployments under a service principal, and can extend pipelines with approvals using cloud flows (gated extensions). Module 07 and <a href="../demos/demo-10-alm-pipelines.html">Walkthrough D10</a> build this.</p>
 
 <h3>Data residency and capacity</h3>
 <ul>
@@ -843,9 +856,9 @@
 </figure>
 
 <div class="callout trap"><div class="label">Common trap · "we'll fix the environments later"</div>
-<p>Solutions built in the default environment are usually unmanaged, bound to personal connections and mixed with other makers' artefacts. Moving them later means rebuilding connection references, re-creating environment variables and untangling dependencies. Create the developer environment and the publisher (<code>cu</code>) on day one. Demo D2 does exactly that.</p></div>
+<p>Solutions built in the default environment are usually unmanaged, bound to personal connections and mixed with other makers' artefacts. Moving them later means rebuilding connection references, re-creating environment variables and untangling dependencies. Create the developer environment and the publisher (<code>cu</code>) on day one. Walkthrough D2 does exactly that.</p></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Know which features need Managed Environments (pipelines targets, sharing limits, solution checker enforcement, IP firewall), that developer environments are for individual makers, that sandboxes can be reset and copied, and that the default environment should be governed rather than used for business solutions.</p></div>
 
 <!-- ===================================================== -->
@@ -863,7 +876,7 @@
 <tr><td>WO cascade</td><td>Parental</td><td>Restrict</td><td>Restrict: never lose WO history by deleting an asset</td></tr>
 <tr><td>Status modelling</td><td>statecode/statuscode</td><td>Custom choice <code>cu_status</code></td><td>Custom choice: mirrors Maximo lifecycle, simpler Power Fx</td></tr>
 <tr><td>Analytics</td><td>Power BI on Dataverse API</td><td>Link to Fabric</td><td>Link to Fabric: no load on transactional API, history at scale</td></tr>
-<tr><td>Solutions</td><td>One solution</td><td>Segmented (Core/Apps/Automation/Integration)</td><td>Segmented in real life; single <code>ContosoAWOM</code> in the demos for speed</td></tr>
+<tr><td>Solutions</td><td>One solution</td><td>Segmented (Core/Apps/Automation/Integration)</td><td>Segmented in real life; single <code>ContosoAWOM</code> in the walkthroughs for simplicity</td></tr>
 <tr><td>Licensing</td><td>Per-user premium for all</td><td>Per-app / pay-as-you-go for occasional users</td><td>Mix: per-user for technicians and planners, pay-as-you-go for occasional approvers (verify costs)</td></tr>
 </table></div>
 
@@ -891,14 +904,14 @@
   <p>Find the one-way doors (table ownership, relationship behaviour, system of record, environment region) and walk through them slowly, with an ADR. Everything else on the platform is cheap to change.</p>
 </div>
 
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-02-dataverse-model-environments.html">Demo D2 · Dataverse model &amp; environments</a> creates the publisher, the <code>ContosoAWOM</code> solution, every table, relationship and the alternate key shown here, then loads seed data with an upsert. (The demo uses a single <code>ContosoAWOM</code> solution to keep things simple; in real life you would segment it into Core, Apps, Automation and Integration.) <a href="../demos/demo-01-requirements-to-design.html">Demo D1</a> shows where these decisions come from.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-02-dataverse-model-environments.html">Walkthrough D2 · Dataverse model &amp; environments</a> has you create the publisher, the <code>ContosoAWOM</code> solution, every table, relationship and the alternate key shown here, then loads seed data with an upsert. (The walkthrough uses a single <code>ContosoAWOM</code> solution to keep things simple; in real life you would segment it into Core, Apps, Automation and Integration.) <a href="../demos/demo-01-requirements-to-design.html">Walkthrough D1</a> shows where these decisions come from.</p></div>
 
 <h3>What happens next</h3>
-<p>Let's go back to the room one last time. Sam has an environment plan and a licence model. Dev has a data model whose one-way doors were walked through deliberately. Marcus knows which fields he can edit and which belong to Maximo. But Priya is still standing there with her phone, asking the question she started with: "So when do I get my app?"</p>
+<p>Let's check in with the Contoso team one last time. Sam has an environment plan and a licence model. Dev has a data model whose one-way doors were walked through deliberately. Marcus knows which fields he can edit and which belong to Maximo. But Priya is still standing there with her phone, asking the question she started with: "So when do I get my app?"</p>
 <p>That is where we go next. In <a href="03-power-apps-best-practices.html">Module 03</a>, Dev builds the <i>AWOM Field Inspector</i> for Priya and the <i>AWOM Back Office</i> for Marcus and Elena on top of this exact model, and I'll show you how to keep both apps fast, reusable and maintainable long after the first release.</p>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

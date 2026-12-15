@@ -47,4 +47,4 @@ The classic *Manually trigger a flow* trigger names its inputs `text`, `text_1`,
 3. For both children: open the flow's details page → **Run only users** → **Edit** → for every connection choose the embedded connection (**not** "Provided by run-only user"). A child flow cannot prompt for connections.
 4. Build the parent **WO \| Approval on Submit** in the same solution.
 
-See `../../demos/demo-04-modular-flows-error-handling.html` for the full instructor script.
+See `../../demos/demo-04-modular-flows-error-handling.html` for the full step-by-step walkthrough.

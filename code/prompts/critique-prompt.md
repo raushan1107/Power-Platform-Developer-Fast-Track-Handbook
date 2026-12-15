@@ -26,9 +26,9 @@ Then list anything in the draft that relies on a feature you are not certain exi
 Be specific to the tables and personas in the draft. No generic advice.
 ```
 
-## Instructor notes
+## Notes: judge the critique yourself
 
-Push the learner to judge the critique as well. Typical good findings:
+Don't accept the critique as written; judge it as well. Typical good findings:
 
 | Finding | Principle |
 |---|---|

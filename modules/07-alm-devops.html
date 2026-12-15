@@ -21,19 +21,36 @@
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demos: <a href="../demos/demo-10-alm-pipelines.html">D10 · Solutions, env vars &amp; pipelines</a> · <a href="../demos/demo-11-github-actions.html">D11 · Source control &amp; GitHub Actions</a></span>
+  <span class="pill">Walkthroughs: <a href="../demos/demo-10-alm-pipelines.html">D10 · Solutions, env vars &amp; pipelines</a> · <a href="../demos/demo-11-github-actions.html">D11 · Source control &amp; GitHub Actions</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
   <span class="pill">Assets: <a href="../code/alm/README.md">code/alm</a> · <a href="../code/github/README.md">code/github</a> · <a href="../code/azure-devops/README.md">code/azure-devops</a></span>
 </div>
 
 <div class="callout imagine"><div class="label">The story so far · a Thursday evening release</div>
 <p>Dev has finished the performance fixes from Module 06: delegable galleries, a leaner List rows, a retry handler for the Maximo sync. It is Thursday evening and the change needs to reach Test so Marcus can check it on Friday. Dev exports the solution from <code>Contoso-AWOM-Dev</code>, imports it into Test, and goes home.</p>
-<p>Friday morning, Marcus raises a test work order. The approval email goes to Dev's personal inbox, because the address was typed into the flow. The Maximo push succeeds, but against the <em>Dev</em> Maximo URL. And the form change Dev made does not show at all; someone had "just fixed a label" directly in Test two weeks ago. Elena asks the obvious question: "If this is what Test looks like, what is going to happen in Prod?" And Sam asks the one the auditors will ask later: "Which version is actually running, and who approved it?"</p>
+<p>On Friday, Marcus raises a test work order. The approval email goes to Dev's personal inbox, because the address was typed into the flow. The Maximo push succeeds, but against the <em>Dev</em> Maximo URL. And the form change Dev made does not show at all; someone had "just fixed a label" directly in Test two weeks ago. Elena asks the obvious question: "If this is what Test looks like, what is going to happen in Prod?" And Sam asks the one the auditors will ask later: "Which version is actually running, and who approved it?"</p>
 <p>This is exactly the kind of problem this module is about. None of it is a bug in the code. It is a missing road.</p></div>
 
 <div class="box why">
   <h3>Why should you care?</h3>
   <p>Without ALM, Power Platform turns into the thing your app-support team dreads: production edited live, nobody sure which version is running, flows that call the Dev Maximo URL, and a "deployment" that is a zip file emailed between people. If you have ever moved a Nintex workflow between farms by hand, or untangled an Oracle Fusion configuration that nobody could trace back to a change request, you know how that ends. With ALM, every change is a versioned, reviewed, tested solution deployed by an automated identity, and you can answer the auditor's question "what changed on 3 March and who approved it?" straight away.</p>
+</div>
+
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>Most failed Power Platform deployments are not code defects. They are configuration and process defects: a flow in Test that still emails a developer or calls the Dev ERP endpoint, an import that "succeeded" but changed nothing because someone hot-fixed Prod and left an unmanaged layer on top, a connection that only works because it runs as a person who has since left, a release nobody can roll back because there is no record of what was in the previous one. They surface as late-night incidents, failed go-lives and audit findings about change control.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>"I'll export the solution, import it into the next environment and fix any URLs by hand once it's there. A quick tweak directly in Prod is fine if it's urgent. Deployments run under my account because that's what has the permissions."</div>
+    <div><b>Architect mindset</b>"Production is a deployment target, not a workspace. Source control is the truth. Every environment-specific value is an environment variable or connection reference supplied by deployment settings. A managed solution is built once, checked, and promoted unchanged by a service principal, with an approval and a version number that answers the auditor."</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Where is the source of truth for this solution, and could we rebuild Prod from the repository alone if the environment were lost tomorrow?</li>
+    <li>Which values change between Dev, Test and Prod (URLs, mailboxes, IDs, connections), and is every one of them an environment variable or connection reference rather than something edited after import?</li>
+    <li>Are Test and Prod receiving only managed solutions, and what stops anyone from customising them directly?</li>
+    <li>Whose identity performs the deployment and owns the flows and connections in Prod: a person, or a service principal that will not leave the company?</li>
+    <li>For any release, can we answer which version is running, what changed, who approved it, which quality gates it passed, and how to roll it back?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -104,7 +121,7 @@
   <figcaption><b>Figure 7.1 · The Power Platform ALM loop.</b> Build in an unmanaged development environment, capture the solution in source control, build a managed artefact once, and promote that same artefact through Test to Production. Only configuration (env var values, connections) differs per environment.</figcaption>
 </figure>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>If you know .NET: the Dev environment is your working copy, an unmanaged solution is like source code, a managed solution is like a signed, compiled package, and the deployment settings file is your <code>appsettings.Production.json</code>. If you know Maximo: think of migration manager packages, except here the package is versioned, layered, and can be uninstalled cleanly. If you know Nintex: this replaces "export workflow, import on the other farm, rebind connections by hand".</p></div>
 
 <!-- ===================================================== -->
@@ -135,7 +152,7 @@
 <tr><td>Typical mistake</td><td>Importing unmanaged into Prod "because it's quicker"</td><td>Trying to fix a bug directly in Test</td></tr>
 </table></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>"Deploy to production and ensure components cannot be modified" → managed solution. "Remove components that were deleted in development" → managed solution imported as <b>upgrade</b>. "Developers need to modify components" → unmanaged, in development only. Microsoft's guidance is unambiguous: <b>managed everywhere except development</b>.</p></div>
 
 <h3>Solution layering and the active layer</h3>
@@ -183,7 +200,7 @@
 <p>To inspect: open the component in the solution explorer (for example the <i>Work Order</i> main form) → <span class="ui">…</span> → <span class="ui">Advanced</span> → <span class="ui">See solution layers</span>. The pane lists each layer with solution, publisher, version and the changed properties. <span class="ui">Remove active customizations</span> deletes the unmanaged layer for that component, so the managed layer below becomes effective again.</p>
 
 <div class="callout trap"><div class="label">Common trap · "My change is not showing in Test"</div>
-<p>This is Dev's Friday morning. The deployment succeeded, the version number is right, but the form still looks old. Nine times out of ten there is an unmanaged active layer on that component in Test (someone "just fixed a label"). Check solution layers, remove the active customisation, and lock the environment down so it cannot happen again.</p></div>
+<p>This is Dev's Friday problem. The deployment succeeded, the version number is right, but the form still looks old. Nine times out of ten there is an unmanaged active layer on that component in Test (someone "just fixed a label"). Check solution layers, remove the active customisation, and lock the environment down so it cannot happen again.</p></div>
 
 <h3>Upgrade, update, patch and the holding solution</h3>
 <p>Once the solution is managed, the next question is <em>how</em> a new version lands on top of the old one. The import mode decides whether things you deleted in Dev also disappear downstream. Here are the four options and when I use each:</p>
@@ -238,7 +255,7 @@
 </figure>
 
 <h3>Segmentation and dependencies</h3>
-<p>One huge solution is simple until the team grows. Then the maker tweaking a canvas screen and Dev rebuilding the plug-in assembly are forced to ship together, every time. A pattern I see again and again is the opposite extreme too: one solution per developer, and nobody can work out the import order. Contoso sits in the middle and segments AWOM by concern and rate of change, which is modularity (Module 01) applied to deployment:</p>
+<p>One huge solution is simple until the team grows. Then the maker tweaking a canvas screen and Dev rebuilding the plug-in assembly are forced to ship together, every time. The opposite extreme is just as common: one solution per developer, and nobody can work out the import order. Contoso sits in the middle and segments AWOM by concern and rate of change, which is modularity (Module 01) applied to deployment:</p>
 
 <figure class="fig">
   <div class="canvas">
@@ -280,7 +297,7 @@
     </g>
   </svg>
   </div>
-  <figcaption><b>Figure 7.4 · AWOM solution segmentation.</b> Dependencies point downwards to Core and never in a cycle. Each solution can ship on its own cadence, but the import order must respect dependencies; a missing dependency fails the import with a list of what is missing. For the demos a single <code>ContosoAWOM</code> solution is used to keep things short.</figcaption>
+  <figcaption><b>Figure 7.4 · AWOM solution segmentation.</b> Dependencies point downwards to Core and never in a cycle. Each solution can ship on its own cadence, but the import order must respect dependencies; a missing dependency fails the import with a list of what is missing. For the walkthroughs a single <code>ContosoAWOM</code> solution is used to keep things short.</figcaption>
 </figure>
 <ul>
   <li><b>Check dependencies</b> in the solution explorer: select a component → <span class="ui">Advanced</span> → <span class="ui">Show dependencies</span>. Run it before removing anything.</li>
@@ -371,7 +388,7 @@ var def = service.RetrieveMultiple(query).Entities.FirstOrDefault();
 var raw = def?.GetAttributeValue&lt;AliasedValue&gt;("v.value")?.Value as string
           ?? def?.GetAttributeValue&lt;string&gt;("defaultvalue");
 decimal threshold = decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var t) ? t : 5000m;</code></pre></div>
-<p>Cache the value per plug-in execution (not in a static field across executions, because plug-in instances are reused and values can change). <a href="05-extensibility.html">Module 05</a> and Demo D5 build this plug-in.</p>
+<p>Cache the value per plug-in execution (not in a static field across executions, because plug-in instances are reused and values can change). <a href="05-extensibility.html">Module 05</a> and Walkthrough D5 build this plug-in.</p>
 </div>
 </div>
 
@@ -642,7 +659,7 @@ pac solution create-settings --solution-folder ./src/solutions/ContosoAWOM --set
     </g>
   </svg>
   </div>
-  <figcaption><b>Figure 7.7 · The full pro-code pipeline.</b> Source control holds the unpacked solution; the build packs a managed solution once and checks it; the release promotes that one artefact with environment-specific settings. Demo D11 implements this with GitHub Actions and shows the Azure DevOps equivalent.</figcaption>
+  <figcaption><b>Figure 7.7 · The full pro-code pipeline.</b> Source control holds the unpacked solution; the build packs a managed solution once and checks it; the release promotes that one artefact with environment-specific settings. Walkthrough D11 implements this with GitHub Actions and shows the Azure DevOps equivalent.</figcaption>
 </figure>
 
 <h3>The service principal and application users</h3>
@@ -719,7 +736,7 @@ pac solution import --path ./out/ContosoAWOM_managed.zip `
 </div>
 
 <div class="callout tip"><div class="label">Tip · run solution checker in the PR build</div>
-<p>Solution checker (<code>pac solution check</code>, <code>PowerPlatformChecker@2</code>, <code>check-solution</code>) analyses plug-ins, web resources, canvas apps and flows against Microsoft's rule set. Running it on every pull request, and failing on High or Critical issues, is the cheapest quality gate you will ever add. Managed Environments can also enforce it on import. <a href="08-security-governance.html">Module 08</a> and Demo D12 cover the rules.</p></div>
+<p>Solution checker (<code>pac solution check</code>, <code>PowerPlatformChecker@2</code>, <code>check-solution</code>) analyses plug-ins, web resources, canvas apps and flows against Microsoft's rule set. Running it on every pull request, and failing on High or Critical issues, is the cheapest quality gate you will ever add. Managed Environments can also enforce it on import. <a href="08-security-governance.html">Module 08</a> and Walkthrough D12 cover the rules.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s8"><span class="num">07.8</span>Source control layout and branching</h2>
@@ -845,8 +862,6 @@ pac package deploy --package ./deploy/ContosoAWOM.Package/bin/Release/ContosoAWO
   <li><b>Environment backup/restore</b> as last resort: system backups are automatic; take a manual backup before a risky release. Restoring rolls back <em>data</em> too, so it is a business decision, not a developer's.</li>
 </ol>
 
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a release that had to be reversed (for example a Maximo or Oracle Fusion change) and what "roll forward" versus "restore" meant for the business on the day.]</p></div>
-
 <!-- ===================================================== -->
 <h2 id="s10"><span class="num">07.10</span>Choosing the ALM approach</h2>
 <p>We have walked through a lot of tooling. Let me step back, because not every team needs all of it. The right road depends on who is driving. Here is how I would advise a team, with AWOM as the third row:</p>
@@ -915,12 +930,12 @@ pac package deploy --package ./deploy/ContosoAWOM.Package/bin/Release/ContosoAWO
   <p>Production is a deployment target, not a workspace. If a change did not come from source control through an automated, identity-based, versioned deployment of a managed solution, it did not happen properly. Configuration differs per environment; the artefact never does. Get this right, and the next Thursday evening release is a pull request, a green build and an approval click from Elena.</p>
 </div>
 
-<p>So the road is built: every change now travels from Dev to Prod the same way, carried by an identity that is not a person. Which raises the question Sam has been waiting to ask all course: who is allowed on that road, which connectors may AWOM talk to, and how do we prove the whole thing is safe and of good quality? In the final module, Sam takes the lead on security, governance and quality, and we bring the whole Contoso story together.</p>
+<p>So the road is built: every change now travels from Dev to Prod the same way, carried by an identity that is not a person. Which raises the question Sam has been waiting to ask all along: who is allowed on that road, which connectors may AWOM talk to, and how do we prove the whole thing is safe and of good quality? In the final module, Sam takes the lead on security, governance and quality, and we bring the whole Contoso story together.</p>
 
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-10-alm-pipelines.html">Demo D10 · Solutions, env vars &amp; pipelines</a> adds env vars and connection references to ContosoAWOM, creates deployment settings, and deploys Dev → Test with Power Platform pipelines. <a href="../demos/demo-11-github-actions.html">Demo D11 · Source control &amp; GitHub Actions</a> exports, unpacks, reviews and releases with GitHub Actions, with Azure DevOps YAML alongside.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-10-alm-pipelines.html">Walkthrough D10 · Solutions, env vars &amp; pipelines</a> has you add env vars and connection references to ContosoAWOM, create deployment settings, and deploy Dev → Test with Power Platform pipelines. <a href="../demos/demo-11-github-actions.html">Walkthrough D11 · Source control &amp; GitHub Actions</a> has you export, unpack, review and release with GitHub Actions, with Azure DevOps YAML alongside.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

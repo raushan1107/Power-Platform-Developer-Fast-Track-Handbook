@@ -15,9 +15,9 @@
 <main>
 
 <div class="crumbs"><a href="index.html">Handbook</a> / Start here / Case study</div>
-<span class="kicker">Running case · read before class</span>
+<span class="kicker">Running case · read this first</span>
 <h1>Case study: Contoso Utilities</h1>
-<p class="lead">Let me introduce you to the company we'll be working for all day. Contoso Utilities runs water and power networks across four regions, and its field operations still run on paper, email and re-keying into IBM Maximo. Every module and demo in this handbook builds or reviews one part of their answer: the Asset &amp; Work Order Management (AWOM) solution.</p>
+<p class="lead">Let me introduce you to the company you'll be working for throughout this book. Contoso Utilities runs water and power networks across four regions, and its field operations still run on paper, email and re-keying into IBM Maximo. Every module and walkthrough in this handbook builds or reviews one part of their answer: the Asset &amp; Work Order Management (AWOM) solution.</p>
 
 <div class="meta-row">
   <span class="pill">Fictional company</span>
@@ -29,17 +29,17 @@
 <div class="box why">
   <h3>Why I use one running case</h3>
   <p>Here's the thing about architecture: it's all trade-offs, and trade-offs only make sense against real constraints. A legacy system of record. Poor mobile signal. A regulator. Regional managers who should not see each other's costs. A support team that has to keep it running long after the project party is over.</p>
-  <p>Toy examples hide all of that, so I gave us one company with all of those problems at once. Staying with Contoso all day lets each module build on the decisions of the one before, exactly as a real project does. By the end you'll know these people and their solution as well as you know your own.</p>
+  <p>Toy examples hide all of that, so I gave us one company with all of those problems at once. Staying with Contoso from start to finish lets each module build on the decisions of the one before, exactly as a real project does. By the end you'll know these people and their solution as well as you know your own.</p>
 </div>
 
 <!-- ===================================================== -->
 <h2 id="s1"><span class="num">C.1</span>The company and the story</h2>
 <div class="callout imagine"><div class="label">Picture this</div>
-<p>It's a wet Tuesday morning in Contoso's North region. Priya is kneeling next to a pump that is vibrating far more than it should. Her phone shows one bar of signal, so she does what she always does: she writes the reading on a paper form, takes a photo she'll probably forget to upload, and moves on to the next site. Three days later Marcus, the planner, types her handwriting into Maximo and guesses at one of the numbers. The repair needs a contractor, the quote is over budget, so it goes into Elena's inbox, where it sits behind two hundred other emails. By the time anyone acts, a customer has rung to say the water pressure has dropped.</p></div>
-<p>Nobody in that story did anything wrong. The process failed them. That is the starting point for everything we do in this course.</p>
+<p>It's a wet Tuesday in Contoso's North region. Priya is kneeling next to a pump that is vibrating far more than it should. Her phone shows one bar of signal, so she does what she always does: she writes the reading on a paper form, takes a photo she'll probably forget to upload, and moves on to the next site. Three days later Marcus, the planner, types her handwriting into Maximo and guesses at one of the numbers. The repair needs a contractor, the quote is over budget, so it goes into Elena's inbox, where it sits behind two hundred other emails. By the time anyone acts, a customer has rung to say the water pressure has dropped.</p></div>
+<p>Nobody in that story did anything wrong. The process failed them. That is the starting point for everything in this book.</p>
 <p><b>Contoso Utilities</b> is a regulated water and power utility with about 3,000 staff and four operating regions (North, South, East, West). It maintains pumps, transformers, valves, meters and pipeline segments: roughly 45,000 assets in the field.</p>
 <p><b>IBM Maximo</b> is the enterprise asset management (EAM) system of record for assets and work orders. If you've worked with Maximo you'll recognise the pattern: it works well for planners at a desk but badly for technicians in the field. The mobile client is slow on weak signal, and much of the inspection work is still on paper forms. Results are typed into Maximo days later, approvals happen by email, and managers find out about failing assets from customers.</p>
-<p>So the operations director has sponsored a programme to <b>modernise the front end</b> of field operations on Power Platform: inspections, work-order requests and approvals. Notice what they did <i>not</i> ask for. Maximo stays the system of record for the asset register and for executing work, and the new solution must integrate with it, not replace it. I like this brief, because it's the honest shape of most enterprise work I see: you rarely get to start from nothing. The pilot covers the <b>North and South</b> regions; East and West follow in phase 2.</p>
+<p>So the operations director has sponsored a programme to <b>modernise the front end</b> of field operations on Power Platform: inspections, work-order requests and approvals. Notice what they did <i>not</i> ask for. Maximo stays the system of record for the asset register and for executing work, and the new solution must integrate with it, not replace it. It's a good brief, because it's the honest shape of most enterprise work: you rarely get to start from nothing. The pilot covers the <b>North and South</b> regions; East and West follow in phase 2.</p>
 
 <div class="callout plain"><div class="label">In plain words</div><p>Power Platform owns the <i>fast, mobile, human</i> part (inspect, request, approve). Maximo owns the <i>record</i> (asset master, scheduled work, costs). Integration keeps them in step.</p></div>
 
@@ -53,7 +53,7 @@
   <li><b>Sam</b> is the platform admin and runs the Centre of Excellence. Sam has already cleaned up three regions' worth of shadow IT and would like not to do it again. Environments, DLP, pipelines and monitoring are Sam's world.</li>
   <li><b>Dev</b> is the pro developer. When a requirement needs a plug-in, a PCF control, an Azure Function or a CI pipeline, Dev gets the call, and Dev is the one who'll be paged if it breaks.</li>
 </ul>
-<p>And at the edge of the story sit the <i>contractors</i>, external firms who will one day see their assigned work through a portal. Here's the same cast in one table, with what each of them needs and the security role they'll end up with.</p>
+<p>And at the edge of the story sit the <i>contractors</i>, external firms who will later see their assigned work through a portal. Here's the same cast in one table, with what each of them needs and the security role they'll end up with.</p>
 <div class="table-wrap"><table>
 <tr><th>Person</th><th>Role</th><th>Needs</th><th>Uses</th><th>Security role</th></tr>
 <tr><td><b>Priya</b></td><td>Field Technician, North region</td><td>Inspect assets on a phone with poor signal; raise a work order on the spot; see only her region</td><td>AWOM Field Inspector (canvas)</td><td>AWOM Field Technician</td></tr>
@@ -61,12 +61,12 @@
 <tr><td><b>Elena</b></td><td>Ops Manager / Approver</td><td>Approve or reject work orders over the threshold quickly, from Teams or Outlook</td><td>Approvals in Teams/Outlook, Back Office, Asset Health report</td><td>AWOM Approver</td></tr>
 <tr><td><b>Sam</b></td><td>Platform Admin / CoE</td><td>Environments, DLP, security, pipelines, monitoring; keep the estate governed</td><td>Power Platform admin center (Inventory, Usage, Monitor), pipelines</td><td>AWOM Administrator (+ Power Platform admin)</td></tr>
 <tr><td><b>Dev</b></td><td>Pro developer</td><td>Build the plug-in, PCF control, Azure Function, custom connector, Service Bus integration; source control and CI</td><td>VS Code, PAC CLI, Azure, GitHub / Azure DevOps</td><td>System Customizer in Dev only</td></tr>
-<tr><td><i>Contractors</i></td><td>External maintenance firms</td><td>See and update the work orders assigned to them</td><td>Contractor Portal (Power Pages), discussed only</td><td>Web roles (Power Pages)</td></tr>
+<tr><td><i>Contractors</i></td><td>External maintenance firms</td><td>See and update the work orders assigned to them</td><td>Contractor Portal (Power Pages), design only</td><td>Web roles (Power Pages)</td></tr>
 </table></div>
 
 <!-- ===================================================== -->
 <h2 id="s3"><span class="num">C.3</span>Business problems</h2>
-<p>When I sit down with a team like Contoso's, the first thing I ask is "what actually hurts?" Here's what they told us. Read it slowly; each problem quietly turns into a design decision later in the book.</p>
+<p>When you sit down with a team like Contoso's, the first question to ask is "what actually hurts?" Here's what they told us. Read it slowly; each problem quietly turns into a design decision later in the book.</p>
 <ol>
   <li><b>Paper inspections.</b> Results reach Maximo 2–5 days late; photos are lost; handwriting is misread.</li>
   <li><b>Email approvals.</b> Work over budget waits in inboxes; there is no audit trail of who approved what and why.</li>
@@ -82,15 +82,15 @@
 <h2 id="s4"><span class="num">C.4</span>Requirements R-01 to R-12</h2>
 <p>Problems are where a project starts; requirements are what we can actually design against. Marcus, Elena and Sam worked with the business analyst to turn the pain above into twelve requirements. You'll see these IDs all over the handbook, so it's worth getting to know them now. F = functional, NFR = non-functional. Priority uses MoSCoW. R-07 is the worked example in <a href="modules/01-design-principles.html">Module 01</a>.</p>
 <div class="table-wrap"><table>
-<tr><th>ID</th><th>Requirement</th><th>Type</th><th>Priority</th><th>Where in the course</th></tr>
+<tr><th>ID</th><th>Requirement</th><th>Type</th><th>Priority</th><th>Where in the book</th></tr>
 <tr><td><b>R-01</b></td><td>Assets and locations are mastered in Maximo and available in Dataverse. Sync is idempotent (upsert on <code>cu_maximoassetid</code> alternate key), nightly plus on demand.</td><td>F</td><td>Must</td><td>M2, M5 · D2, D8</td></tr>
 <tr><td><b>R-02</b></td><td>As a technician, I record an inspection on my phone: asset, date, result (Pass / Minor Issue / Major Issue / Fail), reading, notes and photo.</td><td>F</td><td>Must</td><td>M3 · D3</td></tr>
 <tr><td><b>R-03</b></td><td>Inspections and work-order drafts can be created with no signal and synchronise automatically when the device is back online.</td><td>NFR</td><td>Must</td><td>M2, M3 · D3</td></tr>
-<tr><td><b>R-04</b></td><td>Each asset shows a health score (0–100) and an external risk score. Managers see asset health trends per region.</td><td>F</td><td>Should</td><td>M5 · D6, D7 (Power BI discussed)</td></tr>
+<tr><td><b>R-04</b></td><td>Each asset shows a health score (0–100) and an external risk score. Managers see asset health trends per region.</td><td>F</td><td>Should</td><td>M5 · D6, D7 (Power BI covered in the module)</td></tr>
 <tr><td><b>R-05</b></td><td>Technicians see only assets, inspections and work orders in their own region. Planners and approvers see all pilot regions.</td><td>NFR (security)</td><td>Must</td><td>M2, M8 · D12</td></tr>
 <tr><td><b>R-06</b></td><td>Work orders follow the lifecycle Draft → Submitted → Approved / Rejected → Scheduled → In Progress → Completed (or Cancelled). A work order can never be raised against a Retired asset, whatever app or API is used.</td><td>F</td><td>Must</td><td>M4 · D5</td></tr>
 <tr><td><b>R-07</b></td><td>"As a field technician, I want to raise a work order from an inspection when the result is <i>Major Issue</i> or <i>Fail</i>, so that repairs start the same day. Work orders over $5,000 need Ops Manager approval. Approved orders must appear in Maximo within 15 minutes. Must work with poor signal."</td><td>F + NFR</td><td>Must</td><td>M1 (worked example), M4, M5 · D1, D4, D5, D8</td></tr>
-<tr><td><b>R-08</b></td><td>External contractors can view and update the status of work orders assigned to their company, and nothing else.</td><td>F</td><td>Could (phase 2)</td><td>M2 (discussed)</td></tr>
+<tr><td><b>R-08</b></td><td>External contractors can view and update the status of work orders assigned to their company, and nothing else.</td><td>F</td><td>Could (phase 2)</td><td>M2 (design only)</td></tr>
 <tr><td><b>R-09</b></td><td>Estimated cost is visible and editable only by planners and administrators, read-only for approvers, hidden from technicians and contractors.</td><td>NFR (security)</td><td>Must</td><td>M8 · D12</td></tr>
 <tr><td><b>R-10</b></td><td>Every integration call is logged with a correlation ID. Failures are retried automatically; unrecoverable failures alert the support team within 15 minutes. Maximo outages must not block technicians.</td><td>NFR (reliability)</td><td>Must</td><td>M4, M5, M6 · D4, D8</td></tr>
 <tr><td><b>R-11</b></td><td>Changes reach Test and Production only through automated pipelines with approval; no direct customisation in Production. Environment-specific settings (threshold, URLs, emails, secrets) are configured per environment, not in code.</td><td>NFR (ALM)</td><td>Must</td><td>M7 · D10, D11</td></tr>
@@ -107,7 +107,7 @@
 <tr><td>Approvals per day (over threshold)</td><td>~40</td><td>~90</td></tr>
 <tr><td>Maximo availability</td><td colspan="2">Weekly 2-hour maintenance window; REST API rate-limited</td></tr>
 </table></div>
-<p>I always ask for numbers early, because they change designs. These volumes drive decisions in Module 06: gallery delegation for 22,000+ assets, Dataverse request consumption by flows, and the asynchronous Maximo pattern. A design that is fine for 280 technicians can fall over at 600, and you want to know that on a whiteboard, not in production.</p>
+<p>Ask for numbers early, because they change designs. These volumes drive decisions in Module 06: gallery delegation for 22,000+ assets, Dataverse request consumption by flows, and the asynchronous Maximo pattern. A design that is fine for 280 technicians can fall over at 600, and you want to know that on a whiteboard, not in production.</p>
 
 <p>So we have the people, the pain and the requirements. Here's the shape of the answer the team settled on. Don't worry if parts of it look unfamiliar yet; every box in this picture gets its own module.</p>
 
@@ -259,7 +259,7 @@
 
 <!-- ===================================================== -->
 <h2 id="s7"><span class="num">C.7</span>Component inventory</h2>
-<p>This is the parts list: everything the team builds, which solution it lives in, and the demo where I show it to you. Dev keeps a version of this table in the repository, and Sam uses it to check that nothing ships without an owner.</p>
+<p>This is the parts list: everything the team builds, which solution it lives in, and the walkthrough where you build or see it. Dev keeps a version of this table in the repository, and Sam uses it to check that nothing ships without an owner.</p>
 <div class="table-wrap"><table>
 <tr><th>Component</th><th>Type</th><th>Solution segment</th><th>Built / shown in</th></tr>
 <tr><td>Publisher <i>Contoso Utilities</i> (<code>contosoutilities</code>, prefix <code>cu</code>, choice prefix 41,520)</td><td>Publisher</td><td>all</td><td>D2</td></tr>
@@ -278,14 +278,14 @@
 <tr><td>Service endpoint → <code>sb-contoso-awom-dev</code> / <code>workorder-events</code></td><td>Dataverse service endpoint (async step on cu_status)</td><td><code>ContosoAWOM_Integration</code></td><td>D8</td></tr>
 <tr><td><code>func-contoso-awom-dev</code> (.NET 8 isolated): risk API, simulated Maximo, <code>ProcessWorkOrderEvent</code></td><td>Azure Function App</td><td>Azure (<code>rg-contoso-awom-dev</code>)</td><td>D6, D8</td></tr>
 <tr><td><code>kv-contoso-awom-dev</code></td><td>Azure Key Vault</td><td>Azure</td><td>D10</td></tr>
-<tr><td>Contractor Portal, Asset Health report, Maintenance Assistant agent</td><td>Power Pages, Power BI, Copilot Studio</td><td>separate / future</td><td>discussed (M2, M5)</td></tr>
+<tr><td>Contractor Portal, Asset Health report, Maintenance Assistant agent</td><td>Power Pages, Power BI, Copilot Studio</td><td>separate / future</td><td>design only (M2, M5)</td></tr>
 </table></div>
-<div class="callout tip"><div class="label">Segmented vs single solution</div><p>The production design uses four segmented solutions (Core, Apps, Automation, Integration) so each layer can be released on its own. To keep the demos fast, the demos use a <b>single <code>ContosoAWOM</code> solution</b>. Module 07 explains when to segment and how dependencies flow (Core has no dependencies; the others depend on Core).</p></div>
+<div class="callout tip"><div class="label">Segmented vs single solution</div><p>The production design uses four segmented solutions (Core, Apps, Automation, Integration) so each layer can be released on its own. To keep the walkthroughs fast, they use a <b>single <code>ContosoAWOM</code> solution</b>. Module 07 explains when to segment and how dependencies flow (Core has no dependencies; the others depend on Core).</p></div>
 
 <h3>Environments</h3>
 <div class="table-wrap"><table>
 <tr><th>Environment</th><th>Type</th><th>Purpose</th></tr>
-<tr><td><code>Contoso-AWOM-Dev</code></td><td>Sandbox or managed developer environment</td><td>Unmanaged development; all demos run here</td></tr>
+<tr><td><code>Contoso-AWOM-Dev</code></td><td>Sandbox or managed developer environment</td><td>Unmanaged development; all walkthroughs run here</td></tr>
 <tr><td><code>Contoso-AWOM-Test</code></td><td>Sandbox (Managed Environment)</td><td>Managed solution; automated tests</td></tr>
 <tr><td><code>Contoso-AWOM-UAT</code></td><td>Sandbox (optional)</td><td>User acceptance with personas</td></tr>
 <tr><td><code>Contoso-AWOM-Prod</code></td><td>Production, Managed Environment</td><td>Live; checker enforcement Block; strict DLP</td></tr>
@@ -294,10 +294,10 @@
 </table></div>
 
 <!-- ===================================================== -->
-<h2 id="s8"><span class="num">C.8</span>How each module and demo touches the case</h2>
+<h2 id="s8"><span class="num">C.8</span>How each module and walkthrough touches the case</h2>
 <p>Finally, here's how the story unfolds across the book. Each module answers one question Contoso is asking, in roughly the order a real project would ask it.</p>
 <div class="table-wrap"><table>
-<tr><th>Module</th><th>Question it answers for Contoso</th><th>Demo(s)</th><th>Requirements</th></tr>
+<tr><th>Module</th><th>Question it answers for Contoso</th><th>Walkthrough(s)</th><th>Requirements</th></tr>
 <tr><td><a href="modules/01-design-principles.html">01 Design principles</a></td><td>How do we turn R-07 into explicit, recorded design decisions?</td><td><a href="demos/demo-01-requirements-to-design.html">D1</a></td><td>R-07</td></tr>
 <tr><td><a href="modules/02-solution-architecture.html">02 Solution architecture</a></td><td>Which components, which data model and ownership, which environments?</td><td><a href="demos/demo-02-dataverse-model-environments.html">D2</a></td><td>R-01, R-03, R-05, R-08</td></tr>
 <tr><td><a href="modules/03-power-apps-best-practices.html">03 Power Apps</a></td><td>How do we build Field Inspector and Back Office so they stay maintainable and fast?</td><td><a href="demos/demo-03-canvas-components-powerfx.html">D3</a></td><td>R-02, R-03</td></tr>
@@ -315,12 +315,12 @@
   <p>UI: R-02, R-03, R-04. Data: R-01, R-06. Logic: R-06, R-07. Integration: R-01, R-07, R-10. Security: R-05, R-08, R-09. ALM/quality: R-11, R-12. R-07 touches almost every bucket, which is why Module 01 uses it as the worked example. Design R-05 (security model) and R-01 (data ownership and keys) first: they shape the data model, and the data model is the hardest thing to change later.</p></details>
 </details>
 
-<div class="callout trainer"><div class="label">From the trainer</div><p>Keep this page open in a second tab during class. When I build something in a demo, find it in the component inventory and ask yourself which requirement it serves. If a component serves no requirement, it is a candidate for KISS. That one habit will save your support team more pain than any clever pattern.</p></div>
+<div class="callout trainer"><div class="label">From the field</div><p>Keep this page open in a second tab while you study. Whenever you build something in a walkthrough, find it in the component inventory and ask yourself which requirement it serves. If a component serves no requirement, it is a candidate for KISS. That one habit will save your support team more pain than any clever pattern.</p></div>
 
-<p>That's our company and our cast. In Module 01 we join the team on the first morning of the project, when Marcus hands over requirement R-07 and asks the question every architect hears sooner or later: "So, where do we start?"</p>
+<p>That's our company and our cast. In Module 01 we join the team at the very start of the project, when Marcus hands over requirement R-07 and asks the question every architect hears sooner or later: "So, where do we start?"</p>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

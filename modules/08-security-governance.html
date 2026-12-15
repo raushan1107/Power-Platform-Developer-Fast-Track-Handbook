@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>08 · Security, Governance, Quality, and Course Review</title>
+<title>08 · Security, Governance, Quality, and Putting It All Together</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/site.css">
@@ -16,23 +16,40 @@
 
 <div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 08</div>
 <span class="kicker">Module 08 · Security, governance and quality</span>
-<h1>Security, Governance, Quality, and Course Review</h1>
-<p class="lead">We have reached the last module, and I have saved one of my favourite conversations for it. Security, governance and quality are not a phase at the end of the project. They are design decisions, like the data model. In this module I'll show you how the layers of Power Platform security fit together, how data policies and Managed Environments keep an estate safe at scale, and how to prove quality with checkers and tests. Then we will step back together and look at the whole Contoso story, from the first whiteboard to production.</p>
+<h1>Security, Governance, Quality, and Putting It All Together</h1>
+<p class="lead">This is the last module, and I have saved one of my favourite topics for it. Security, governance and quality are not a phase at the end of the project. They are design decisions, like the data model. In this module I'll show you how the layers of Power Platform security fit together, how data policies and Managed Environments keep an estate safe at scale, and how to prove quality with checkers and tests. Then we will step back and look at the whole Contoso story, from the first whiteboard to production.</p>
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer / platform owner</span>
-  <span class="pill">Demo: <a href="../demos/demo-12-security-dlp-checker.html">D12 · Security, DLP &amp; Solution Checker</a></span>
+  <span class="pill">Walkthrough: <a href="../demos/demo-12-security-dlp-checker.html">D12 · Security, DLP &amp; Solution Checker</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
 <div class="callout imagine"><div class="label">The story so far · the week before Prod sign-off</div>
-<p>AWOM is fast (Module 06) and it ships through a proper pipeline (Module 07). Elena is ready to sign off for production. Then three messages arrive in Sam's inbox on the same morning.</p>
-<p>Priya writes: "I've been moved to the South crew, but the app still only shows me North assets." A contractor-facing team lead asks why one of their makers can see the estimated cost of every work order in the region, when even some planners cannot. And the weekly governance digest shows a flow in someone's developer environment that copies inspection notes, photos included, to a personal cloud storage account "so I can look at them at home".</p>
+<p>AWOM is fast (Module 06) and it ships through a proper pipeline (Module 07). Elena is ready to sign off for production. Then three messages arrive in Sam's inbox on the same day.</p>
+<p>Priya writes: "I've been moved to the South crew, but the app still only shows me North assets." Elena asks why a maker who builds small apps for the field crews can see the estimated cost of every work order in the region, when even some planners cannot. And the weekly governance digest shows a flow in someone's developer environment that copies inspection notes, photos included, to a personal cloud storage account "so I can look at them at home".</p>
 <p>Nobody did anything malicious. Each of those is a perfectly ordinary thing for a busy person to do. This is exactly the kind of problem this module is about: not hackers, but the gap between what people can do and what they should be able to do. Let's close it, layer by layer, and then let's make sure we can prove AWOM is good enough to run for years.</p></div>
 
 <div class="box why">
   <h3>Why should you care?</h3>
-  <p>In my experience the two most expensive Power Platform incidents are both governance failures. The first is a data leak: a flow that copies customer data to a personal Dropbox, or an app shared with "Everyone". The second is an unmaintainable estate: 4,000 orphaned apps in the Default environment and nobody knows which ones matter. Both are prevented by design, not by heroics. If you run an app-support team, as many of you do, you inherit whatever governance was (or was not) designed in. I would much rather you designed it.</p>
+  <p>Two of the most expensive kinds of Power Platform incident are both governance failures. The first is a data leak: a flow that copies customer data to a personal Dropbox, or an app shared with "Everyone". The second is an unmaintainable estate: 4,000 orphaned apps in the Default environment and nobody knows which ones matter. Both are prevented by design, not by heroics. If you also support what gets built, you inherit whatever governance was (or was not) designed in. I would much rather you designed it.</p>
+</div>
+
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>Security and governance problems on enterprise projects rarely look like attacks. They look like an access ticket nobody can diagnose ("the app is empty for me"), a sensitive column such as cost or salary visible to people who should never see it, a flow quietly copying customer or asset data to a personal account, a DLP change that suspends production flows overnight, or an auditor asking who can see what and nobody being able to answer. Add an estate of orphaned apps and untested releases, and support spends its time firefighting instead of improving anything.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>"Sharing the app gives people access. Give the users System Administrator in Test so nothing gets in the way, and we'll tighten it before go-live. Governance is the admin team's problem. We tested it: I clicked through it yesterday."</div>
+    <div><b>Architect mindset</b>"Access is designed in layers: Entra groups, environments, business units, least-privilege roles, teams, column security and DLP, each with a clear owner. Guardrails are set once at platform level so every solution inherits them. Quality is proven by automated gates (checkers, unit tests, UI tests) on every release, not by one person's click-through."</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>For each persona, which Entra group, business unit, security role and access level gives them exactly what they need, and nothing more?</li>
+    <li>Which columns are sensitive (cost, personal data, commercial terms), and how are they protected when the same table is used by apps, flows, reports and integrations?</li>
+    <li>Which connectors may this solution and its makers use together, which DLP policies apply to its environments, and what breaks if those policies change?</li>
+    <li>When a user reports "I can't see it", what is the support team's layer-by-layer diagnosis, and is it written down?</li>
+    <li>Which quality gates must every release pass automatically before it reaches Prod, and who owns the apps and flows when their maker leaves?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -43,14 +60,14 @@
     <li>Design a data loss prevention (DLP) policy set (tenant and environment) and predict its impact on existing apps and flows.</li>
     <li>Choose governance controls: Managed Environments features, tenant settings, environment routing and a CoE operating model supported by the admin center's Inventory, Usage, Monitor and Actions.</li>
     <li>Build a quality gate: Solution Checker, App/Flow checker, Playwright UI tests, plug-in unit tests, integration tests, UAT and living documentation.</li>
-    <li>Summarise the whole course as one end-to-end architecture for Contoso AWOM.</li>
+    <li>Summarise the whole handbook as one end-to-end architecture for Contoso AWOM.</li>
   </ul>
 </div>
 
 <!-- ===================================================== -->
 <h2 id="s1"><span class="num">08.1</span>The security model in one picture</h2>
 <p>Think about how you get into a secure building. A badge gets you through the front door, a different card opens your floor, a key opens one office, and a locked drawer in that office holds the payroll file. Power Platform security works the same way: it is <b>layered</b>. Each layer answers a different question, and a user must pass every layer to see a value.</p>
-<p>That gives you a support superpower. When something is "not working", the fastest diagnosis is to walk down the layers in order, exactly like you would check a user's Maximo security group before debugging the application. Sam will do exactly that with each of this morning's three messages.</p>
+<p>That gives you a support superpower. When something is "not working", the fastest diagnosis is to walk down the layers in order, exactly like you would check a user's Maximo security group before debugging the application. Sam will do exactly that with each of the three messages.</p>
 
 <figure class="fig">
   <div class="canvas">
@@ -188,7 +205,7 @@
 </figure>
 
 <h3>The AWOM role matrix</h3>
-<p>Now let's make it concrete for our four people. Each persona you have met in this course gets exactly one role. Four roles, each built as a <b>copy of Basic User</b> (or of the slimmer <i>App Opener</i> role when you want strict least privilege) and stored in <code>ContosoAWOM_Core</code>. The full privilege list is in <a href="../code/security/awom-role-matrix.csv">code/security/awom-role-matrix.csv</a>.</p>
+<p>Now let's make it concrete for our four people. Each persona you have met in this handbook gets exactly one role. Four roles, each built as a <b>copy of Basic User</b> (or of the slimmer <i>App Opener</i> role when you want strict least privilege) and stored in <code>ContosoAWOM_Core</code>. The full privilege list is in <a href="../code/security/awom-role-matrix.csv">code/security/awom-role-matrix.csv</a>.</p>
 
 <div class="table-wrap"><table>
 <tr><th>Table</th><th>AWOM Field Technician<br><small>Priya</small></th><th>AWOM Planner<br><small>Marcus</small></th><th>AWOM Approver<br><small>Elena</small></th><th>AWOM Administrator<br><small>Sam</small></th></tr>
@@ -392,7 +409,7 @@
 </ol>
 <p>Column security is enforced by the server, for every client: model-driven forms show a lock icon and an empty value, canvas apps receive blank, and the Web API returns no value. System Administrators always see secured columns. Newer releases also add <b>masking</b> options for secured columns (show a masked value instead of empty); check Learn for availability in your region.</p>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600 (now AB-400 / AB-100)</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400 (now AB-400 / AB-100)</div>
 <p>"Users must see the work order but not the cost" → column security profile. "Users must see only their region" → BU + access level (+ owner teams). "One external auditor must see one record" → share. "Managers see their team's records" → hierarchy security. Learn to map wording to the layer.</p></div>
 
 <!-- ===================================================== -->
@@ -407,7 +424,7 @@
 <tr><td>Managed Environment control</td><td>Sharing limits (no security groups, max N individuals)</td><td>Role-based, governed by role assignment</td></tr>
 </table></div>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>Teach your support team this one sentence: "<b>The app is the door, the role is the key.</b>" When a user says "the app is empty", check the role and BU before you debug the app.</p></div>
 
 <h3>Application users (service principals)</h3>
@@ -500,7 +517,7 @@
 <h3>DLP impact on existing apps and flows</h3>
 <p>So Sam tightens the policy. Before clicking Save, though, there is something every admin must understand, because it is how a security fix turns into a production outage. DLP is enforced at design time (maker cannot save a violating flow) and on existing assets in the background. When a new or changed policy is saved, it cascades to every environment; each app, flow and agent is re-evaluated, and violators are put in a <b>suspended</b> (quarantine) state so they cannot run. If a whole connector is blocked, its connections are disabled and running resources that use them fail. Owners are notified. Nothing is deleted, but production stops. Enforcement is usually complete within an hour and can take up to 24 hours in very large tenants, so do not expect an instant effect, and do not assume a quiet first hour means "no impact".</p>
 
-<div class="callout trap"><div class="label">Common trap</div><p>Changing the tenant policy on a Friday afternoon. Always run an <b>impact analysis</b> first: list every flow and app that uses the connectors you are moving (admin center <b>Inventory</b>, or admin PowerShell / the Power Platform API), notify owners, then apply out of hours. Record the change in the CAB log.</p></div>
+<div class="callout trap"><div class="label">Common trap</div><p>Changing the tenant policy late on a Friday. Always run an <b>impact analysis</b> first: list every flow and app that uses the connectors you are moving (admin center <b>Inventory</b>, or admin PowerShell / the Power Platform API), notify owners, then apply out of hours. Record the change in the CAB log.</p></div>
 
 <div class="callout plain"><div class="label">In plain words · if you know Nintex</div><p>DLP is the platform-wide version of "which actions and connections are allowed in this workflow designer". The difference is that Power Platform applies it to every app, flow and agent in the environment at once, including ones built before the policy existed.</p></div>
 
@@ -664,9 +681,7 @@
   <li><b>Build</b> in a routed developer environment, using the AWOM UI Kit and vetted connectors.</li>
   <li><b>Graduate</b>: when an asset becomes team- or business-critical, it moves into a solution with an owner, a support model, ALM and a production Managed Environment.</li>
 </ol>
-<p>A <b>fusion team</b> combines business makers (domain knowledge, fast iteration), pro developers (plug-ins, PCF, Azure, connectors) and IT (security, ALM, operations). At Contoso, Priya's supervisor prototyped the inspection app, Dev built the plug-in and the Risk API, and Sam owns the environments, DLP and pipelines. That is the team you have watched work together through this whole course.</p>
-
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own experience of a governance or CoE programme, for example how a maker-built Nintex workflow or Power App "graduated" into a supported solution, and what made it work.]</p></div>
+<p>A <b>fusion team</b> combines business makers (domain knowledge, fast iteration), pro developers (plug-ins, PCF, Azure, connectors) and IT (security, ALM, operations). At Contoso, Priya's supervisor prototyped the inspection app, Dev built the plug-in and the Risk API, and Sam owns the environments, DLP and pipelines. That is the team you have watched work together through this whole handbook.</p>
 
 <!-- ===================================================== -->
 <h2 id="s8"><span class="num">08.8</span>Quality: Solution Checker, App Checker, Flow checker</h2>
@@ -704,7 +719,7 @@ pac solution check --path .\out\ContosoAWOM.zip --outputDirectory .\out\checker 
 
 <!-- ===================================================== -->
 <h2 id="s9"><span class="num">08.9</span>Testing approaches</h2>
-<p>A checker tells you the code follows the rules. Only a test tells you it does what Priya, Marcus and Elena need. A pattern I see again and again in low-code teams is "testing" that means one person clicking through the app the afternoon before go-live. Let's do better, using the same pyramid you would use for any .NET application:</p>
+<p>A checker tells you the code follows the rules. Only a test tells you it does what Priya, Marcus and Elena need. A common pattern in low-code teams is "testing" that means one person clicking through the app the day before go-live. Let's do better, using the same pyramid you would use for any .NET application:</p>
 
 <figure class="fig">
   <div class="canvas">
@@ -817,7 +832,7 @@ public void Create_On_Retired_Asset_Is_Blocked()
       <rect x="700" y="30" width="110" height="64" rx="10" class="s-amber-soft"/><text x="755" y="58" text-anchor="middle" class="s-amber" font-weight="700">Prod</text><text x="755" y="76" text-anchor="middle" class="s-ink2" font-size="11">approval + Block</text>
       <g class="s-ink-st" stroke-width="2"><path d="M120 62 L140 62" marker-end="url(#a8e)"/><path d="M262 62 L282 62" marker-end="url(#a8e)"/><path d="M404 62 L424 62" marker-end="url(#a8e)"/><path d="M546 62 L566 62" marker-end="url(#a8e)"/><path d="M678 62 L698 62" marker-end="url(#a8e)"/></g>
       <text x="410" y="128" text-anchor="middle" class="s-ink2">Every gate can stop the release. Managed Environment enforcement in Prod repeats the checker gate at import time.</text>
-      <text x="410" y="150" text-anchor="middle" class="s-ink3" font-size="11.5">Pipeline mechanics: Module 07 and Demos D10/D11.</text>
+      <text x="410" y="150" text-anchor="middle" class="s-ink3" font-size="11.5">Pipeline mechanics: Module 07 and Walkthroughs D10/D11.</text>
     </g>
   </svg>
   </div>
@@ -858,12 +873,12 @@ public void Create_On_Retired_Asset_Is_Blocked()
 </div>
 
 <!-- ===================================================== -->
-<h2 id="s12"><span class="num">08.12</span>Course review</h2>
+<h2 id="s12"><span class="num">08.12</span>Putting it all together</h2>
 <p>Let's go back to where we started. In Module 01, Contoso Utilities had a problem you have probably lived yourself: field crews on paper and spreadsheets, approvals buried in email chains, and IBM Maximo as a system of record that nobody wanted to touch. Priya wanted to record an inspection without driving back to the depot. Marcus wanted to plan work he could actually see. Elena wanted to approve spend without chasing anyone. Sam wanted a platform that would not turn into another estate of orphaned apps. And Dev wanted to build it properly.</p>
 <p>Eight modules later, every one of them has what they asked for. Eight modules, one case. Here is the whole journey on one page.</p>
 
 <div class="table-wrap"><table>
-<tr><th>#</th><th>Module</th><th>The big idea</th><th>Contoso artefacts</th><th>Demos</th></tr>
+<tr><th>#</th><th>Module</th><th>The big idea</th><th>Contoso artefacts</th><th>Walkthroughs</th></tr>
 <tr><td>01</td><td><a href="01-design-principles.html">Design principles</a></td><td>SoC, modularity, reuse, loose coupling, DRY, KISS apply to low-code; decisions are recorded (SDD, ADR)</td><td>R-07 decision table, ADR-0003</td><td>D1</td></tr>
 <tr><td>02</td><td><a href="02-solution-architecture.html">Solution architecture</a></td><td>Pick components per requirement; model data with ownership and relationship behaviour; choose integration patterns and an environment strategy</td><td>5 tables, segmented solutions, 5 environments</td><td>D2</td></tr>
 <tr><td>03</td><td><a href="03-power-apps-best-practices.html">Power Apps best practices</a></td><td>Component libraries, naming, named formulas, model-driven forms/views/business rules, performance</td><td>Field Inspector, AWOM UI Kit, Back Office</td><td>D3</td></tr>
@@ -927,11 +942,11 @@ public void Create_On_Retired_Asset_Is_Blocked()
     <text x="410" y="496" text-anchor="middle" class="s-ink2" font-size="11.5">Contoso Baseline DLP · Managed Environment (checker = Block) · admin center Inventory · Playwright UI tests + unit tests</text>
   </svg>
   </div>
-  <figcaption><b>Figure 8.10 · Contoso AWOM, end to end.</b> Every box was covered by a module and most by a demo. Read it top-down as Priya's inspection becoming Elena's approval and a Maximo work order; read it bottom-up as Sam's operations team keeping it all healthy.</figcaption>
+  <figcaption><b>Figure 8.10 · Contoso AWOM, end to end.</b> Every box was covered by a module and most by a walkthrough. Read it top-down as Priya's inspection becoming Elena's approval and a Maximo work order; read it bottom-up as Sam's operations team keeping it all healthy.</figcaption>
 </figure>
 
 <h3>Ten key takeaways</h3>
-<p>If you remember nothing else from our time together, remember these ten:</p>
+<p>If you remember nothing else from this handbook, remember these ten:</p>
 <ol>
   <li><b>Design before you build.</b> The six principles are review questions for every artefact.</li>
   <li><b>Pick components by requirement, not by habit.</b> Canvas for task and mobile, model-driven for data-dense back office, Pages for external, Copilot Studio for conversation.</li>
@@ -945,12 +960,13 @@ public void Create_On_Retired_Asset_Is_Blocked()
   <li><b>Quality is automated.</b> Checker gates, unit tests, Playwright UI tests, and docs that live in the repo.</li>
 </ol>
 
-<h3>Next steps</h3>
-<p>The course ends here, but your journey does not. Here is where I would go next:</p>
+<h3>Where to go next</h3>
+<p>The handbook ends here, but your journey does not. Here is where I would go next:</p>
 <div class="table-wrap"><table>
 <tr><th>Next step</th><th>Why</th><th>Where</th></tr>
-<tr><td><b>AB-400T00</b> hands-on labs</td><td>Build the pro-code pieces yourself: plug-ins, PCF, custom connectors, Azure integration, AI extensions</td><td>Your scheduled lab course; course page on Microsoft Learn</td></tr>
-<tr><td><b>AB-400</b> exam → Microsoft Certified: Power Platform Developer Associate</td><td>Validates the developer skills of Modules 03–07, now including AI in solution logic. AB-400 replaced PL-400 (PL-400 retired on 30 October 2026); AB-400T00 is its course</td><td>Microsoft Learn: exam AB-400 and the Power Platform Developer Associate certification</td></tr>
+<tr><td>Finish the <b>walkthroughs</b></td><td>If you followed only the Essential path (D2, D3, D4, D6, D7, D10, D11), come back for the Deep dives (D1, D5, D8, D9, D12). Doing them in your own developer environment is what turns the ideas in these modules into habits</td><td><a href="../assets.html">Ready-made assets</a> and the walkthrough pages</td></tr>
+<tr><td>Microsoft Learn hands-on training</td><td>Build the pro-code pieces yourself in guided exercises: plug-ins, PCF, custom connectors, Azure integration, AI extensions</td><td>Microsoft Learn: the learning paths listed on the AB-400 exam page</td></tr>
+<tr><td><b>AB-400</b> exam → Microsoft Certified: Power Platform Developer Associate</td><td>Validates the developer skills of Modules 03–07, now including AI in solution logic. AB-400 replaced PL-400 (PL-400 retired on 30 October 2026)</td><td>Microsoft Learn: exam AB-400 and the Power Platform Developer Associate certification</td></tr>
 <tr><td><b>AB-100</b> exam → Agentic AI Business Solutions Architect Expert</td><td>The architect-level path for the skills of Modules 01, 02, 06–08 applied to AI and agent-based solutions. PL-600 (Power Platform Solution Architect) retired on 30 June 2026</td><td>Microsoft Learn: exam AB-100 (course AB-100T00)</td></tr>
 <tr><td>Power Platform well-architected</td><td>Reliability, security, operational excellence, performance and experience pillars, with assessments</td><td>Microsoft Learn</td></tr>
 <tr><td>Apply it at work</td><td>Run the anti-pattern review (Module 01) and the security layer walk (Figure 8.1) on one existing production app</td><td>Your own estate, with your support team</td></tr>
@@ -965,13 +981,13 @@ public void Create_On_Retired_Asset_Is_Blocked()
 <div class="callout imagine"><div class="label">Epilogue · six months after go-live</div>
 <p>It is a quiet Monday at Contoso Utilities. Priya finishes an inspection at a South region valve, marks it as a Major Issue, and raises a work order before she is back in the van. Marcus sees it in his planning view a moment later and schedules a crew. The estimated cost is above the threshold, so Elena gets an approval in Teams and approves it from her phone. The work order lands in Maximo, and the correlation ID ties every step together in Application Insights. Sam glances at the weekly digest: no suspended flows, no orphaned apps. Dev is reviewing a pull request for the next release. Nobody is firefighting. That is what good architecture feels like from the inside: boring, in the best possible way.</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer · a closing word</div>
-<p>Thank you for spending this time with me. You came into this course already knowing how enterprise systems behave in real life: the upgrades, the integrations, the 2 a.m. tickets. My hope is that you leave it with a shared vocabulary and a set of patterns to bring that experience to Power Platform. Take one existing app back to your team this week, walk it through the layers and the anti-patterns, and see what you find. And when you build the next solution, design it so that the person supporting it in five years will thank you. That person might be you.</p></div>
+<div class="callout trainer"><div class="label">From the field · a closing word</div>
+<p>Thank you for working through this handbook. You probably came to it already knowing how enterprise systems behave in real life: the upgrades, the integrations, the 2 a.m. tickets. My hope is that you finish it with a shared vocabulary and a set of patterns to bring that experience to Power Platform. Pick one existing app in your own estate this week, walk it through the layers and the anti-patterns, and see what you find. And when you build the next solution, design it so that the person supporting it in five years will thank you. That person might be you.</p></div>
 
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-12-security-dlp-checker.html">Demo D12 · Security, DLP &amp; Solution Checker</a> builds the AWOM roles and column security, creates the Contoso Baseline policy and watches a flow get blocked, then runs Solution Checker and an automated Playwright UI test. Assets: <a href="../code/security/README.md">code/security</a>, <a href="../code/testing/README.md">code/testing</a>, and <a href="../assets.html">Ready-made assets</a>.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-12-security-dlp-checker.html">Walkthrough D12 · Security, DLP &amp; Solution Checker</a> has you build the AWOM roles and column security, create the Contoso Baseline policy and watch a flow get blocked, then run Solution Checker and an automated Playwright UI test, all in your own developer environment. Assets: <a href="../code/security/README.md">code/security</a>, <a href="../code/testing/README.md">code/testing</a>, and <a href="../assets.html">Ready-made assets</a>.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

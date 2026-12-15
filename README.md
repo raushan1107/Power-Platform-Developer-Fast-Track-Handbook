@@ -4,20 +4,20 @@ A fast-track handbook for experienced makers and developers who want to think an
 
 **Read it online:** https://raushan1107.github.io/Power-Platform-Developer-Fast-Track-Handbook/
 
-Instructor: Raushan Ranjan
+Author: Raushan Ranjan
 
 ## What's inside
 | Path | Contents |
 |---|---|
-| `index.html` | Start here: mental map, learning path, objectives |
+| `index.html` | Start here: the professional mindset, mental map and learning path |
 | `case-study.html` | Contoso Utilities (fictional): one solution used in every module |
-| `setup.html` | Prerequisites and environment setup for the demos |
+| `setup.html` | Set up your own practice environment |
 | `modules/01–08` | **Learn:** design principles, solution architecture, apps & flows, Dataverse logic, extensibility (plug-ins, custom connectors, PCF, Azure), scale & performance, ALM, security & governance |
-| `demos/demo-01–12` | **Demonstrate:** step-by-step demo scripts with talk track, expected results and troubleshooting |
+| `demos/demo-01–12` | **Walkthroughs:** step-by-step exercises you do in your own environment, with expected results and troubleshooting |
 | `assets.html`, `code/` | **Keep:** ready-made prompts, Power Fx, flows, C# plug-in, Azure Function, connector definitions, PCF, ALM pipelines, tests |
 | `cheat-sheet.html`, `glossary.html`, `references.html` | Quick reference |
 
-Fast path: modules 01, 02, 05 and 07 plus demos D2, D3+D4, D6+D7 and D10+D11. Everything else is there when you want depth.
+Essential path: walkthroughs D2, D3, D4, D6, D7, D10 and D11 alongside their modules. Deep dives (D1, D5, D8, D9, D12) are there when you want more depth. Go at your own pace.
 
 ## Run locally
 Static HTML, no build step. Open `index.html`, or serve the folder (`npx serve .` or VS Code Live Server).

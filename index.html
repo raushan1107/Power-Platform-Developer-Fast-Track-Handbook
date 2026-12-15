@@ -15,45 +15,62 @@
 <main>
 
 <div class="hero">
-  <span class="kicker">Instructor-led · one-day course · full depth in this book</span>
+  <span class="kicker">Self-study guide · learn at your own pace · full depth in this book</span>
   <h1>Power Platform Solution Architecture &amp; Development — Handbook</h1>
-  <p class="lead">This is the book I wish I had been handed when I started designing enterprise solutions on Power Platform. It walks you through design principles, Dataverse, Power Apps, Power Automate, connectors, PCF, Azure, scale, ALM and security, and it does it through one story: a water and power company called Contoso Utilities, and the people trying to fix how they inspect assets and raise work orders.</p>
+  <p class="lead">This is a practical guide to designing and building enterprise solutions on Power Platform the way an architect and pro developer would. It walks you through design principles, Dataverse, Power Apps, Power Automate, connectors, PCF, Azure, scale, ALM and security, and it does it through one story: a water and power company called Contoso Utilities, and the people trying to fix how they inspect assets and raise work orders.</p>
   <div class="meta-row">
     <span class="pill">8 modules</span>
-    <span class="pill">12 instructor demos</span>
+    <span class="pill">12 hands-on walkthroughs</span>
     <span class="pill">Ready-made code &amp; prompts</span>
     <span class="pill">Case: Contoso Utilities AWOM</span>
   </div>
 </div>
 
 <div class="box why">
-  <h3>A note from the trainer</h3>
-  <p>Hello, and welcome. I'm Raushan Ranjan, a Microsoft Certified Trainer. I wrote this handbook for people who already build on Power Platform and want to think like an architect and pro developer, quickly. It's for anyone who connects Power Platform to systems like Maximo, SharePoint, Nintex or an ERP, and for the people who support those solutions long after the project team has gone home.</p>
-  <p>That is really why I wrote this book. You already build things on Power Platform, and I suspect you have seen what happens to enterprise applications after five years, just as I have: Maximo customisations nobody dares upgrade, Nintex workflows nobody can read, an integration that only one person understands and that always seems to break at 2 a.m. I want to help you avoid repeating that on a low-code platform, where it is even easier to build fast and regret it later.</p>
-  <p>So we will spend our time on <b>decisions</b>, not clicks. Which component, which data model, which integration pattern, which environment, which security layer, and above all, why. Every module ends with something you can take back to your team on Monday: a decision table, a checklist, a template or working code.</p>
-  <p>To keep it real, one story runs through every page. Contoso Utilities is a fictional water and power utility that still runs its field operations on Maximo, and it has asked a small team to build a modern front end for inspections, work orders and approvals. You'll meet <b>Priya</b>, the field technician who just wants an app that works in a pump station with no signal; <b>Marcus</b>, the planner drowning in emailed requests; <b>Elena</b>, the operations manager who signs off the expensive jobs; <b>Sam</b>, the platform admin who has to keep it all governed; and <b>Dev</b>, the pro developer who gets the calls when something needs code. Each module opens with a moment from their week, and then I step in and show you how the platform solves it.</p>
-  <p>The demos are mine to drive; your hands-on time is in the separate AB-400T00 lab course. Use this handbook before class to preview, during class to follow along, and afterwards as a reference. And please ask "why" as often as you like. That is the architect's job, and it's the part of this work I enjoy most.</p>
+  <h3>Welcome from the author</h3>
+  <p>Hello, and welcome. I'm Raushan Ranjan, a Microsoft Certified Trainer. I wrote this handbook for people who already build on Power Platform and want to think and work like an architect and pro developer. It's for you if you connect Power Platform to systems like Maximo, SharePoint, Nintex, an ERP or your own .NET APIs, and if you are also the person who supports those solutions long after the project team has moved on.</p>
+  <p>You have probably seen what happens to enterprise applications after five years: customisations nobody dares upgrade, workflows nobody can read, an integration that only one person understands and that always seems to break at 2 a.m. This book is about not repeating that on a low-code platform, where it is even easier to build fast and regret it later.</p>
+  <p>So the focus is on <b>decisions</b>, not clicks. Which component, which data model, which integration pattern, which environment, which security layer, and above all, why. Every module ends with something you can take straight to your own team: a decision table, a checklist, a template or working code.</p>
+  <p>To keep it real, one story runs through every page. Contoso Utilities is a fictional water and power utility that still runs its field operations on Maximo, and it has asked a small team to build a modern front end for inspections, work orders and approvals. You'll meet <b>Priya</b>, the field technician who just wants an app that works in a pump station with no signal; <b>Marcus</b>, the planner drowning in emailed requests; <b>Elena</b>, the operations manager who signs off the expensive jobs; <b>Sam</b>, the platform admin who has to keep it all governed; and <b>Dev</b>, the pro developer who gets the calls when something needs code. Each module opens with a moment from their week, and then we look at how the platform solves it.</p>
+  <p>You can go at your own pace. Read a module, then do its walkthrough in your own developer environment, and come back to the cheat sheet whenever you face a real design decision. There is no clock and no fixed order beyond the suggested <a href="#s4">learning path</a>. And keep asking "why". That is the architect's job, and it's the part of this work I enjoy most.</p>
   <p><b>Raushan Ranjan, MCT</b></p>
 </div>
 
 <!-- ===================================================== -->
 <h2 id="s1"><span class="num">0.1</span>How to use this book</h2>
 <div class="cards">
-  <a class="card" href="modules/01-design-principles.html"><span class="k">Part I · Learn</span><h3>Eight modules</h3><p>Concepts, decision tables, diagrams, traps and exam notes. Each module ends with a self-check and a mindset takeaway.</p></a>
-  <a class="card" href="demos/demo-02-dataverse-model-environments.html"><span class="k">Part II · Demonstrate</span><h3>Twelve demo scripts</h3><p>Instructor-led demonstrations with prep checklists, talk track, exact click paths, expected results, troubleshooting and debrief.</p></a>
+  <a class="card" href="modules/01-design-principles.html"><span class="k">Part I · Learn</span><h3>Eight modules</h3><p>Concepts, decision tables, diagrams, traps and exam notes. Each module opens with the real problem it solves and ends with a self-check and a mindset takeaway.</p></a>
+  <a class="card" href="demos/demo-02-dataverse-model-environments.html"><span class="k">Part II · Walkthroughs</span><h3>Twelve hands-on walkthroughs</h3><p>Step-by-step exercises you do in your own environment, with prerequisites, exact click paths, what you should see, troubleshooting and questions to reflect on.</p></a>
   <a class="card" href="assets.html"><span class="k">Part III · Keep</span><h3>Assets &amp; references</h3><p>Ready-made code, prompts and templates, the architect's cheat sheet, a glossary of 70+ terms and curated Microsoft Learn links.</p></a>
 </div>
 <ul>
-  <li><b>Before class:</b> read the <a href="case-study.html">case study</a> so you know the people and the problem, and skim Module 01. Instructors: work through <a href="setup.html">setup &amp; prerequisites</a>.</li>
-  <li><b>In class:</b> follow the agenda below. Figures in the book match what is on screen; callouts marked <i>For the exam</i> map to PL-400 and PL-600 objectives; PL-400 has been replaced by AB-400 and PL-600 retired in 2026, but the skills they describe are still the ones tested (see <a href="references.html#s6">certifications</a>).</li>
-  <li><b>After class:</b> use the <a href="cheat-sheet.html">cheat sheet</a> when designing, the code under <code>code/</code> as starting points, and the <a href="references.html">references</a> to go deeper.</li>
+  <li><b>Before you start:</b> read the <a href="case-study.html">case study</a> so you know the people and the problem, skim Module 01, and <a href="setup.html">set up your own practice environment</a>. Run the walkthroughs in an environment of your own: a managed developer environment if you have premium licences, or a 30-day trial environment if you don't. Unmanaged developer environments, including the ones the <a href="https://learn.microsoft.com/power-platform/developer/plan">Power Apps Developer Plan</a> used to create, were deprecated in late 2026; the setup page explains your options.</li>
+  <li><b>As you study:</b> follow the <a href="#s4">learning path</a> below. Read a module, then do its walkthroughs. Callouts marked <i>For the exam</i> map to the Power Platform Developer Associate objectives (PL-400, now AB-400); the skills they describe are still the ones tested (see <a href="references.html#s6">certifications</a>).</li>
+  <li><b>For more hands-on practice:</b> work through the Power Platform developer learning paths and exercises on <a href="https://learn.microsoft.com/training/powerplatform/">Microsoft Learn</a> in the same developer environment.</li>
+  <li><b>On real projects:</b> use the <a href="cheat-sheet.html">cheat sheet</a> when designing, the code under <code>code/</code> as starting points, and the <a href="references.html">references</a> to go deeper.</li>
   <li><b>Print or dark mode:</b> use the buttons in the top bar. Every diagram is drawn in the page, so it prints and works offline.</li>
 </ul>
 
 <!-- ===================================================== -->
-<h2 id="s2"><span class="num">0.2</span>The mental map</h2>
-<p>All eight modules work on one solution. Think of the course as a journey through the life of that solution: design it, build it, make it scale, ship it, and keep it safe.</p>
+<h2 id="s2"><span class="num">0.2</span>The professional mindset</h2>
+<p>Tools change every month. The habits below do not. They are the eight mindsets that run through every module and walkthrough in this book, and they are what separates a solution that is still healthy in year five from one that becomes the next thing nobody dares touch. Each one exists because of a specific, expensive problem. Read them now, and you will notice them on almost every page.</p>
+<div class="table-wrap"><table>
+<tr><th>#</th><th>Mindset</th><th>What it means in practice</th><th>The problem it prevents</th><th>Where you learn it</th></tr>
+<tr><td>1</td><td><b>Decide before you build</b></td><td>Turn each requirement into explicit decisions, and record the important ones as Architecture Decision Records (ADRs) in a solution design document.</td><td>Rework when nobody remembers why something was built a certain way; designs that drift with every new request.</td><td><a href="modules/01-design-principles.html#s4">Module 01</a> · <a href="demos/demo-01-requirements-to-design.html">D1</a></td></tr>
+<tr><td>2</td><td><b>One system of record per data item</b></td><td>For every piece of data, name the one system that owns it (Maximo, Dataverse, the ERP) and treat every other copy as a read-only replica.</td><td>Conflicting values, two-way sync loops and arguments about which number is "right".</td><td><a href="modules/02-solution-architecture.html#s5">Module 02</a> · <a href="demos/demo-02-dataverse-model-environments.html">D2</a></td></tr>
+<tr><td>3</td><td><b>Logic belongs where every channel obeys it</b></td><td>Put rules that must always hold on the server (business rules, plug-ins, Custom APIs), not only in one app's screen.</td><td>Rules bypassed by imports, flows, the API or a second app; data that is "valid" in one place and broken in another.</td><td><a href="modules/04-automate-dataverse-best-practices.html#s8">Module 04</a> · <a href="demos/demo-05-dataverse-plugin.html">D5</a></td></tr>
+<tr><td>4</td><td><b>Contracts, not internals</b></td><td>Integrate through stable, versioned interfaces (custom connectors, APIs, queues) and keep components loosely coupled.</td><td>A change in one system breaking another; integrations nobody can replace or upgrade.</td><td><a href="modules/05-extensibility.html#s7">Module 05</a> · <a href="demos/demo-06-custom-connector-azure-function.html">D6</a>, <a href="demos/demo-08-service-bus-integration.html">D8</a></td></tr>
+<tr><td>5</td><td><b>Design for the support engineer at 2 a.m.</b></td><td>Build in observability from day one: readable names, scoped error handling, correlation IDs, a central error log and alerts that reach an owner.</td><td>Silent failures, hours spent hunting through run histories, and the one-person dependency for every incident.</td><td><a href="modules/04-automate-dataverse-best-practices.html#s6">Module 04</a> · <a href="modules/06-scale-performance.html#s6">Module 06</a> · <a href="demos/demo-04-modular-flows-error-handling.html">D4</a></td></tr>
+<tr><td>6</td><td><b>Assume the platform has limits</b></td><td>Design for delegation, API entitlements, service protection limits and 429 responses before the data grows.</td><td>Apps that silently show the first 500 rows, flows throttled in production, and capacity surprises on the bill.</td><td><a href="modules/06-scale-performance.html">Module 06</a> · <a href="demos/demo-09-delegation-limits.html">D9</a></td></tr>
+<tr><td>7</td><td><b>Everything ships in a solution, through pipelines</b></td><td>Every component lives in a solution, uses environment variables and connection references, sits in source control and reaches production only through a pipeline.</td><td>Manual production changes, "it works in Dev" deployments, and no way to roll back or see what changed.</td><td><a href="modules/07-alm-devops.html">Module 07</a> · <a href="demos/demo-10-alm-pipelines.html">D10</a>, <a href="demos/demo-11-github-actions.html">D11</a></td></tr>
+<tr><td>8</td><td><b>Least privilege and governance by default</b></td><td>Start every design with custom security roles, DLP policies, Managed Environments and automated quality checks, not as an afterthought.</td><td>Over-shared data, audit findings, shadow IT and data leaking through the wrong connector.</td><td><a href="modules/08-security-governance.html">Module 08</a> · <a href="demos/demo-12-security-dlp-checker.html">D12</a></td></tr>
+</table></div>
+<div class="callout tip"><div class="label">How to use the mindsets</div>
+<p>Keep this table next to you when you review a design, your own or someone else's. For each row, ask: "Where does this design show that mindset, and what happens if it doesn't?" If you can't point to the answer, you have found your next piece of work.</p></div>
 
+<!-- ===================================================== -->
+<h2 id="s3"><span class="num">0.3</span>The mental map</h2>
+<p>All eight modules work on one solution. Think of the book as a journey through the life of that solution: design it, build it, make it scale, ship it, and keep it safe.</p>
 <figure class="fig">
   <div class="canvas">
   <svg viewBox="0 0 820 400" role="img" aria-label="Eight modules mapped over the Contoso case study">
@@ -77,7 +94,7 @@
       <rect x="710" y="56" width="92" height="120" rx="10" class="s-bg s-line" stroke-width="1"/><text x="756" y="82" text-anchor="middle" class="s-amber" font-size="20" font-weight="800">08</text><text x="756" y="104" text-anchor="middle" class="s-ink" font-weight="700">Security &amp;</text><text x="756" y="120" text-anchor="middle" class="s-ink" font-weight="700">governance</text><text x="756" y="146" text-anchor="middle" class="s-ink3" font-size="11">DLP · roles</text><text x="756" y="162" text-anchor="middle" class="s-ink3" font-size="11">checker · tests</text>
     </g>
     <!-- demos row -->
-    <text x="20" y="204" class="s-ink3" font-size="11.5" font-weight="700" letter-spacing="1.2">DEMOS</text>
+    <text x="20" y="204" class="s-ink3" font-size="11.5" font-weight="700" letter-spacing="1.2">WALKTHROUGHS</text>
     <g font-size="11.5" font-weight="700">
       <rect x="36" y="214" width="52" height="24" rx="12" class="s-sunk"/><text x="62" y="230" text-anchor="middle" class="s-ink2">D1</text>
       <rect x="138" y="214" width="52" height="24" rx="12" class="s-brand"/><text x="164" y="230" text-anchor="middle" fill="#fff">D2</text>
@@ -92,7 +109,7 @@
       <rect x="660" y="214" width="40" height="24" rx="12" class="s-brand"/><text x="680" y="230" text-anchor="middle" fill="#fff">D11</text>
       <rect x="730" y="214" width="52" height="24" rx="12" class="s-sunk"/><text x="756" y="230" text-anchor="middle" class="s-ink2">D12</text>
     </g>
-    <g font-size="11.5"><rect x="540" y="250" width="14" height="14" rx="7" class="s-brand"/><text x="560" y="262" class="s-ink2">core (in the 1-day)</text><rect x="680" y="250" width="14" height="14" rx="7" class="s-sunk"/><text x="700" y="262" class="s-ink2">extended</text></g>
+    <g font-size="11.5"><rect x="540" y="250" width="14" height="14" rx="7" class="s-brand"/><text x="560" y="262" class="s-ink2">essential path</text><rect x="680" y="250" width="14" height="14" rx="7" class="s-sunk"/><text x="700" y="262" class="s-ink2">deep dive</text></g>
     <!-- arrows up from case -->
     <g class="s-ink-st" stroke-width="1.5" stroke-dasharray="4 4">
       <line x1="115" y1="296" x2="115" y2="244"/><line x1="362" y1="296" x2="362" y2="244"/><line x1="560" y1="296" x2="560" y2="270"/><line x1="707" y1="296" x2="707" y2="270"/>
@@ -104,31 +121,49 @@
     <text x="411" y="366" text-anchor="middle" fill="#fff" font-size="12">Asset Risk API (Azure Function) · Service Bus → Maximo · 4 environments + pipelines · roles · DLP</text>
   </svg>
   </div>
-  <figcaption><b>Figure 0.1 · The mental map.</b> Modules sit on top of one case study. Filled demo chips run in the 1-day class; the others are extended demos you can run in a longer delivery or study from the script.</figcaption>
+  <figcaption><b>Figure 0.1 · The mental map.</b> Modules sit on top of one case study. Filled walkthrough chips are on the essential path; the others are deep dives that take a topic further once you have the essentials.</figcaption>
 </figure>
 
 <!-- ===================================================== -->
-<h2 id="s3"><span class="num">0.3</span>How our day runs</h2>
-<p>Here is the shape of the day. Think of it as following Contoso's solution from the first whiteboard sketch to a governed production release. We move through it in this order, and I'll happily linger wherever your questions take us.</p>
+<h2 id="s4"><span class="num">0.4</span>Your learning path</h2>
+<p>Follow Contoso's solution from the first whiteboard sketch to a governed production release. The path has two layers. The <b>essential path</b> is what every architect and pro developer on Power Platform needs; do it first and in order. The <b>deep dives</b> take a topic further. They are no less professional, just more specialised, so pick them up when the topic matters on your own projects.</p>
+
+<h3>How to use each part</h3>
+<div class="glance">
+  <div><b>Learn</b>Read the module first. Note the real problem it opens with and the decision tables; try the self-check before moving on.</div>
+  <div><b>Walkthroughs</b>Then do the walkthroughs for that module in your own developer environment. Build it, break it on purpose, and compare what you see with "What you should see".</div>
+  <div><b>Keep</b>Use the cheat sheet, the code under <code>code/</code> and the references on real projects, long after you finish the book.</div>
+</div>
+
+<h3>Essential path (suggested order)</h3>
 <div class="table-wrap"><table class="agenda">
-<tr><th>Part of the day</th><th>Session</th><th>Module</th><th>Demo</th></tr>
-<tr><td>Morning · first</td><td>Design principles + platform map</td><td><a href="modules/01-design-principles.html">M1</a></td><td>(D1 extended)</td></tr>
-<tr><td>Morning · then</td><td>Solution architecture &amp; component selection</td><td><a href="modules/02-solution-architecture.html">M2</a></td><td><a href="demos/demo-02-dataverse-model-environments.html">D2</a></td></tr>
-<tr><td></td><td><i>Break</i></td><td></td><td></td></tr>
-<tr><td>Late morning</td><td>Power Apps + Power Automate + Dataverse best practices</td><td><a href="modules/03-power-apps-best-practices.html">M3</a> + <a href="modules/04-automate-dataverse-best-practices.html">M4</a></td><td><a href="demos/demo-03-canvas-components-powerfx.html">D3</a>, <a href="demos/demo-04-modular-flows-error-handling.html">D4</a></td></tr>
-<tr><td></td><td><i>Lunch</i></td><td></td><td></td></tr>
-<tr><td>After lunch</td><td>Extensibility: custom connectors, PCF, Azure</td><td><a href="modules/05-extensibility.html">M5</a></td><td><a href="demos/demo-06-custom-connector-azure-function.html">D6</a>, <a href="demos/demo-07-pcf-control.html">D7</a></td></tr>
-<tr><td>Afternoon · then</td><td>Designing for scale, performance &amp; monitoring</td><td><a href="modules/06-scale-performance.html">M6</a></td><td>(D9 extended)</td></tr>
-<tr><td></td><td><i>Break</i></td><td></td><td></td></tr>
-<tr><td>Late afternoon</td><td>ALM &amp; DevOps</td><td><a href="modules/07-alm-devops.html">M7</a></td><td><a href="demos/demo-10-alm-pipelines.html">D10</a>, <a href="demos/demo-11-github-actions.html">D11</a></td></tr>
-<tr><td>To finish</td><td>Security, governance, quality &amp; wrap-up</td><td><a href="modules/08-security-governance.html">M8</a></td><td>(D12 extended)</td></tr>
+<tr><th>Step</th><th>Topic</th><th>Module</th><th>Walkthroughs</th></tr>
+<tr><td>1</td><td>Case study, design principles and the platform map</td><td><a href="case-study.html">Case study</a> + <a href="modules/01-design-principles.html">M1</a></td><td>(D1 is a deep dive)</td></tr>
+<tr><td>2</td><td>Solution architecture &amp; component selection</td><td><a href="modules/02-solution-architecture.html">M2</a></td><td><a href="demos/demo-02-dataverse-model-environments.html">D2</a></td></tr>
+<tr><td>3</td><td>Power Apps best practices</td><td><a href="modules/03-power-apps-best-practices.html">M3</a></td><td><a href="demos/demo-03-canvas-components-powerfx.html">D3</a></td></tr>
+<tr><td>4</td><td>Power Automate &amp; Dataverse best practices</td><td><a href="modules/04-automate-dataverse-best-practices.html">M4</a></td><td><a href="demos/demo-04-modular-flows-error-handling.html">D4</a></td></tr>
+<tr><td>5</td><td>Extensibility: custom connectors, PCF, Azure</td><td><a href="modules/05-extensibility.html">M5</a></td><td><a href="demos/demo-06-custom-connector-azure-function.html">D6</a>, <a href="demos/demo-07-pcf-control.html">D7</a></td></tr>
+<tr><td>6</td><td>Designing for scale, performance &amp; monitoring</td><td><a href="modules/06-scale-performance.html">M6</a></td><td>(D9 is a deep dive)</td></tr>
+<tr><td>7</td><td>ALM &amp; DevOps</td><td><a href="modules/07-alm-devops.html">M7</a></td><td><a href="demos/demo-10-alm-pipelines.html">D10</a>, <a href="demos/demo-11-github-actions.html">D11</a></td></tr>
+<tr><td>8</td><td>Security, governance &amp; quality</td><td><a href="modules/08-security-governance.html">M8</a></td><td>(D12 is a deep dive)</td></tr>
 </table></div>
 
-<div class="callout trainer"><div class="label">From the trainer · one day in class, full depth in the book</div>
-<p>I wrote this handbook to the depth of a much longer programme, because a single day in class is never enough to say everything I want to say. In our day together I run the <b>core demos</b> (D2, D3, D4, D6, D7, D10, D11) and we cover the rest as discussion. The <b>extended demos</b> (<a href="demos/demo-01-requirements-to-design.html">D1</a>, <a href="demos/demo-05-dataverse-plugin.html">D5</a>, <a href="demos/demo-08-service-bus-integration.html">D8</a>, <a href="demos/demo-09-delegation-limits.html">D9</a>, <a href="demos/demo-12-security-dlp-checker.html">D12</a>) are complete scripts with ready-made assets: I run them in a longer delivery, or you can study them afterwards at your own pace. The sequence above is a guide; we follow the questions.</p></div>
+<h3>Deep dives</h3>
+<p>Each deep dive is a complete walkthrough with ready-made assets. Do it straight after its module if the topic is central to your work, or come back to it later.</p>
+<div class="table-wrap"><table>
+<tr><th>Walkthrough</th><th>After module</th><th>Do it when…</th></tr>
+<tr><td><a href="demos/demo-01-requirements-to-design.html">D1 · Requirement → design</a></td><td>M1</td><td>you write or review solution designs and ADRs.</td></tr>
+<tr><td><a href="demos/demo-05-dataverse-plugin.html">D5 · Dataverse plug-in</a></td><td>M4</td><td>you need server-side rules that every channel must obey, in C#.</td></tr>
+<tr><td><a href="demos/demo-08-service-bus-integration.html">D8 · Service Bus integration</a></td><td>M5</td><td>you integrate with systems like Maximo or an ERP and need reliable, decoupled messaging.</td></tr>
+<tr><td><a href="demos/demo-09-delegation-limits.html">D9 · Delegation &amp; limits</a></td><td>M6</td><td>your apps or flows work with thousands of rows, or you have hit throttling.</td></tr>
+<tr><td><a href="demos/demo-12-security-dlp-checker.html">D12 · Security, DLP &amp; checker</a></td><td>M8</td><td>you design security roles, own DLP policies or set quality gates.</td></tr>
+</table></div>
+
+<div class="callout tip"><div class="label">Practise beyond the book</div>
+<p>Do every walkthrough in your own environment: a developer environment from the free <a href="https://learn.microsoft.com/power-platform/developer/plan">Power Apps Developer Plan</a> sign-up covers most of them, and an Azure free or pay-as-you-go subscription covers the Azure parts (see <a href="setup.html">set up your own practice environment</a>). For extra guided exercises, use the Power Platform developer learning paths on <a href="https://learn.microsoft.com/training/powerplatform/">Microsoft Learn</a>. The order above is a guide, not a rule; follow the questions your own projects raise.</p></div>
 
 <!-- ===================================================== -->
-<h2 id="s4"><span class="num">0.4</span>Modules at a glance</h2>
+<h2 id="s5"><span class="num">0.5</span>Modules at a glance</h2>
 <div class="cards">
   <a class="card" href="modules/01-design-principles.html"><span class="k">Module 01</span><h3>Design principles</h3><p>SoC, modularity, reuse, loose coupling, DRY, KISS in low-code; the platform map; requirements → SDD and ADRs.</p></a>
   <a class="card" href="modules/02-solution-architecture.html"><span class="k">Module 02</span><h3>Solution architecture &amp; components</h3><p>Choosing apps, Pages, flows, Power BI, Copilot Studio; Dataverse modelling and ownership; integration patterns; environment strategy.</p></a>
@@ -137,13 +172,13 @@
   <a class="card" href="modules/05-extensibility.html"><span class="k">Module 05</span><h3>Extensibility: connectors, PCF, Azure</h3><p>Custom connectors, PCF code components, Azure Functions, Logic Apps and Service Bus.</p></a>
   <a class="card" href="modules/06-scale-performance.html"><span class="k">Module 06</span><h3>Scale, performance &amp; monitoring</h3><p>Delegation, API and service protection limits, capacity, monitoring and analytics.</p></a>
   <a class="card" href="modules/07-alm-devops.html"><span class="k">Module 07</span><h3>ALM &amp; DevOps</h3><p>Solutions, env vars, connection references, managed vs unmanaged, pipelines, Azure DevOps / GitHub.</p></a>
-  <a class="card" href="modules/08-security-governance.html"><span class="k">Module 08</span><h3>Security, governance &amp; quality</h3><p>Roles, BUs, teams, column security, DLP, Managed Environments, CoE, checkers, testing, documentation, course review.</p></a>
+  <a class="card" href="modules/08-security-governance.html"><span class="k">Module 08</span><h3>Security, governance &amp; quality</h3><p>Roles, BUs, teams, column security, DLP, Managed Environments, CoE, checkers, testing, documentation, putting it all together.</p></a>
 </div>
 
 <!-- ===================================================== -->
-<h2 id="s5"><span class="num">0.5</span>Course objectives</h2>
+<h2 id="s6"><span class="num">0.6</span>What you will be able to do</h2>
 <div class="box objectives">
-  <h4>By the end of this course you will be able to</h4>
+  <h4>When you have worked through this book you will be able to</h4>
   <ul>
     <li><b>Apply software design principles</b> (separation of concerns, modularity, reusability, loose coupling, DRY and KISS) to Power Platform solutions.</li>
     <li><b>Design solution architecture</b> by choosing the right components, data model, integration pattern and environment strategy for a given business requirement.</li>
@@ -155,20 +190,20 @@
 </div>
 
 <h3>Who this is for</h3>
-<p>Experienced practitioners (typically 5+ years in enterprise applications) who build or support Power Platform solutions and want to work at architect and pro-developer level: solution architects, technical leads, senior makers, integration developers and application-support leads. Comfort with Dataverse basics, Power Fx and cloud flows is assumed; C# and TypeScript help for Module 05 but are not required to follow the demos.</p>
+<p>Experienced practitioners (typically 5+ years in enterprise applications) who build or support Power Platform solutions and want to work at architect and pro-developer level: solution architects, technical leads, senior makers, integration developers and application-support leads. Comfort with Dataverse basics, Power Fx and cloud flows is assumed; C# and TypeScript help for Module 05 but are not required to follow the walkthroughs. You need no fixed schedule: every page stands on its own, so you can study in short sittings and pick up where you left off.</p>
 
 <h3>Start here</h3>
 <div class="cards">
   <a class="card" href="case-study.html"><span class="k">Read this first</span><h3>Case study: Contoso Utilities</h3><p>The company, personas, requirements R-01 to R-12, data model and solution overview.</p></a>
-  <a class="card" href="setup.html"><span class="k">Instructors</span><h3>Setup &amp; prerequisites</h3><p>Tenant, licences, tools, environment build checklist and demo readiness.</p></a>
+  <a class="card" href="setup.html"><span class="k">Before the walkthroughs</span><h3>Set up your practice environment</h3><p>Developer plan environment, Azure subscription, tools and a checklist to confirm you are ready for the walkthroughs.</p></a>
   <a class="card" href="cheat-sheet.html"><span class="k">Keep open</span><h3>Architect's cheat sheet</h3><p>Decision tables, PAC CLI commands, key limits and naming conventions on one page.</p></a>
 </div>
 
 <div class="callout plain"><div class="label">Disclaimer</div>
-<p>This handbook is independent training material, not an official Microsoft publication. Microsoft, Power Platform, Power Apps, Power Automate, Power BI, Power Pages, Copilot Studio, Dataverse, Azure and related names are trademarks of the Microsoft group of companies. Contoso Utilities, its people and its data are fictional. Power Platform changes monthly: menu paths, limits, licensing and feature names are accurate to the best of our knowledge at the time of writing (late 2026). Always confirm limits, licensing and preview status on Microsoft Learn before you rely on them in a design.</p></div>
+<p>This handbook is independent self-study material, not an official Microsoft publication. Microsoft, Power Platform, Power Apps, Power Automate, Power BI, Power Pages, Copilot Studio, Dataverse, Azure and related names are trademarks of the Microsoft group of companies. Contoso Utilities, its people and its data are fictional. Power Platform changes monthly: menu paths, limits, licensing and feature names are accurate to the best of our knowledge at the time of writing (late 2026). Always confirm limits, licensing and preview status on Microsoft Learn before you rely on them in a design.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

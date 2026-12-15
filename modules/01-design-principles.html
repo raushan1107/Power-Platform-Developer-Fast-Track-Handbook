@@ -17,25 +17,41 @@
 <div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 01</div>
 <span class="kicker">Module 01 · Design principles</span>
 <h1>Design Principles for Power Platform Solutions</h1>
-<p class="lead">Low-code does not mean low-design. The same principles that keep a .NET codebase healthy for ten years (separation of concerns, modularity, reuse, loose coupling, DRY and KISS) decide whether a Power Platform solution stays healthy for ten years or quietly becomes the next legacy system your support team inherits. Let me show you what they look like on this platform.</p>
+<p class="lead">Low-code does not mean low-design. The same principles that keep a .NET codebase healthy for ten years (separation of concerns, modularity, reuse, loose coupling, DRY and KISS) decide whether a Power Platform solution stays healthy for ten years or quietly becomes the next legacy system your support team inherits. This module shows you what they look like on this platform.</p>
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demo: <a href="../demos/demo-01-requirements-to-design.html">D1 · Requirement → design</a></span>
+  <span class="pill">Walkthrough: <a href="../demos/demo-01-requirements-to-design.html">D1 · Requirement → design</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
 </div>
 
-<div class="callout imagine"><div class="label">Monday morning at Contoso</div>
-<p>It's the first morning of the AWOM project. Marcus, the planner, has pinned one requirement to the whiteboard, R-07: technicians must be able to raise a work order from a failed inspection, anything over $5,000 needs Elena's approval, approved work must land in Maximo within 15 minutes, and it all has to work in a pump station with one bar of signal.</p>
-<p>Priya, who has joined the session from the field, says: "Just give me a button on my phone." Dev is already thinking about which flow to open. Sam, arms folded at the back, has a different worry: "Last time someone built 'just a button', we ended up with a forty-screen app and nobody dared touch it."</p>
+<div class="callout imagine"><div class="label">Day one at Contoso</div>
+<p>It's the first day of the AWOM project. Marcus, the planner, has pinned one requirement to the whiteboard, R-07: technicians must be able to raise a work order from a failed inspection, anything over $5,000 needs Elena's approval, approved work must land in Maximo within 15 minutes, and it all has to work in a pump station with one bar of signal.</p>
+<p>Priya, who has dialled in from the field, says: "Just give me a button on my phone." Dev is already thinking about which flow to open. Sam, arms folded at the back, has a different worry: "Last time someone built 'just a button', we ended up with a forty-screen app and nobody dared touch it."</p>
 <p>Then Marcus asks the question every architect hears on day one: "So, where do we start?"</p></div>
 
-<p>This is exactly the kind of problem this module is about. Everyone in that room is right. Priya needs something simple. Dev needs to build it. Sam needs it to still be healthy in five years. Design principles are how you satisfy all three of them, and you apply them <em>before</em> the first table is created.</p>
+<p>This is exactly the kind of problem this module is about. Everyone in that meeting is right. Priya needs something simple. Dev needs to build it. Sam needs it to still be healthy in five years. Design principles are how you satisfy all three of them, and you apply them <em>before</em> the first table is created.</p>
 
 <div class="box why">
   <h3>Why should you care?</h3>
-  <p>A pattern I see again and again: Power Platform estates that go wrong rarely fail because a connector was missing. They fail because someone built one large canvas app with 40 screens, 300 copied formulas and a flow that does everything. Then nobody dared touch it.</p>
+  <p>It is a common pattern: Power Platform estates that go wrong rarely fail because a connector was missing. They fail because someone built one large canvas app with 40 screens, 300 copied formulas and a flow that does everything. Then nobody dared touch it.</p>
   <p>You have probably lived the older version of this story: the Maximo customisation nobody will upgrade, the Nintex workflow whose author left three years ago, the integration that only fails at 2 a.m. Low-code lets you build that same mess much faster. The good news is that the cure is also the same.</p>
+</div>
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>The solution passes user acceptance testing and then becomes untouchable. The $5,000 approval threshold is hard-coded in a button, a flow and a view filter, so a one-line policy change turns into three fixes and a regression test. A business rule lives only in the app, so the first bulk import or Maximo sync walks straight past it. And nobody wrote down why the integration retries the way it does, so when the original maker moves on, every change becomes a guess and the support queue grows.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>&ldquo;Get it working by Friday. Put the logic wherever I already have open, in the button's <code>OnSelect</code> or the flow I'm editing, and tidy it up later.&rdquo; Later never comes.</div>
+    <div><b>Architect mindset</b>&ldquo;Before I build, decide which layer owns each concern, so a change lands in exactly one place. Keep the parts loosely coupled so one system's outage doesn't stop the others, and write down each significant decision and the option I rejected.&rdquo;</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>Which layer owns this rule (app, Dataverse, flow or Azure), and does it still hold when data arrives through an import, an API or an integration rather than the app?</li>
+    <li>If this requirement changes next quarter, how many components do I have to touch, and could I deploy that fix on its own?</li>
+    <li>What is coupled to what? What does the user experience when Maximo, SharePoint or the ERP is unavailable?</li>
+    <li>Is this the simplest design that meets the requirement, or am I building for a future nobody has asked for?</li>
+    <li>Where is this decision recorded, and could someone who joins the team next year understand why we made it?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -50,12 +66,12 @@
 
 <!-- ===================================================== -->
 <h2 id="s1"><span class="num">01.1</span>What this module gives you</h2>
-<p>Think of this module as the pair of glasses you'll wear for the rest of the course. Every later module (data modelling, flows, PCF, ALM, governance) applies these same six principles to a different part of Contoso's solution. We'll come back to them all day, so it's worth getting them sharp now.</p>
+<p>Think of this module as the pair of glasses you'll wear for the rest of this handbook. Every later module (data modelling, flows, PCF, ALM, governance) applies these same six principles to a different part of Contoso's solution. We'll come back to them in every module, so it's worth getting them sharp now.</p>
 <p>Here's the plan. First I'll give you a map of the platform, because you can't separate concerns until you know which layers exist. Then we'll walk through the six principles one at a time, each tied to something Contoso is about to build. Finally we'll take Marcus's R-07 and turn it into explicit, written decisions, which is the part of the job that really earns an architect their keep.</p>
 
 <div class="callout trainer">
-  <div class="label">From the trainer</div>
-  <p>If you come from .NET, Maximo or integration work, you already know these principles. What's new is <em>where the seams are</em> in a low-code platform. In code, a "module" is a class or an assembly. In Power Platform it is a solution, a component library, a child flow, a custom connector or a Dataverse table. If you've built Maximo automation scripts, you already know the feeling of logic hiding in the wrong layer; the platform just gives it new names. Keep coming back to that mapping and the rest of the day gets much easier.</p>
+  <div class="label">From the field</div>
+  <p>If you come from .NET, Maximo or integration work, you already know these principles. What's new is <em>where the seams are</em> in a low-code platform. In code, a "module" is a class or an assembly. In Power Platform it is a solution, a component library, a child flow, a custom connector or a Dataverse table. If you've built Maximo automation scripts, you already know the feeling of logic hiding in the wrong layer; the platform just gives it new names. Keep coming back to that mapping and the rest of this handbook gets much easier.</p>
 </div>
 
 <!-- ===================================================== -->
@@ -180,7 +196,7 @@
 
 <h3>2 · Modularity</h3>
 <div class="callout definition"><div class="label">Definition</div><p>Break the solution into self-contained units, each with a clear purpose and interface, that can be built, tested and deployed on their own.</p></div>
-<p>Think about the last time you needed to fix one small thing in a large system and had to redeploy everything to do it, with a change board, a weekend window and a rollback plan. Modularity is how you avoid that. At Contoso, it means Dev can ship a fix to the approval flow on a Wednesday afternoon without touching the data model Marcus relies on. On the platform, it looks like this:</p>
+<p>Think about the last time you needed to fix one small thing in a large system and had to redeploy everything to do it, with a change board, a weekend window and a rollback plan. Modularity is how you avoid that. At Contoso, it means Dev can ship a fix to the approval flow midweek without touching the data model Marcus relies on. On the platform, it looks like this:</p>
 <ul>
   <li><b>Solution segmentation:</b> Core (data, security) → Apps → Automation → Integration. A team can ship a flow fix without redeploying the data model.</li>
   <li><b>Child flows</b> for repeated steps (request approval, log error), called with typed inputs and outputs.</li>
@@ -354,8 +370,6 @@ poison messages. Endpoint URL & keys live in Key Vault; Dataverse holds only the
 
 <p>Notice the "Consequences" section has a minus sign in it. A good ADR is honest about what you're giving up. Option 3 adds Azure cost and a pro-code skill dependency, and writing that down means nobody is surprised later.</p>
 
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own projects about a decision nobody wrote down, and what it cost the support team when they had to reverse-engineer it later.]</p></div>
-
 <h3>Solution Design Document (SDD): minimum sections</h3>
 <p>ADRs record individual decisions; the SDD is the book they live in. It's the document Elena signs off, Dev builds from and Sam audits against. It doesn't need to be long, but it does need these sections:</p>
 <ol>
@@ -371,7 +385,7 @@ poison messages. Endpoint URL & keys live in Key Vault; Dataverse holds only the
 </ol>
 
 <div class="callout tip"><div class="label">Tip · use Copilot to draft, you to decide</div>
-<p>In Demo D1 I use a ready-made prompt to have Copilot (M365 Copilot or Power Apps "Plan designer") produce a first-cut data model and solution plan from R-07. It's a genuinely useful starting point. But the architect's job is to <em>challenge</em> that output against the six principles, not to accept it. The prompt is in <a href="../assets.html#prompts">Ready-made assets</a>.</p></div>
+<p>In Walkthrough D1 you use a ready-made prompt to have Copilot (M365 Copilot or Power Apps "Plan designer") produce a first-cut data model and solution plan from R-07. It's a genuinely useful starting point. But the architect's job is to <em>challenge</em> that output against the six principles, not to accept it. The prompt is in <a href="../assets.html#prompts">Ready-made assets</a>.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s5"><span class="num">01.5</span>Anti-patterns field guide</h2>
@@ -388,7 +402,7 @@ poison messages. Endpoint URL & keys live in Key Vault; Dataverse holds only the
 <tr><td>SharePoint as relational DB</td><td>Delegation warnings, lookup limits</td><td>KISS (wrong tool)</td><td>Dataverse for relational, secured data</td></tr>
 </table></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Expect scenario questions of the form "minimise development effort" (pick OOB or configuration) versus "must run regardless of how data is entered" (pick server-side logic: a plug-in or a table-scoped business rule). The wording decides the answer.</p></div>
 
 <!-- ===================================================== -->
@@ -412,12 +426,12 @@ poison messages. Endpoint URL & keys live in Key Vault; Dataverse holds only the
   <p>Treat every Power Platform artefact as a software component with an owner, an interface and a lifecycle. If you cannot say which concern a component owns and how it is deployed, it is not designed yet.</p>
 </div>
 
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-01-requirements-to-design.html">Demo D1 · Requirement → design</a> walks R-07 through capture, classify, decide and record live, with Copilot prompts and a ready ADR.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-01-requirements-to-design.html">Walkthrough D1 · Requirement → design</a> takes you through R-07 step by step: capture, classify, decide and record, with Copilot prompts and a ready ADR.</p></div>
 
 <p>So Marcus has his answer to "where do we start?": not with a screen, but with a map, six principles and a short list of written decisions. The team now knows <em>what</em> they're building and <em>why</em>. The next question is far more concrete. Which tables? Who owns which rows? How many environments, and what goes in each? In the next module, Dev and Sam sit down with the data model and the environment strategy, and the AWOM solution starts to take shape.</p>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>

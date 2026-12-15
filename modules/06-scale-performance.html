@@ -17,11 +17,11 @@
 <div class="crumbs"><a href="../index.html">Handbook</a> / Part I · Learn / Module 06</div>
 <span class="kicker">Module 06 · Scale, performance and monitoring</span>
 <h1>Designing for Scale, Performance, and Monitoring</h1>
-<p class="lead">Here's something I have learned the hard way, and you probably have too: a solution that works for ten testers on Friday can fall over for three thousand staff on Monday. The good news is that the causes are almost always predictable: non-delegable queries, chatty apps, unbounded loops, ignored limits and nobody watching the telemetry. In this module I'll show you how to design them out up front, and how to see them early when they slip in anyway.</p>
+<p class="lead">Here's something many teams learn the hard way, and you may have too: a solution that works for ten testers on Friday can fall over for three thousand staff on Monday. The good news is that the causes are almost always predictable: non-delegable queries, chatty apps, unbounded loops, ignored limits and nobody watching the telemetry. In this module I'll show you how to design them out up front, and how to see them early when they slip in anyway.</p>
 
 <div class="meta-row">
   <span class="pill">Audience: architect / pro-developer</span>
-  <span class="pill">Demo: <a href="../demos/demo-09-delegation-limits.html">D9 · Delegation &amp; limits</a></span>
+  <span class="pill">Walkthrough: <a href="../demos/demo-09-delegation-limits.html">D9 · Delegation &amp; limits</a></span>
   <span class="pill">Case: Contoso Utilities AWOM</span>
   <span class="pill">Assets: <a href="../code/performance/README.md">code/performance</a></span>
 </div>
@@ -34,6 +34,23 @@
 <div class="box why">
   <h3>Why should you care?</h3>
   <p>Notice what Priya, Marcus and Sam had in common: none of them saw an error. That is the nasty thing about performance on Power Platform. A non-delegable filter returns the "first 500 rows" with no error at all. A flow that blows through its request entitlement slows down rather than failing. A table that grows by two million rows a year quietly fills the tenant's database capacity until nobody can create a new environment. By the time users complain, the design is in production. So I want you to treat scale as a design-time decision, with numbers written into the SDD, and to switch monitoring on from the very first deployment.</p>
+</div>
+
+<div class="box mindset">
+  <h3>The real problem, and the mindset that solves it</h3>
+  <p>Performance failures on enterprise projects almost never appear in Dev or UAT, because test data is small and testers are few. They appear in the first week of production: a search that "cannot find" records that exist, a list that stops at exactly 500 or 2,000 rows, an overnight ERP or Maximo sync that finishes hours late because it was throttled, a capacity warning that blocks a new environment. The tickets land with the support team, the fix needs a redesign rather than a patch, and nobody can say how long the problem has been happening because nothing was being measured.</p>
+  <div class="shift">
+    <div><b>Builder mindset</b>"It works with my test data, so it works. The blue delegation underline is just a warning. If a flow is slow I'll add more parallelism. If something breaks, users will tell us."</div>
+    <div><b>Architect mindset</b>"Production will have a thousand times the rows and a hundred times the users. I write the volumes, peaks and latency targets into the design, make every query delegate, batch every bulk operation, honour <code>Retry-After</code>, plan capacity and retention, and switch on telemetry before go-live so we see a problem before a user reports it."</div>
+  </div>
+  <p><b>Questions a professional asks on every project</b></p>
+  <ul>
+    <li>How many rows will each table hold in five years, how many people use it at the busiest hour, and what are the latency targets? Are those numbers written down?</li>
+    <li>Does every gallery, lookup and flow query delegate to the server, and how will we prove it with a deliberately low data row limit before UAT signs off?</li>
+    <li>Which identities run the heavy loads (syncs, reconciliations, imports), which service protection and request limits apply to them, and how does each client react to a 429?</li>
+    <li>How much database, file and log capacity will this consume each year, and what is the retention or archiving plan?</li>
+    <li>Where does each tier (app, flow, plug-in, Azure) send its telemetry, what alert fires first, and who is watching it?</li>
+  </ul>
 </div>
 
 <div class="box objectives">
@@ -56,21 +73,21 @@
 <tr><th>Question</th><th>Contoso AWOM answer (example)</th><th>Design consequence</th></tr>
 <tr><td>How many rows per table, now and in 5 years?</td><td>~180,000 assets, ~250,000 work orders/year, ~600,000 inspections/year</td><td>Every gallery and flow query must delegate; plan retention for inspections</td></tr>
 <tr><td>Peak concurrent users?</td><td>~900 technicians between 07:00 and 09:00</td><td>App start must be lean; no "load everything in OnStart"</td></tr>
-<tr><td>Peak transaction rate?</td><td>Morning sync of offline inspections; nightly Maximo reconciliation (~40,000 upserts)</td><td>Bulk APIs (<code>UpsertMultiple</code>), service principal with retry, spread load</td></tr>
+<tr><td>Peak transaction rate?</td><td>Start-of-shift sync of offline inspections; nightly Maximo reconciliation (~40,000 upserts)</td><td>Bulk APIs (<code>UpsertMultiple</code>), service principal with retry, spread load</td></tr>
 <tr><td>Latency target?</td><td>Inspection screen interactive in &lt; 3 s on 4G; WO in Maximo &lt; 15 min</td><td>Column selection, cached reference data, async integration</td></tr>
 <tr><td>Data growth and retention?</td><td>Inspection photos ~400 KB each; keep 7 years for regulation</td><td>File capacity forecast; long-term retention policy for old inspections</td></tr>
 <tr><td>Who runs automations?</td><td>Flows owned by a service principal; integrations via app registration</td><td>Non-licensed user request pool; Power Automate Process licence for heavy flows</td></tr>
 </table></div>
 
 <div class="callout plain"><div class="label">In plain words</div>
-<p>Every Power Platform performance problem comes from one of four things: <b>moving too much data</b> to the client, <b>making too many calls</b>, <b>hitting a platform limit</b>, or <b>not seeing it happen</b>. Go back to Monday morning: Priya and Marcus hit the first, Sam hit the second and third, and everybody suffered from the fourth. The rest of this module walks through those four in order: delegation and query design (06.2, 06.3), limits (06.4), capacity (06.5) and monitoring (06.6).</p></div>
+<p>Every Power Platform performance problem comes from one of four things: <b>moving too much data</b> to the client, <b>making too many calls</b>, <b>hitting a platform limit</b>, or <b>not seeing it happen</b>. Go back to that go-live Monday: Priya and Marcus hit the first, Sam hit the second and third, and everybody suffered from the fourth. The rest of this module walks through those four in order: delegation and query design (06.2, 06.3), limits (06.4), capacity (06.5) and monitoring (06.6).</p></div>
 
-<div class="callout trainer"><div class="label">From the trainer</div>
+<div class="callout trainer"><div class="label">From the field</div>
 <p>If you come from Maximo, think of delegation as the difference between a <code>WHERE</code> clause in the Maximo MBO query and pulling the whole <code>WORKORDER</code> table into a Java list and filtering it in memory. Nobody would ship the second. Power Fx makes the second one very easy to write by accident, and the only warning is a small blue underline.</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s2"><span class="num">06.2</span>Delegation: let the data source do the work</h2>
-<p>Let's start with Priya's empty search box, because it is the most common performance bug I see in canvas apps, and the most invisible. The idea is simple: when you ask for data, who does the filtering, the server or the phone? If the server does it, only the matching rows travel. If the phone does it, the phone first has to download rows, and it will only ever download a limited number of them.</p>
+<p>Let's start with Priya's empty search box, because it is the most common performance bug in canvas apps, and the most invisible. The idea is simple: when you ask for data, who does the filtering, the server or the phone? If the server does it, only the matching rows travel. If the phone does it, the phone first has to download rows, and it will only ever download a limited number of them.</p>
 <p>You have lived this before. Think of a SharePoint list view that hits the 5,000-item threshold, or an Oracle Fusion report that someone "optimised" by exporting everything to Excel and filtering there. Same mistake, different tool. Power Apps simply makes it very easy to make by accident.</p>
 
 <div class="callout definition"><div class="label">Definition</div>
@@ -133,14 +150,14 @@
 <p>That number in the definition, the data row limit, is why Marcus saw exactly 500 rows. It is the ceiling on what a non-delegable query can ever see. The setting lives in <span class="ui">Settings</span> → <span class="ui">General</span> → <span class="ui">Data row limit</span> in Power Apps Studio. The default is <b>500</b> and the maximum is <b>2,000</b>. It applies to <em>every</em> non-delegable query and to functions that copy data into the app, such as <code>ClearCollect(col, 'Work Orders')</code>.</p>
 <ul>
   <li><b>Raising it to 2,000 is not a fix.</b> It moves the cliff from 500 to 2,000 rows and makes the app slower for everyone, because each non-delegable query now downloads up to four times more data.</li>
-  <li><b>Lowering it to 1 or 5 is a test technique.</b> Set it to a small number in a test copy of the app. Any gallery that suddenly shows fewer rows than expected is fed by a non-delegable query. Demo D9 does exactly this.</li>
+  <li><b>Lowering it to 1 or 5 is a test technique.</b> Set it to a small number in a test copy of the app. Any gallery that suddenly shows fewer rows than expected is fed by a non-delegable query. Walkthrough D9 does exactly this.</li>
   <li>The limit is per query, not per app. A screen with five non-delegable queries can download 5 × 2,000 rows.</li>
 </ul>
 
 <h3>How Studio tells you</h3>
 <p>The platform does warn you. It just whispers. When a formula is not delegable, Power Apps Studio shows a <b>yellow warning triangle</b> on the control, a <b>blue wavy underline</b> under the non-delegable part of the formula, and a <b>Delegation warning</b> entry in the <span class="ui">App checker</span> (stethoscope icon) under <i>Performance</i>/<i>Formulas</i>. The text reads roughly: <i>"Delegation warning. The highlighted part of this formula might not work correctly on large data sets."</i></p>
 <div class="callout trap"><div class="label">Common trap</div>
-<p>A pattern I see again and again: teams treat delegation warnings like compiler warnings and ship anyway, because "the test data only has 80 rows and it works". It always works with small data. That is precisely how AWOM passed UAT. Add a rule to your definition of done: <b>zero delegation warnings on any data source that can exceed the data row limit</b>, checked by App checker and by the solution checker in your pipeline (Module 07).</p></div>
+<p>A very common pattern: teams treat delegation warnings like compiler warnings and ship anyway, because "the test data only has 80 rows and it works". It always works with small data. That is precisely how AWOM passed UAT. Add a rule to your definition of done: <b>zero delegation warnings on any data source that can exceed the data row limit</b>, checked by App checker and by the solution checker in your pipeline (Module 07).</p></div>
 
 <h3>What delegates, per data source</h3>
 <p>Here is the part that catches people who move between data sources. Delegation support is defined <b>per connector</b>, so the same formula can be perfectly fine on Dataverse and silently broken on SharePoint. Dataverse has the richest support, SQL Server is close behind, SharePoint is narrower and Excel is not delegable at all. The table summarises the commonly used operations at the time of writing. The authoritative, per-connector lists are on Learn under "Understand delegation in a canvas app" and each connector's delegation page; they change, so check before you rely on an edge case.</p>
@@ -163,7 +180,7 @@
 <tr><td><code>AddColumns</code>, <code>ShowColumns</code>, <code>DropColumns</code>, <code>RenameColumns</code></td><td colspan="3">Partial everywhere: the inner query can delegate, but the <em>output</em> is limited to the data row limit</td></tr>
 </table></div>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Expect a scenario where a canvas app "only shows some records" or "search does not find a record that exists". The answer is almost always delegation: a non-delegable function (<code>Search</code> on SharePoint, <code>Len</code>, <code>in</code> on SharePoint) or a source that does not delegate at all (Excel). The best fix is a delegable formula or a better data source (Dataverse), not raising the data row limit.</p></div>
 
 <h3>Delegation patterns that work</h3>
@@ -438,7 +455,7 @@ var response = (UpsertMultipleResponse)serviceClient.Execute(
 </div>
 
 <h3>Cloud flows: List rows done right</h3>
-<p>Flows are where Sam's Monday problem began. In my experience the Dataverse <b>List rows</b> action is where most flow performance problems start, because the defaults are generous and the maker never opens "Show all". Think of it as the flow equivalent of a Nintex "Query list" action with no CAML filter. Every parameter matters:</p>
+<p>Flows are where Sam's Monday problem began. Very often the Dataverse <b>List rows</b> action is where most flow performance problems start, because the defaults are generous and the maker never opens "Show all". Think of it as the flow equivalent of a Nintex "Query list" action with no CAML filter. Every parameter matters:</p>
 <div class="table-wrap"><table>
 <tr><th>Parameter</th><th>What to set</th><th>Why</th></tr>
 <tr><td><b>Select columns</b></td><td><code>cu_wonumber,cu_title,cu_duedate</code></td><td>Same as <code>$select</code>. Without it, every column comes back and the action output (and run history) balloons.</td></tr>
@@ -604,10 +621,10 @@ var response = (UpsertMultipleResponse)serviceClient.Execute(
 <ul>
   <li><b>2-minute execution timeout</b> for plug-ins and custom API main operations in the sandbox, synchronous or asynchronous. Exceeding it throws and rolls back a synchronous transaction.</li>
   <li><b>Depth</b>: the pipeline stops recursive loops at depth 8 by default (<code>MaxDepth</code>). Use <code>context.Depth</code> guards and filtering attributes rather than relying on it.</li>
-  <li><b>No long external calls in synchronous plug-ins.</b> The <code>WorkOrderValidation</code> plug-in reads only Dataverse data and an env var; the Maximo call happens asynchronously through Service Bus (Module 05, Demo D8).</li>
+  <li><b>No long external calls in synchronous plug-ins.</b> The <code>WorkOrderValidation</code> plug-in reads only Dataverse data and an env var; the Maximo call happens asynchronously through Service Bus (Module 05, Walkthrough D8).</li>
 </ul>
 
-<div class="callout exam"><div class="label">For the exam · PL-400 / PL-600</div>
+<div class="callout exam"><div class="label">For the exam · PL-400 / AB-400</div>
 <p>Memorise the three service protection numbers (6,000 requests, 20 minutes execution time, 52 concurrent, per user per 5-minute window), that they return 429 with <code>Retry-After</code>, and the 2-minute plug-in timeout. Expect "an integration intermittently fails with 429" (answer: honour Retry-After, reduce parallelism, use bulk APIs or multiple application users only where justified) and "a synchronous plug-in calls an external API that takes 3 minutes" (answer: move to async with Service Bus/Function).</p></div>
 
 <!-- ===================================================== -->
@@ -875,7 +892,7 @@ dependencies
 <ul>
   <li><b>Run history</b> (28 days) per flow, with inputs/outputs per action. Turn on <b>Secure inputs/outputs</b> for actions handling secrets or personal data.</li>
   <li><b>Flow analytics</b> per flow and <b>Automation center</b> (Power Automate → <span class="ui">Monitor</span> → <span class="ui">Automation center</span>) for cross-flow error trends and recommendations.</li>
-  <li><b>Failure notifications:</b> owners receive failure digests by default; do not rely on them. AWOM uses the <code>Try</code>/<code>Catch</code>/<code>Finally</code> scope pattern and <i>CHILD | Log Error</i> to write a <code>cu_integrationlog</code> row with severity, correlation ID and payload, and posts Error-severity events to the support Teams channel (Module 04, Demo D4).</li>
+  <li><b>Failure notifications:</b> owners receive failure digests by default; do not rely on them. AWOM uses the <code>Try</code>/<code>Catch</code>/<code>Finally</code> scope pattern and <i>CHILD | Log Error</i> to write a <code>cu_integrationlog</code> row with severity, correlation ID and payload, and posts Error-severity events to the support Teams channel (Module 04, Walkthrough D4).</li>
   <li><b>Alert in App Insights</b> once flow telemetry is exported: a log alert on "failed runs of <i>INT | Push WO to Maximo</i> &gt; 3 in 15 minutes" is more actionable than an email per failure.</li>
 </ul>
 
@@ -893,8 +910,6 @@ dependencies
 
 <div class="callout tip"><div class="label">Tip · correlation is the whole point</div>
 <p>Pass a correlation ID end to end: the flow puts its <code>workflow()['run']['name']</code> into the Service Bus message properties and <code>cu_integrationlog.cu_correlationid</code>; the Function logs it as a custom dimension. When Elena says "WO-004211 never reached Maximo", one KQL query across <code>requests</code>, <code>dependencies</code> and <code>traces</code> shows the whole path.</p></div>
-
-<div class="callout trainer"><div class="label">From the trainer · your story here</div><p>[Optional: add a real example from your own support work about a production incident where a correlation ID (or the lack of one) decided whether the root cause took minutes or days to find.]</p></div>
 
 <!-- ===================================================== -->
 <h2 id="s7"><span class="num">06.7</span>Performance checklist</h2>
@@ -945,10 +960,10 @@ dependencies
 
 <p>So AWOM now scales, and we can see it working. But look at what happened in this module: Dev changed galleries, flows, plug-in registrations and alert rules. Every one of those changes has to travel from <code>Contoso-AWOM-Dev</code> to Test and on to Prod without anyone clicking through it by hand at midnight. In the next module, Dev and Sam pick this up and build the road that every change travels on: solutions, environment variables, connection references and pipelines.</p>
 
-<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-09-delegation-limits.html">Demo D9 · Delegation &amp; limits</a> shows a delegation warning in AWOM Field Inspector, exposes truncation with a data row limit of 5, fixes it, traces requests in Monitor, walks through a 429 with <code>Retry-After</code> in flow run history and reads the PPAC capacity page. Reusable snippets and KQL are in <a href="../code/performance/README.md">code/performance</a>.</p></div>
+<div class="callout tip"><div class="label">Practise it in</div><p><a href="../demos/demo-09-delegation-limits.html">Walkthrough D9 · Delegation &amp; limits</a> has you reproduce a delegation warning in AWOM Field Inspector, expose truncation with a data row limit of 5, fix it, trace requests in Monitor, read a 429 with <code>Retry-After</code> in flow run history and check the PPAC capacity page, all in your own developer environment. Reusable snippets and KQL are in <a href="../code/performance/README.md">code/performance</a>.</p></div>
 
 <nav class="pager" data-auto></nav>
-<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Instructor: Raushan Ranjan.</footer>
+<footer class="site">Not an official Microsoft publication. Product names are trademarks of Microsoft. Case study company is fictional. Author: Raushan Ranjan.</footer>
 </main>
 <aside class="toc"></aside>
 </div>
